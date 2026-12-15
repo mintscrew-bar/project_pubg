@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { REFRESH_SESSION_MAX_AGE_SECONDS } from "@nexus/types";
 
 const API_URL = process.env.API_URL || "http://localhost:4000";
 
@@ -66,13 +67,15 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json(responseData);
 
-    // Set the encrypted refresh cookie on the frontend domain
+    // Set the encrypted refresh cookie on the frontend domain.
+    // 백엔드는 세션을 늘렸을 때(하루에 한 번)와 옛 평문 쿠키를 바꿀 때만 Set-Cookie 를 보낸다.
+    // 여기서 같은 기간으로 다시 심어야 브라우저 쿠키가 세션보다 먼저 사라지지 않는다.
     if (newRefreshCookieValue) {
       response.cookies.set("refresh_token", newRefreshCookieValue, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60, // 7 days in seconds
+        maxAge: REFRESH_SESSION_MAX_AGE_SECONDS,
         path: "/api/auth",
       });
     }

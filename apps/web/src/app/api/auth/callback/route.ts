@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { REFRESH_SESSION_MAX_AGE_SECONDS } from '@nexus/types';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 7 * 24 * 60 * 60,
+    maxAge: REFRESH_SESSION_MAX_AGE_SECONDS,
     path: '/api/auth',
   });
 

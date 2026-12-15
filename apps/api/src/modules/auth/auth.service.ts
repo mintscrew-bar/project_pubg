@@ -10,6 +10,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { AuthProviderType } from "@nexus/database";
+import { nextSessionExpiry, shouldRenewSession } from "@nexus/types";
 import * as bcrypt from "bcrypt";
 import {
   createCipheriv,
@@ -694,6 +695,8 @@ export class AuthService {
         expiresIn: this.configService.get("JWT_ACCESS_EXPIRES_IN") || "15m",
         jwtid: randomUUID(),
       }),
+      // 리프레시 토큰의 exp 는 검사에 쓰이지 않는다(jwt-refresh.strategy 의 ignoreExpiration).
+      // 로그인 유지 기간은 아래 세션 행이 정한다.
       this.jwtService.signAsync(payload, {
         secret: this.configService.get("JWT_REFRESH_SECRET"),
         expiresIn: this.configService.get("JWT_REFRESH_EXPIRES_IN") || "7d",
@@ -702,11 +705,13 @@ export class AuthService {
     ]);
 
     // Store only a one-way hash; the raw refresh token lives only in the HTTP-only cookie.
+    // 만료의 기준은 이 행의 expiresAt 하나다 — 들어올 때마다 refreshTokens 가 다시 늘린다.
+    // (리프레시 토큰에 박힌 exp 는 보지 않는다: jwt-refresh.strategy)
     await this.prisma.session.create({
       data: {
         userId: user.id,
         refreshToken: this.hashRefreshToken(refreshToken),
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        expiresAt: nextSessionExpiry(),
       },
     });
 
@@ -760,16 +765,27 @@ export class AuthService {
       throw new UnauthorizedException("Account is restricted");
     }
 
-    if (usedLegacyPlaintextSession) {
+    // 들어올 때마다 "지금부터 7일" 로 다시 늘린다(사용자 결정 2026-12-15).
+    // 전에는 로그인한 날부터 7일 고정이라 매일 들어와도 7일마다 풀렸다.
+    // 하루에 한 번만 쓴다 — 접속 토큰이 15분마다 갱신되므로 매번 쓰면 낭비다.
+    const sessionRenewed = shouldRenewSession(session.expiresAt);
+
+    if (usedLegacyPlaintextSession || sessionRenewed) {
       await this.prisma.session.update({
         where: { id: session.id },
-        data: { refreshToken: refreshTokenHash },
+        data: {
+          ...(usedLegacyPlaintextSession
+            ? { refreshToken: refreshTokenHash }
+            : {}),
+          ...(sessionRenewed ? { expiresAt: nextSessionExpiry() } : {}),
+        },
       });
     }
 
     // Issue a new access token only — refresh token stays the same.
-    // No session rotation means: no race condition with multiple tabs,
-    // no unnecessary DB writes on every page refresh.
+    // No session rotation means: no race condition with multiple tabs.
+    // 세션을 늘릴 때도 토큰은 그대로 두고 행의 만료만 옮긴다 — 여러 탭이 동시에
+    // 갱신해도 같은 값을 쓰는 것뿐이라 서로를 끊지 않는다.
     const payload: TokenPayload = {
       sub: session.user.id,
       username: session.user.username,
@@ -781,7 +797,8 @@ export class AuthService {
       expiresIn: this.configService.get("JWT_ACCESS_EXPIRES_IN") || "15m",
     });
 
-    return { accessToken };
+    // sessionRenewed 가 참이면 컨트롤러가 쿠키도 같은 기간으로 다시 심는다.
+    return { accessToken, sessionRenewed };
   }
 
   async logout(

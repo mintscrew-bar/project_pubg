@@ -15,6 +15,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { AuthGuard } from "@nestjs/passport";
 import { Throttle } from "@nestjs/throttler";
+import { REFRESH_SESSION_MS } from "@nexus/types";
 import { CookieOptions, Request, Response } from "express";
 import { AuthService } from "./auth.service";
 import { AgreeToTermsDto, ExchangeCodeDto, LoginDto, RegisterDto } from "./dto";
@@ -41,7 +42,8 @@ export class AuthController {
       httpOnly: true,
       secure: this.configService.get("NODE_ENV") === "production",
       sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      // 세션 행과 같은 기간. 갱신 때 세션을 늘리면 쿠키도 이 값으로 다시 심는다.
+      maxAge: REFRESH_SESSION_MS,
       path: "/api/auth",
     };
   }
@@ -274,19 +276,22 @@ export class AuthController {
       const refreshToken =
         this.authService.readRefreshTokenCookie(refreshCookieValue);
 
-      const { accessToken } = await this.authService.refreshTokens(
-        user.sub,
-        refreshToken,
-      );
+      const { accessToken, sessionRenewed } =
+        await this.authService.refreshTokens(user.sub, refreshToken);
 
+      // 쿠키를 다시 심는 두 경우:
+      // - 세션을 방금 늘렸다 → 쿠키 수명도 같이 늘려야 브라우저가 먼저 버리지 않는다
+      //   (쿠키가 로그인 시점부터 7일로 고정돼 매일 들어와도 7일마다 풀렸다)
+      // - 옛 평문 쿠키 → 암호화된 값으로 바꾼다
       if (
         refreshToken &&
-        this.authService.shouldUpgradeRefreshCookie(refreshCookieValue)
+        (sessionRenewed ||
+          this.authService.shouldUpgradeRefreshCookie(refreshCookieValue))
       ) {
         this.setRefreshTokenCookie(res, refreshToken);
       }
 
-      // Refresh token은 교체하지 않음 — 같은 토큰을 쿠키에 유지
+      // Refresh token은 교체하지 않음 — 같은 토큰을 쿠키에 유지(수명만 늘린다)
       return res.json({ accessToken });
     } catch (err) {
       this.logger.error(
