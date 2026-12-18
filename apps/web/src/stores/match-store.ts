@@ -44,6 +44,16 @@ export interface Match {
   scheduledTime?: string;
   /** 가위바위보로 정한 블루 진영 팀. 아직 안 정했으면 null */
   blueSideTeamId?: string | null;
+  /**
+   * 기록(Riot·방장 앱 결과창)의 승리 팀을 입력된 승패와 대조한 결과 — 달랐던 판에만 있다.
+   * corrected: 기록에 맞춰 자동으로 고쳤다 · conflict: 대진이 이미 넘어가 못 고쳤다
+   */
+  resultCheck?: {
+    state: 'corrected' | 'conflict';
+    source: 'riot' | 'client';
+    from: string | null;
+    to: string | null;
+  } | null;
   // 다전제: 이 매치가 속한 시리즈(대진 슬롯)와 세트 번호.
   // 시리즈 도입 이전 방과 외부 매치는 없다.
   seriesId?: string | null;
@@ -76,6 +86,9 @@ interface MatchStoreState {
   // Match data
   currentMatch: Match | null;
   roomMatches: Match[];
+  /** 방장 앱 결과창으로 방금 자동 기록된 경기 — 대진 화면이 한 번 알리고 지운다 */
+  autoResult: { matchId: string; winnerId: string } | null;
+  clearAutoResult: () => void;
   roomId: string | null;
   totalRounds: number;
 
@@ -110,6 +123,8 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   sessionAbortMessage: null,
   currentMatch: null,
   roomMatches: [],
+  autoResult: null,
+  clearAutoResult: () => set({ autoResult: null }),
   roomId: null,
   totalRounds: 0,
   tournamentCompleted: false,
@@ -321,11 +336,13 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       });
     });
 
-    matchSocketHelpers.onMatchResult((data: { matchId: string; winnerId: string }) => {
+    matchSocketHelpers.onMatchResult((data: { matchId: string; winnerId: string; auto?: 'client' }) => {
       set(state => ({
         roomMatches: state.roomMatches.map(m =>
           m.id === data.matchId ? { ...m, status: 'COMPLETED' as const, winnerId: data.winnerId } : m
         ),
+        // 손으로 입력하지 않았는데 경기가 끝난다 — 왜 끝났는지 화면이 알려 주게 남긴다
+        ...(data.auto ? { autoResult: { matchId: data.matchId, winnerId: data.winnerId } } : {}),
       }));
     });
 

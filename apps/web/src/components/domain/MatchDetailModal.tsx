@@ -54,6 +54,9 @@ interface MatchMember {
   };
 }
 
+/** 승패 대조에 쓴 기록의 출처 이름 */
+const RESULT_SOURCE_LABEL = { riot: 'Riot 기록', client: '방장 앱 결과창' } as const;
+
 interface FullMatchDetails {
   teamA?: { id: string; name: string; captain?: { id: string; username: string }; members: MatchMember[] };
   teamB?: { id: string; name: string; captain?: { id: string; username: string }; members: MatchMember[] };
@@ -92,6 +95,11 @@ function MatchDetailModalInner({
   const [isStarting, setIsStarting] = useState(false);
   const [isReporting, setIsReporting] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  // 승리 팀을 고른 뒤 한 번 더 확인한다 — 버튼 한 번에 바로 기록돼 잘못 누르는 일이 있었다
+  const [pendingWinner, setPendingWinner] = useState<{
+    matchId: string;
+    teamId: string;
+  } | null>(null);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   // 가위바위보 진영 결정
   const [rps, setRps] = useState<RpsStateData | null>(null);
@@ -202,6 +210,12 @@ function MatchDetailModalInner({
     }
   };
 
+  // 확인 중인 팀 — 다른 경기(다음 세트)로 바뀌었으면 고른 것을 버린다
+  const confirmTeam =
+    pendingWinner && match && pendingWinner.matchId === match.id
+      ? [match.team1, match.team2].find((t) => t?.id === pendingWinner.teamId)
+      : undefined;
+
   const handleReport = async (winnerId: string) => {
     setIsReporting(true);
     setReportError(null);
@@ -212,6 +226,7 @@ function MatchDetailModalInner({
       setReportError(err.message || '결과 보고에 실패했습니다.');
     } finally {
       setIsReporting(false);
+      setPendingWinner(null);
     }
   };
 
@@ -368,6 +383,22 @@ function MatchDetailModalInner({
             </div>
           )}
 
+          {/* 기록(Riot·방장 앱 결과창)과 입력된 승패가 달랐던 판 — 고쳤는지, 못 고쳤는지 알린다 */}
+          {match.status === 'COMPLETED' && match.resultCheck && (
+            <p
+              className={cn(
+                'rounded-lg px-3 py-2 text-xs break-keep',
+                match.resultCheck.state === 'conflict'
+                  ? 'bg-accent-warning/10 text-accent-warning'
+                  : 'bg-bg-tertiary/60 text-text-secondary',
+              )}
+            >
+              {match.resultCheck.state === 'conflict'
+                ? `${RESULT_SOURCE_LABEL[match.resultCheck.source]}으로는 ${match.resultCheck.to ?? '상대 팀'} 승리예요. 대진이 이미 다음으로 넘어가 자동으로 고치지 못했어요.`
+                : `입력된 승패가 ${RESULT_SOURCE_LABEL[match.resultCheck.source]}과 달라 ${match.resultCheck.to ?? '상대 팀'} 승리로 고쳤어요.`}
+            </p>
+          )}
+
           {/* 스트리머 모드 방의 팀장 — 버튼이 왜 없는지 알려 준다 */}
           {hostOnlyResult && !isHost && isCaptainOfMatch && currentGameStatus === 'IN_PROGRESS' && (
             <p className="border-t border-bg-tertiary pt-3 text-xs text-text-secondary">
@@ -382,22 +413,55 @@ function MatchDetailModalInner({
                 <ShieldCheck className="h-4 w-4 text-accent-primary" />
                 승리 팀 보고
               </h3>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => handleReport(match.team1!.id)}
-                  disabled={isReporting}
-                >
-                  {isReporting ? <Loader2 className="h-4 w-4 animate-spin"/> : `${getTeamDisplayName(match.team1)} 승리`}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleReport(match.team2!.id)}
-                  disabled={isReporting}
-                >
-                  {isReporting ? <Loader2 className="h-4 w-4 animate-spin"/> : `${getTeamDisplayName(match.team2)} 승리`}
-                </Button>
-              </div>
+              {confirmTeam ? (
+                // 2단계 — 고른 팀이 맞는지 확인. 기록하면 대진이 바로 다음으로 넘어간다.
+                <div className="rounded-lg bg-bg-tertiary/60 p-3">
+                  <p className="text-sm font-semibold text-text-primary break-keep">
+                    {getTeamDisplayName(confirmTeam)} 승리가 맞나요?
+                  </p>
+                  <p className="mt-0.5 text-xs text-text-secondary break-keep">
+                    기록하면 대진이 바로 다음으로 넘어가요.
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => setPendingWinner(null)}
+                      disabled={isReporting}
+                    >
+                      다시 고르기
+                    </Button>
+                    <Button
+                      onClick={() => handleReport(confirmTeam.id)}
+                      disabled={isReporting}
+                    >
+                      {isReporting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        '맞아요, 기록'
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      setPendingWinner({ matchId: match.id, teamId: match.team1!.id })
+                    }
+                  >
+                    {getTeamDisplayName(match.team1)} 승리
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      setPendingWinner({ matchId: match.id, teamId: match.team2!.id })
+                    }
+                  >
+                    {getTeamDisplayName(match.team2)} 승리
+                  </Button>
+                </div>
+              )}
               {reportError && (
                 <Alert variant="destructive" className="mt-2">
                   <AlertCircle className="h-4 w-4" />

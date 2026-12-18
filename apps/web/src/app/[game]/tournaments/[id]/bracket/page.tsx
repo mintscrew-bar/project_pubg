@@ -89,6 +89,21 @@ export default function BracketPage() {
     };
   }, [roomId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 방장 앱 결과창이 승패 입력보다 먼저 와서 서버가 경기를 끝냈다 — 누가 눌렀는지 몰라 당황하지 않게 알린다
+  const autoResult = useMatchStore((s) => s.autoResult);
+  const clearAutoResult = useMatchStore((s) => s.clearAutoResult);
+  useEffect(() => {
+    if (!autoResult) return;
+    const done = roomMatches.find((m) => m.id === autoResult.matchId);
+    const winner =
+      done?.teamA?.id === autoResult.winnerId ? done.teamA : done?.teamB;
+    addToast(
+      `방장 앱의 롤 결과창으로 ${winner?.name ? `${winner.name} 승리가` : "경기 결과가"} 자동 기록됐어요.`,
+      "success",
+    );
+    clearAutoResult();
+  }, [autoResult, clearAutoResult, roomMatches, addToast]);
+
   useEffect(() => {
     if (!sessionAbortedAt) return;
     addToast(
@@ -264,6 +279,7 @@ export default function BracketPage() {
         tournamentCode: activeGame.tournamentCode,
         // 진영은 세트마다 다르다(2세트부터는 교대). 지금 가리키는 세트 것을 싣는다.
         blueSideTeamId: activeGame.blueSideTeamId ?? null,
+        resultCheck: activeGame.resultCheck ?? null,
         bracketSection: first.bracketRound || undefined,
         bestOf,
         currentGameNumber: activeGame.gameNumber ?? 1,

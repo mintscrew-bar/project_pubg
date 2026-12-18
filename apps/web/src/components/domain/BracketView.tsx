@@ -78,6 +78,13 @@ export interface Match {
   /** 지금 세트의 블루 진영 팀(가위바위보 결과). 아직 안 정했으면 null */
   blueSideTeamId?: string | null;
   bracketSection?: string; // "WB_R1", "WB_F", "LB_R1", "LB_F", "GF", etc.
+  /** 기록과 입력된 승패를 대조한 결과(고쳤음·불일치) — 달랐던 판에만 있다 */
+  resultCheck?: {
+    state: "corrected" | "conflict";
+    source: "riot" | "client";
+    from: string | null;
+    to: string | null;
+  } | null;
   mvpUserId?: string;
   aceUserId?: string;
   /** 다전제 시리즈 길이. 1=단판 */
