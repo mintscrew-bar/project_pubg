@@ -153,6 +153,10 @@ export function balancePubgTeams(input: PubgBalanceInput): PubgBalanceResult {
                 totals[a] = nextA;
                 totals[b] = nextB;
                 improved = true;
+                // 바꾼 뒤에는 x 가 이미 b 팀으로 갔다. 이 반복을 계속 돌면 옮겨 간 x 를
+                // 또 옮겨 한 사람이 두 팀(또는 한 팀에 두 번)에 들어간다 — 실제로 그랬다.
+                // 다음 사람(i+1)으로 넘어가 새로 읽는다.
+                break;
               }
             }
           }

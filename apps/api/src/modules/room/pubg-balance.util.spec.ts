@@ -108,4 +108,38 @@ describe("배그 자동 밸런스", () => {
     const empty = fillMissingPubgScores([{ userId: "a", score: undefined }]);
     expect(empty.get("a")).toBe(50);
   });
+
+  it("점수가 제각각이어도 한 사람을 두 번 넣거나 빠뜨리지 않는다", () => {
+    // 맞바꾸기 단계가 옮긴 사람을 다시 옮겨 중복이 생긴 적이 있다(점수가 모두 같을 땐 안 드러남)
+    const scores = new Map([
+      ["a", 67],
+      ["b", 43],
+      ["c", 80],
+      ["d", 56],
+      ["e", 32],
+      ["f", 69],
+      ["g", 45],
+      ["h", 40],
+    ]);
+    for (let run = 0; run < 200; run++) {
+      const { teams } = balancePubgTeams({ scores, teamCount: 2, teamSize: 4 });
+      const everyone = teams.flat();
+      expect(new Set(everyone).size).toBe(8);
+      expect(everyone.sort()).toEqual([...scores.keys()].sort());
+      teams.forEach((team) => expect(team).toHaveLength(4));
+    }
+  });
+
+  it("4팀 16명에서도 모두 한 번씩만 들어간다", () => {
+    const scores = new Map(
+      Array.from(
+        { length: 16 },
+        (_, i) => [`u${i}`, 20 + ((i * 37) % 70)] as [string, number],
+      ),
+    );
+    for (let run = 0; run < 50; run++) {
+      const { teams } = balancePubgTeams({ scores, teamCount: 4, teamSize: 4 });
+      expect(new Set(teams.flat()).size).toBe(16);
+    }
+  });
 });
