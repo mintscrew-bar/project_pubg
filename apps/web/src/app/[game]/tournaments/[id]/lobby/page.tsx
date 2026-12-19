@@ -889,6 +889,14 @@ export default function TournamentLobbyPage() {
     <AutoBalanceReview
       // 배그에는 라인이 없다. 빈 라인 칸과 "선호 라인 충족"을 띄우지 않는다.
       showRoles={roomGame.hasPositions}
+      estimatedCount={
+        roomGame.hasPositions
+          ? 0
+          : players.filter(
+              (p: any) =>
+                p.role !== "SPECTATOR" && p.pubgAccount?.nexusScore == null,
+            ).length
+      }
       isHost={isCurrentUserHost}
       teams={(room.teams ?? []).map((team: any) => ({
         id: team.id,
@@ -906,10 +914,17 @@ export default function TournamentLobbyPage() {
               member.user?.username ?? participant?.username ?? "알 수 없음",
             assignedRole: role,
             // 배정된 라인 기준 점수 (참가자 페이로드의 라인별 점수에서 꺼낸다)
-            score:
-              role && participant?.balanceScores
+            // 라인이 없는 배그는 서버가 내려 준 편성 점수(없으면 평균값)
+            score: !roomGame.hasPositions
+              ? (participant?.balanceScore ?? null)
+              : role && participant?.balanceScores
                 ? (participant.balanceScores[role] ?? null)
                 : null,
+            pubgName: participant?.pubgAccount?.playerName ?? null,
+            nexusTier: participant?.pubgAccount?.nexusTier ?? null,
+            scoreIsEstimated:
+              !roomGame.hasPositions &&
+              participant?.pubgAccount?.nexusScore == null,
             scoresByRole: participant?.balanceScores ?? null,
             // 선호 라인 충족 계산용 — 편성에 쓰인 것과 같은 대표 계정 값
             mainRole:

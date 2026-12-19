@@ -29,6 +29,15 @@ interface ReviewMember {
   registeredRoles: string[];
   /** 프로필 사진 */
   avatar?: string | null;
+  /** 배그 인게임 닉네임 */
+  pubgName?: string | null;
+  /** NEXUS 편성 등급 */
+  nexusTier?: string | null;
+  /**
+   * 편성 점수가 실제로 없어 참가자 평균으로 계산된 사람인지(배그).
+   * 점수 칸에 그 사실을 밝혀야 합계를 오해하지 않는다.
+   */
+  scoreIsEstimated?: boolean;
   /** 라인별 티어 (없으면 솔로랭크 티어를 대신 보인다) */
   roleTiers?: { role: string; tier: string; rank?: string }[];
   /** 솔로랭크 티어 */
@@ -135,7 +144,9 @@ function roleChampions(member: ReviewMember): string[] {
 
 /** 특정 라인으로 옮겼을 때 해당 인원의 예상 점수 */
 function scoreAtRole(member: ReviewMember, role: string | null) {
-  if (!role || !member.scoresByRole) return null;
+  // 라인별 점수가 없는 게임(배그)은 어느 자리로 가도 점수가 같다
+  if (!member.scoresByRole) return member.score;
+  if (!role) return null;
   const value = member.scoresByRole[role];
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -158,6 +169,8 @@ interface AutoBalanceReviewProps {
    * 뜨는데, 없는 개념을 0으로 보여주면 뭔가 잘못된 것처럼 읽힌다.
    */
   showRoles?: boolean;
+  /** 편성 점수가 없어 평균값으로 계산된 참가자 수 (배그). 0이면 안내를 띄우지 않는다. */
+  estimatedCount?: number;
   /** 편성 결과의 선수 행에서도 로비와 같은 프로필 호버를 연다. */
   onMemberHover?: (userId: string, anchorRect: DOMRect) => void;
   onMemberHoverLeave?: () => void;
@@ -180,6 +193,7 @@ export function AutoBalanceReview({
   undoDepth,
   rerollCount,
   showRoles = true,
+  estimatedCount = 0,
   onMemberHover,
   onMemberHoverLeave,
 }: AutoBalanceReviewProps) {
@@ -431,7 +445,8 @@ export function AutoBalanceReview({
       if (team.balanceTotal === null) return [];
       baseTotals[team.id] = team.balanceTotal;
       for (const member of team.members) {
-        if (member.assignedRole && member.score !== null) {
+        // 라인이 없는 게임(배그)은 배정 라인 없이도 교체 후보다
+        if ((member.assignedRole || !showRoles) && member.score !== null) {
           entries.push({ team, member });
         }
       }
@@ -441,8 +456,8 @@ export function AutoBalanceReview({
       key: string;
       from: { team: ReviewTeam; member: ReviewMember };
       to: { team: ReviewTeam; member: ReviewMember };
-      fromRole: string;
-      toRole: string;
+      fromRole: string | null;
+      toRole: string | null;
       nextSpread: number;
       gain: number;
       preferenceGain: number;
@@ -456,11 +471,16 @@ export function AutoBalanceReview({
         const toRole = to.member.assignedRole;
         const fromScore = from.member.score;
         const toScore = to.member.score;
-        if (!fromRole || !toRole || fromScore === null || toScore === null) {
+        if (
+          (showRoles && (!fromRole || !toRole)) ||
+          fromScore === null ||
+          toScore === null
+        ) {
           continue;
         }
-        // 같은 팀·같은 라인이면 바꿔도 달라지는 게 없다.
-        if (from.team.id === to.team.id && fromRole === toRole) continue;
+        // 같은 팀·같은 라인이면 바꿔도 달라지는 게 없다. 라인이 없으면 같은 팀끼리는 의미가 없다.
+        if (from.team.id === to.team.id && (fromRole === toRole || !showRoles))
+          continue;
 
         const fromNext = scoreAtRole(from.member, toRole);
         const toNext = scoreAtRole(to.member, fromRole);
@@ -605,6 +625,12 @@ export function AutoBalanceReview({
               ? "선수 카드를 끌어 교체하고, 자물쇠로 고정한 뒤 다시 돌릴 수 있습니다."
               : "방장이 편성을 확정하면 대진표로 넘어갑니다."}
           </p>
+          {estimatedCount > 0 && (
+            <p className="mt-1 text-xs text-accent-warning">
+              편성 점수가 없는 {estimatedCount}명은 참가자 평균(≈)으로
+              나눴습니다. 실력과 다를 수 있으니 확인해 주세요.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-4">
           {/*
@@ -787,6 +813,21 @@ export function AutoBalanceReview({
                               ) : null;
                             })()}
                         </span>
+                        {/* 배그 2줄: 인게임 닉네임 + 편성 등급 */}
+                        {!showRoles && (
+                          <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-text-tertiary">
+                            {member.pubgName && (
+                              <span className="min-w-0 truncate">
+                                {member.pubgName}
+                              </span>
+                            )}
+                            <span className="flex-shrink-0 whitespace-nowrap rounded bg-bg-elevated px-1 font-bold text-text-secondary">
+                              {member.nexusTier
+                                ? `${member.nexusTier}티어`
+                                : "등급 산정 전"}
+                            </span>
+                          </span>
+                        )}
                         {/* 2줄: 배정 라인 티어 + 그 라인 선호 챔피언 */}
                         {showRoles && (
                           <span className="flex min-w-0 items-center gap-1.5">
@@ -831,8 +872,21 @@ export function AutoBalanceReview({
                           </span>
                         )}
                       </span>
-                      <span className="w-12 flex-shrink-0 text-right text-base font-black tabular-nums text-text-secondary">
-                        {member.score !== null ? member.score.toFixed(1) : "–"}
+                      <span
+                        className={`w-12 flex-shrink-0 text-right text-base font-black tabular-nums ${
+                          member.scoreIsEstimated
+                            ? "text-text-muted"
+                            : "text-text-secondary"
+                        }`}
+                        title={
+                          member.scoreIsEstimated
+                            ? "편성 점수가 없어 참가자 평균으로 계산했습니다"
+                            : undefined
+                        }
+                      >
+                        {member.score !== null
+                          ? `${member.scoreIsEstimated ? "≈" : ""}${member.score.toFixed(1)}`
+                          : "–"}
                       </span>
                       {isHost && (
                         <button
@@ -842,7 +896,9 @@ export function AutoBalanceReview({
                           title={
                             isPinned
                               ? "고정 해제 — 다시 돌릴 때 자리가 바뀔 수 있습니다"
-                              : "이 자리 고정 — 다시 돌려도 팀과 라인이 유지됩니다"
+                              : showRoles
+                                ? "이 자리 고정 — 다시 돌려도 팀과 라인이 유지됩니다"
+                                : "이 자리 고정 — 다시 돌려도 이 팀에 남습니다"
                           }
                           className={`flex-shrink-0 rounded p-1 transition-colors ${
                             isPinned
@@ -905,10 +961,12 @@ export function AutoBalanceReview({
                               suggestion.from.team.color ?? "#667eea",
                           }}
                         />
-                        <PositionIcon
-                          position={suggestion.fromRole}
-                          className="!h-3.5 !w-3.5 flex-shrink-0"
-                        />
+                        {suggestion.fromRole && (
+                          <PositionIcon
+                            position={suggestion.fromRole}
+                            className="!h-3.5 !w-3.5 flex-shrink-0"
+                          />
+                        )}
                         <span className="truncate text-xs font-bold text-text-primary">
                           {suggestion.from.member.username}
                         </span>
@@ -922,10 +980,12 @@ export function AutoBalanceReview({
                               suggestion.to.team.color ?? "#667eea",
                           }}
                         />
-                        <PositionIcon
-                          position={suggestion.toRole}
-                          className="!h-3.5 !w-3.5 flex-shrink-0"
-                        />
+                        {suggestion.toRole && (
+                          <PositionIcon
+                            position={suggestion.toRole}
+                            className="!h-3.5 !w-3.5 flex-shrink-0"
+                          />
+                        )}
                         <span className="truncate text-xs font-bold text-text-primary">
                           {suggestion.to.member.username}
                         </span>

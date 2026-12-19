@@ -1,4 +1,5 @@
 import { computeRoomFunnel } from "./room-funnel";
+import { calculateNexusTier } from "../pubg/pubg-score.util";
 import { toCsv } from "./csv";
 import {
   Injectable,
@@ -2607,6 +2608,40 @@ export class AdminService {
   // ── Test Bots ──────────────────────────────────────────────────────────────
 
   /** 경매 카드 확인용 봇 프로필. 실제 이용자 데이터와 섞이지 않는 testbot 전용 값이다. */
+  /**
+   * 봇에게 배그 대표 계정을 달아 준다.
+   *
+   * 전에는 봇에게 라이엇 계정만 있어 배그 방에 넣으면 전원 "등급 산정 전"이 되고
+   * 자동 밸런스·주장 선정이 사실상 무작위로 돌았다. 봇마다 다른 편성 점수를 줘서
+   * 배그 편성을 혼자서도 시험해 볼 수 있게 한다. 이미 있으면 건드리지 않는다.
+   */
+  private async ensureBotPubgAccount(
+    client: Prisma.TransactionClient | PrismaService,
+    userId: string,
+    botNumber: number,
+  ) {
+    const playerId = `bot_pubg_${botNumber}`;
+    const existing = await client.pubgAccount.findUnique({
+      where: { playerId },
+      select: { id: true },
+    });
+    if (existing) return;
+    // 30~90 사이로 고르게 흩어지는 점수 (37 은 61 과 서로소라 겹치지 않는다)
+    const nexusScore = 30 + ((botNumber * 37) % 61);
+    await client.pubgAccount.create({
+      data: {
+        userId,
+        playerId,
+        playerName: `TestBot_${String(botNumber).padStart(2, "0")}`,
+        isPrimary: true,
+        nexusScore,
+        nexusTier: calculateNexusTier(nexusScore),
+        nexusTierSource: "ADMIN",
+        nexusTierNote: "테스트 봇",
+      },
+    });
+  }
+
   private async ensureBotRiotProfile(
     client: Prisma.TransactionClient | PrismaService,
     riotAccountId: string,
@@ -2704,6 +2739,7 @@ export class AdminService {
         ) {
           await this.ensureBotRiotProfile(client, existingAccount.id, i);
         }
+        await this.ensureBotPubgAccount(client, existingAccount.user.id, i);
         bots.push(existingAccount.user);
         continue;
       }
@@ -2775,6 +2811,7 @@ export class AdminService {
       }
 
       await this.ensureBotRiotProfile(client, account.id, i);
+      await this.ensureBotPubgAccount(client, user.id, i);
 
       bots.push(user);
     }

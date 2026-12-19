@@ -33,6 +33,15 @@ interface Participant {
   teamId?: string | null;
   role?: "PLAYER" | "SPECTATOR";
   riotAccount?: RiotAccount | null;
+  /**
+   * 배그 대표 계정 (배그 방에서만 온다). 편성 점수가 없으면 자동 밸런스가
+   * 참가자 평균으로 계산하므로 nexusScore 로 그 여부를 가린다.
+   */
+  pubgAccount?: {
+    playerName: string;
+    nexusTier?: string | null;
+    nexusScore?: number | null;
+  } | null;
   /** 자동 밸런스가 배정한 라인 (편성 후에만 존재) */
   assignedRole?: string | null;
   /** 라인별 밸런스 점수 — 편성 확인 화면과 참가자 카드에서 쓴다 */

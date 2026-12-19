@@ -49,19 +49,12 @@ import { BalanceScoreService } from "../common/balance-score.service";
 import { StatsService } from "../stats/stats.service";
 import { NotificationService } from "../notification/notification.service";
 import { BALANCE_ROLES } from "../common/balance-score.util";
+import { balancePubgTeams, fillMissingPubgScores } from "./pubg-balance.util";
 import {
   bumpRoomPeakHumans,
   recordRoomOutcome,
 } from "../common/room-outcome.util";
 import type { UpdateRoomDto } from "./dto/update-room.dto";
-
-/**
- * 편성 점수가 없는 참가자에게 임시로 매기는 값.
- *
- * 아무도 점수가 없으면 전원이 이 값이 되어 사실상 무작위 분배가 된다.
- * 그게 "점수가 없어서 편성을 못 한다"보다 낫다.
- */
-const NEUTRAL_PUBG_BALANCE_SCORE = 50;
 
 /** 예고 방 최소 리드타임. 이보다 가까우면 그냥 지금 열면 된다. */
 const MIN_SCHEDULE_MINUTES_AHEAD = 10;
@@ -957,9 +950,32 @@ export class RoomService {
       }
     }
 
+    // 배그 편성 점수 — 편성 때와 같은 규칙(없으면 참가자 평균)으로 채운다.
+    // 이 값으로 팀 합계를 보여 줘야 방장이 본 숫자와 편성 결과가 맞는다.
+    // 전에는 배그 팀 합계·선수 점수가 모두 비어 확인 화면에 근거가 없었다.
+    const pubgScores = isPubg
+      ? fillMissingPubgScores(
+          (room.participants ?? [])
+            .filter((p: any) => p.role !== "SPECTATOR")
+            .map((p: any) => ({
+              userId: p.userId,
+              score: p.user?.pubgAccounts?.[0]?.nexusScore,
+            })),
+        )
+      : null;
+
     // 팀별 밸런스 합계 — 방장이 편성을 확인할 때 팀 간 격차를 바로 보게 한다.
-    // 라인별 점수는 롤 개념이라 배그 방에서는 계산하지 않는다.
     const teamBalanceTotals = new Map<string, number>();
+    for (const team of pubgScores ? (room.teams ?? []) : []) {
+      const members = team.members ?? [];
+      if (members.length === 0) continue;
+      const total = members.reduce(
+        (sum: number, m: any) => sum + (pubgScores!.get(m.userId) ?? 0),
+        0,
+      );
+      teamBalanceTotals.set(team.id, Math.round(total * 10) / 10);
+    }
+    // 롤: 배정 라인 점수의 합
     for (const team of isPubg ? [] : (room.teams ?? [])) {
       let total = 0;
       let counted = 0;
@@ -1008,7 +1024,11 @@ export class RoomService {
           // 자동 밸런스와 같은 캐시에서 읽은 라인별 점수
           balanceScores: balance?.byRole ?? null,
           // 표시용 대표 점수 — 배정 라인이 있으면 그 라인, 없으면 주/부라인 기준
-          balanceScore: displayScore ?? balance?.primaryScore ?? null,
+          // 배그는 편성 점수(없으면 편성에 쓴 평균값). 점수가 실제로 없는지는
+          // pubgAccount.nexusScore 로 따로 알 수 있다.
+          balanceScore: isPubg
+            ? (pubgScores?.get(p.userId) ?? null)
+            : (displayScore ?? balance?.primaryScore ?? null),
           balanceScoreRole: displayRole,
         };
       }),
@@ -2975,7 +2995,11 @@ export class RoomService {
    * 공식 PUBG 랭크가 아니라 NEXUS 편성 점수를 쓴다. 공식 랭크는 스쿼드 내전
    * 실력과 직결되지 않고, 무엇보다 아직 수집 경로가 없다(Task 21).
    */
-  private async createPubgBalancedTeams(hostId: string, roomId: string) {
+  private async createPubgBalancedTeams(
+    hostId: string,
+    roomId: string,
+    pinnedUserIds: string[] = [],
+  ) {
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
       include: {
@@ -3032,42 +3056,56 @@ export class RoomService {
      * 그래서 막지 않고 **없는 사람은 중간값으로 두고 몇 명인지 알린다.**
      * 조용히 0점으로 치면 점수 없는 사람이 전부 한쪽에 몰린다.
      */
-    const scored = room.participants.filter(
-      (p) => p.user.pubgAccounts[0]?.nexusScore != null,
+    const unscoredCount = room.participants.filter(
+      (p) => p.user.pubgAccounts[0]?.nexusScore == null,
+    ).length;
+    const scores = fillMissingPubgScores(
+      room.participants.map((p) => ({
+        userId: p.userId,
+        score: p.user.pubgAccounts[0]?.nexusScore,
+      })),
     );
-    const unscoredCount = room.participants.length - scored.length;
-    const averageScore =
-      scored.length > 0
-        ? scored.reduce(
-            (sum, p) => sum + (p.user.pubgAccounts[0]?.nexusScore ?? 0),
-            0,
-          ) / scored.length
-        : NEUTRAL_PUBG_BALANCE_SCORE;
 
     const teamCount = teamCountForRoom({
       gameTitle: room.gameTitle,
       pubgGameMode: room.pubgGameMode,
       maxParticipants: room.maxParticipants,
     });
-    // 점수 없는 사람은 참가자 평균으로 둔다. 0으로 두면 전부 한쪽 끝에 몰리고,
-    // 100으로 두면 반대가 된다. 평균이면 어느 쪽으로도 치우치지 않는다.
-    const scoreOf = (participant: (typeof room.participants)[number]) =>
-      participant.user.pubgAccounts[0]?.nexusScore ?? averageScore;
-    const ranked = [...room.participants].sort(
-      (a, b) => scoreOf(b) - scoreOf(a),
-    );
 
-    // 뱀 순서 분배 — 한 방향으로만 돌리면 1번 팀에 상위권이 몰린다.
-    const teams: (typeof ranked)[] = Array.from(
-      { length: teamCount },
-      () => [],
-    );
-    ranked.forEach((participant, index) => {
-      const round = Math.floor(index / teamCount);
-      const offset = index % teamCount;
-      const teamIndex = round % 2 === 0 ? offset : teamCount - 1 - offset;
-      teams[teamIndex].push(participant);
+    // 다시 돌리기: 지금 편성을 읽어 고정 인원의 팀 위치와 "직전 편성"을 얻는다.
+    // 팀은 매번 새로 만들어지므로 팀 id 대신 생성 순서(createdAt)를 팀 번호로 쓴다 —
+    // 아래에서 팀 번호 순서대로 만든다.
+    const currentTeams =
+      room.status === RoomStatus.DRAFT_COMPLETED
+        ? await this.prisma.team.findMany({
+            where: { roomId },
+            orderBy: { createdAt: "asc" },
+            select: { members: { select: { userId: true } } },
+          })
+        : [];
+    const previous = currentTeams.map((t) => t.members.map((m) => m.userId));
+    const wanted = new Set(pinnedUserIds);
+    const pins = new Map<string, number>();
+    previous.forEach((members, teamIndex) => {
+      for (const userId of members) {
+        if (wanted.has(userId)) pins.set(userId, teamIndex);
+      }
     });
+
+    const balanced = balancePubgTeams({
+      scores,
+      teamCount,
+      teamSize: teamSizeForRoom({
+        gameTitle: room.gameTitle,
+        pubgGameMode: room.pubgGameMode,
+      }),
+      pins,
+      previous: previous.length > 0 ? previous : undefined,
+    });
+    const byUserId = new Map(room.participants.map((p) => [p.userId, p]));
+    const teams = balanced.teams.map((ids) =>
+      ids.map((id) => byUserId.get(id)!),
+    );
 
     const isReroll = room.status === RoomStatus.DRAFT_COMPLETED;
     if (isReroll) await this.pushAutoBalanceHistory(roomId);
@@ -3162,7 +3200,7 @@ export class RoomService {
     // 포지션이 없는 게임(배그)은 라인별 점수라는 개념 자체가 없어 산식이 다르다.
     // 여기서 갈라 보내고, 아래는 롤 전용 경로로 둔다.
     if (!getGame(room.gameTitle ?? GameTitle.LOL).hasPositions) {
-      return this.createPubgBalancedTeams(hostId, roomId);
+      return this.createPubgBalancedTeams(hostId, roomId, pinnedUserIds);
     }
 
     if (room.hostId !== hostId || room.teamMode !== TeamMode.AUTO_BALANCE) {
