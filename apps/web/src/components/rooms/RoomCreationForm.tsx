@@ -36,8 +36,12 @@ import {
 import type { GameTitle } from "@nexus/types";
 import { killMatchSizeOptions, roomSizeOptions } from "@/lib/room-size-options";
 import {
+  BATTLE_ROYALE_ROUNDS,
   DEFAULT_PUBG_GAME_MODE,
+  KILL_MATCH_DURATION_MINUTES,
+  KILL_MATCH_DURATION_PRESETS,
   PUBG_PLATFORM_LABELS,
+  formatKillMatchDuration,
   getPubgGameMode,
   isValidPubgRoomSize,
   pubgGameModes,
@@ -110,7 +114,8 @@ export function RoomCreationForm({
   const { createRoom, isLoading, error } = useRoomStore();
   const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
   const [name, setName] = useState("");
-  const [killMatchDurationMinutes, setKillMatchDurationMinutes] = useState(60);
+  const [killMatchDurationMinutes, setKillMatchDurationMinutes] =
+    useState<number>(KILL_MATCH_DURATION_MINUTES.default);
   /**
    * 총 경기 수는 **문자열로** 들고 있는다.
    *
@@ -118,7 +123,9 @@ export function RoomCreationForm({
    * "12"를 치려고 지우면 "1"이 남고 "112"가 된다. 빈 칸을 그대로 두고
    * 제출할 때 검사한다.
    */
-  const [battleRoyaleRounds, setBattleRoyaleRounds] = useState("3");
+  const [battleRoyaleRounds, setBattleRoyaleRounds] = useState(
+    String(BATTLE_ROYALE_ROUNDS.default),
+  );
   const [pubgPlatform, setPubgPlatform] = useState<PubgPlatform>("STEAM");
   // 배그는 경기 모드에 따라 정원과 고를 수 있는 팀 편성이 달라진다.
   const [pubgGameMode, setPubgGameMode] = useState<PubgGameMode>(
@@ -218,15 +225,15 @@ export function RoomCreationForm({
 
   /**
    * 경기 모드가 바뀌면 정원 선택지가 통째로 달라진다
-   * (킬내기는 8명 고정, 배틀로얄은 16명부터).
+   * (킬내기는 8·12·16명, 배틀로얄은 32명부터).
    * 이전 정원이 새 모드에서 유효하지 않으면 그 모드의 첫 정원으로 옮긴다.
    */
   const parsedRounds = Number(battleRoyaleRounds);
   const roundsValid =
     battleRoyaleRounds.trim() !== "" &&
     Number.isInteger(parsedRounds) &&
-    parsedRounds >= 1 &&
-    parsedRounds <= 20;
+    parsedRounds >= BATTLE_ROYALE_ROUNDS.min &&
+    parsedRounds <= BATTLE_ROYALE_ROUNDS.max;
   const needsRounds = gameTitle === "PUBG" && pubgGameMode === "BATTLE_ROYALE";
 
   const handlePubgModeChange = (mode: PubgGameMode) => {
@@ -649,9 +656,10 @@ export function RoomCreationForm({
                   setKillMatchDurationMinutes(Number(e.target.value))
                 }
               >
-                {[30, 60, 90, 120, 180, 240].map((minutes) => (
+                {/* 선택지는 공용 상수에서 읽는다 — 설정 창·서버 DTO 와 범위를 맞춘다. */}
+                {KILL_MATCH_DURATION_PRESETS.map((minutes) => (
                   <option key={minutes} value={minutes}>
-                    {minutes}분
+                    {formatKillMatchDuration(minutes)}
                   </option>
                 ))}
               </select>

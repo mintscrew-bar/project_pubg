@@ -10,6 +10,10 @@ import {
   IsBoolean,
   IsISO8601,
 } from "class-validator";
+import {
+  BATTLE_ROYALE_ROUNDS,
+  KILL_MATCH_DURATION_MINUTES,
+} from "@nexus/types";
 import { Transform } from "class-transformer";
 import {
   TeamMode,
@@ -28,13 +32,13 @@ import { KeepRaw } from "../../../common/keep-raw.decorator";
 export class CreateRoomDto {
   @IsOptional()
   @IsInt()
-  @Min(1)
-  @Max(20)
+  @Min(BATTLE_ROYALE_ROUNDS.min)
+  @Max(BATTLE_ROYALE_ROUNDS.max)
   battleRoyaleRounds?: number;
   @IsOptional()
   @IsInt()
-  @Min(10)
-  @Max(360)
+  @Min(KILL_MATCH_DURATION_MINUTES.min)
+  @Max(KILL_MATCH_DURATION_MINUTES.max)
   killMatchDurationMinutes?: number;
   /** 방 이름은 플레인 텍스트만 허용 (모든 HTML 태그 제거) */
   @Transform(({ value }) => stripAllHtml(value))
@@ -69,8 +73,8 @@ export class CreateRoomDto {
   @IsInt()
   // 게임·모드마다 정원이 다르다. 실제 검증은 정원표(`isValidRoomSize` /
   // `isValidPubgRoomSize`)가 하고 여기서는 범위만 막는다.
-  // 가장 작은 방은 배그 킬내기 3대3(6명), 가장 큰 방은 배틀로얄 100명이다.
-  @Min(6, { message: "최소 6명 이상이어야 합니다." })
+  // 가장 작은 방은 배그 킬내기 2스쿼드(8명), 가장 큰 방은 배틀로얄 100명이다.
+  @Min(8, { message: "최소 8명 이상이어야 합니다." })
   // 인게임 커스텀 매치 정원 한계가 100명이다. 실제 검증은 게임·모드별
   // 정원표가 하고, 여기서는 상한만 막는다.
   @Max(100, { message: "정원이 너무 많습니다." })

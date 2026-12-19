@@ -37,6 +37,8 @@ import {
   isSelectablePubgGameMode,
   isValidPubgRoomSize,
   DEFAULT_PUBG_GAME_MODE,
+  KILL_MATCH_DURATION_MINUTES,
+  BATTLE_ROYALE_ROUNDS,
 } from "@nexus/types";
 import type { GameTitle as GameTitleValue } from "@nexus/types";
 import { roomDisplayName } from "../../common/utils/room-title.util";
@@ -1192,8 +1194,11 @@ export class RoomService {
               gameTitle === GameTitle.PUBG ? dto.pubgPlatform : null,
             pubgGameMode,
             scheduledAt,
-            killMatchDurationMinutes: dto.killMatchDurationMinutes ?? 60,
-            battleRoyaleRounds: dto.battleRoyaleRounds ?? 3,
+            killMatchDurationMinutes:
+              dto.killMatchDurationMinutes ??
+              KILL_MATCH_DURATION_MINUTES.default,
+            battleRoyaleRounds:
+              dto.battleRoyaleRounds ?? BATTLE_ROYALE_ROUNDS.default,
 
             // Draft settings
             startingPoints: dto.startingPoints,

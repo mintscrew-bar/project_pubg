@@ -36,6 +36,8 @@ import {
   DEFAULT_PUBG_GAME_MODE,
   DEFAULT_SERIES_PRESET,
   isValidPubgRoomSize,
+  BATTLE_ROYALE_ROUNDS,
+  KILL_MATCH_DURATION_MINUTES,
   normalizeSeriesPreset,
   teamCountForRoom,
   type SeriesPreset,
@@ -238,18 +240,26 @@ function RoomSettingsModalInner({
    * 빈 칸을 허용하고 저장할 때 막는다.
    */
   const [killMatchDurationMinutes, setKillMatchDurationMinutes] = useState(
-    String(room.killMatchDurationMinutes ?? 60),
+    String(room.killMatchDurationMinutes ?? KILL_MATCH_DURATION_MINUTES.default),
   );
   const [battleRoyaleRounds, setBattleRoyaleRounds] = useState(
-    String(room.battleRoyaleRounds ?? 3),
+    String(room.battleRoyaleRounds ?? BATTLE_ROYALE_ROUNDS.default),
   );
   const isKillMatchRoom = pubgGameMode === "KILL_MATCH";
   const pubgNumberInput = isKillMatchRoom
     ? killMatchDurationMinutes
     : battleRoyaleRounds;
   const pubgNumberRange = isKillMatchRoom
-    ? { min: 10, max: 360, label: "진행시간은 10~360분" }
-    : { min: 1, max: 20, label: "총 경기 수는 1~20판" };
+    ? {
+        min: KILL_MATCH_DURATION_MINUTES.min,
+        max: KILL_MATCH_DURATION_MINUTES.max,
+        label: `진행시간은 ${KILL_MATCH_DURATION_MINUTES.min}~${KILL_MATCH_DURATION_MINUTES.max}분`,
+      }
+    : {
+        min: BATTLE_ROYALE_ROUNDS.min,
+        max: BATTLE_ROYALE_ROUNDS.max,
+        label: `총 경기 수는 ${BATTLE_ROYALE_ROUNDS.min}~${BATTLE_ROYALE_ROUNDS.max}판`,
+      };
   const parsedPubgNumber = Number(pubgNumberInput);
   const pubgNumberValid =
     pubgNumberInput.trim() !== "" &&
@@ -290,8 +300,10 @@ function RoomSettingsModalInner({
       teamCountForRoom({ ...teamShape, maxParticipants: room.maxParticipants }),
     ) ||
     password.length > 0 ||
-    killMatchDurationMinutes !== String(room.killMatchDurationMinutes ?? 60) ||
-    battleRoyaleRounds !== String(room.battleRoyaleRounds ?? 3);
+    killMatchDurationMinutes !==
+      String(room.killMatchDurationMinutes ?? KILL_MATCH_DURATION_MINUTES.default) ||
+    battleRoyaleRounds !==
+      String(room.battleRoyaleRounds ?? BATTLE_ROYALE_ROUNDS.default);
 
   const requestClose = () => {
     if (isSubmitting) return;

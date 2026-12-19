@@ -4,8 +4,13 @@ import { useParams, useRouter } from "next/navigation";
 import { GAME_SFX, playSfx } from "@/lib/sfx";
 import { useGamePrefix } from "@/hooks/useCurrentGame";
 import {
+  BATTLE_ROYALE_ROUNDS,
   DEFAULT_GAME,
   GAMES,
+  KILL_MATCH_DURATION_MINUTES,
+  afterTeamsPath,
+  formatKillMatchDuration,
+  getPubgGameMode,
   getRoomStagePath,
   getTeamModeStagePath,
   minDraftParticipants,
@@ -660,14 +665,38 @@ export default function TournamentLobbyPage() {
         : room.teamMode === "AUTO_BALANCE"
           ? "자동 밸런스"
           : "자유 팀 선택";
+  // 배그는 대진표를 쓰지 않는다. 생성 폼이 bracketFormat 을 늘 기본값(싱글)으로
+  // 보내서, 롤 문구를 그대로 쓰면 킬내기 로비에 「싱글 엘리미네이션」이 떴다.
+  // 배그는 경기 모드와 진행시간·판 수를 보여준다.
+  const isPubgRoom = room.gameTitle === "PUBG";
+  const pubgModeLabel =
+    isPubgRoom && room.pubgGameMode
+      ? room.pubgGameMode === "KILL_MATCH"
+        ? `${getPubgGameMode("KILL_MATCH").label} · ${formatKillMatchDuration(
+            room.killMatchDurationMinutes ??
+              KILL_MATCH_DURATION_MINUTES.default,
+          )}`
+        : room.pubgGameMode === "BATTLE_ROYALE"
+          ? `${getPubgGameMode("BATTLE_ROYALE").label} · ${
+              room.battleRoyaleRounds ?? BATTLE_ROYALE_ROUNDS.default
+            }판`
+          : getPubgGameMode(room.pubgGameMode).label
+      : null;
   const bracketLabel =
-    room.bracketFormat === "SINGLE_ELIMINATION"
+    pubgModeLabel ??
+    (room.bracketFormat === "SINGLE_ELIMINATION"
       ? "싱글 엘리미네이션"
       : room.bracketFormat === "DOUBLE_ELIMINATION"
         ? "더블 엘리미네이션"
         : room.bracketFormat === "ROUND_ROBIN"
           ? "라운드 로빈"
-          : room.bracketFormat || "미정";
+          : room.bracketFormat || "미정");
+  // 팀 편성이 끝난 뒤 가는 화면. 롤은 대진표, 배그는 스크림(점수판)이다.
+  // 배그 방에서 `/bracket` 으로 보내면 대진표가 없어 빈 화면만 남는다.
+  const afterDraftHref = isPubgRoom
+    ? afterTeamsPath(room, gamePrefix)
+    : `${gamePrefix}/tournaments/${room.id}/bracket`;
+  const afterDraftLabel = isPubgRoom ? "경기 화면으로" : "대진표 보기";
 
   // Discord 음성채널 연동 여부: 참가자 중 inVoice가 정의된 유저가 있으면 이 방은 Discord 채널이 있는 것
   const hasDiscordVoice = room.participants.some(
@@ -1097,10 +1126,10 @@ export default function TournamentLobbyPage() {
       {room.status === "DRAFT_COMPLETED" &&
         room.teamMode !== "AUTO_BALANCE" && (
           <Link
-            href={`${gamePrefix}/tournaments/${room.id}/bracket`}
+            href={afterDraftHref}
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent-success px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent-success/90"
           >
-            대진표 보기
+            {afterDraftLabel}
           </Link>
         )}
       {/* 어드민 전용: 봇 추가 버튼 */}
@@ -1236,10 +1265,10 @@ export default function TournamentLobbyPage() {
       {room.status === "DRAFT_COMPLETED" &&
         room.teamMode !== "AUTO_BALANCE" && (
           <Link
-            href={`${gamePrefix}/tournaments/${room.id}/bracket`}
+            href={afterDraftHref}
             className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent-success text-base font-black text-white transition-colors hover:bg-accent-success/90"
           >
-            대진표 보기
+            {afterDraftLabel}
           </Link>
         )}
       {((isCurrentUserHost && room.status === "WAITING") ||
@@ -1293,7 +1322,7 @@ export default function TournamentLobbyPage() {
       label: "인원",
       value: `${totalPlayers}/${room.maxParticipants}명`,
     },
-    { label: "경기 방식", value: bracketLabel },
+    { label: isPubgRoom ? "경기 모드" : "경기 방식", value: bracketLabel },
     ...(room.teamMode === "AUCTION"
       ? [
           {

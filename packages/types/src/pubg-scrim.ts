@@ -46,9 +46,9 @@ export const KILL_ONLY_POINT_RULE: PubgPointRule = {
 /**
  * 킬내기 표준 규칙.
  *
- * 두 팀이 같은 커스텀 매치에 들어가 대도시에 함께 낙하해 싸운다.
+ * 2~4개 스쿼드가 같은 판에 들어가 함께 낙하해 싸운다.
  * 치킨(1위)만 보너스가 있고 2위 이하는 순위 점수가 없다 —
- * 어차피 두 팀뿐이라 순위표를 길게 둘 이유가 없다.
+ * 킬 싸움이 목적이라 순위표를 길게 둘 이유가 없다.
  * 사녹은 맵이 좁아 치킨을 +5로 낮춰 잡는 관례가 있다(별도 프리셋).
  */
 export const KILL_MATCH_POINT_RULE: PubgPointRule = {
@@ -90,7 +90,7 @@ export const PUBG_POINT_RULE_PRESETS: readonly PubgPointRulePreset[] = [
     key: "kill-match",
     label: "킬내기 (킬 +1 · 사망 −3 · 치킨 +8)",
     description:
-      "두 팀이 같은 판에 들어가 싸우는 킬내기 표준 규칙입니다. 사망이 감점이라 합계가 음수가 될 수 있습니다.",
+      "스쿼드들이 같은 판에 들어가 싸우는 킬내기 표준 규칙입니다. 사망이 감점이라 합계가 음수가 될 수 있습니다.",
     rule: KILL_MATCH_POINT_RULE,
   },
   {

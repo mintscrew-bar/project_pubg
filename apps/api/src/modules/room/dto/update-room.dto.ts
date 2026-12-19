@@ -9,6 +9,10 @@ import {
   MaxLength,
   Min,
 } from "class-validator";
+import {
+  BATTLE_ROYALE_ROUNDS,
+  KILL_MATCH_DURATION_MINUTES,
+} from "@nexus/types";
 import { Transform } from "class-transformer";
 import { BracketType, TeamCaptainSelection, TeamMode } from "@nexus/database";
 import { stripAllHtml } from "@/common/utils/sanitize";
@@ -74,15 +78,15 @@ export class UpdateRoomDto {
   @KeepRaw()
   @IsOptional()
   @IsInt()
-  @Min(10)
-  @Max(360)
+  @Min(KILL_MATCH_DURATION_MINUTES.min)
+  @Max(KILL_MATCH_DURATION_MINUTES.max)
   killMatchDurationMinutes?: number;
 
   @KeepRaw()
   @IsOptional()
   @IsInt()
-  @Min(1)
-  @Max(20)
+  @Min(BATTLE_ROYALE_ROUNDS.min)
+  @Max(BATTLE_ROYALE_ROUNDS.max)
   battleRoyaleRounds?: number;
 
   // ── Auction 설정 ──

@@ -1287,10 +1287,11 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
                   { name: "[롤] 20명 (4팀)", value: 20 },
                   { name: "[롤] 30명 (6팀)", value: 30 },
                   { name: "[롤] 40명 (8팀)", value: 40 },
-                  { name: "[배그 킬내기] 6명 (3대3)", value: 6 },
-                  { name: "[배그 킬내기] 8명 (4대4)", value: 8 },
-                  { name: "[배그 킬내기] 14명 (7대7 깐부)", value: 14 },
-                  { name: "[배그 킬내기] 16명 (8대8 깐부)", value: 16 },
+                  // 킬내기는 4인 스쿼드 2~4팀이다(`getPubgGameMode("KILL_MATCH").roomSizes`).
+                  // 예전의 6·14명(3대3·7대7)은 지금 서버가 거부하는 정원이다.
+                  { name: "[배그 킬내기] 8명 (2스쿼드)", value: 8 },
+                  { name: "[배그 킬내기] 12명 (3스쿼드)", value: 12 },
+                  { name: "[배그 킬내기] 16명 (4스쿼드)", value: 16 },
                   { name: "[배그 배틀로얄] 32명 (8팀)", value: 32 },
                   { name: "[배그 배틀로얄] 40명 (10팀)", value: 40 },
                   { name: "[배그 배틀로얄] 48명 (12팀)", value: 48 },
@@ -3399,7 +3400,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 기본 정원은 게임·모드마다 다르다. 롤 10명을 배그 방에 그대로 쓰면
-    // "정원은 6, 8, 14, 16명 중에서" 같은 오류로 튕긴다.
+    // "정원은 8, 12, 16명 중에서" 같은 오류로 튕긴다.
     const resolvedPubgMode =
       gameTitle === "PUBG"
         ? ((pubgGameMode as PubgGameMode) ?? DEFAULT_PUBG_GAME_MODE)

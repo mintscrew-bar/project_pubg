@@ -32,8 +32,8 @@ describe("배틀로얄 방 구성", () => {
   });
 
   it("킬내기 정원은 배틀로얄에서 거부된다", () => {
-    // 6·8·14·16 은 팀이 2~4개뿐이라 순위 점수가 금방 굳는다.
-    for (const size of [6, 8, 14, 16]) {
+    // 8·12·16 은 스쿼드가 2~4개뿐이라 순위 점수가 금방 굳는다.
+    for (const size of [8, 12, 16]) {
       expect(isValidPubgRoomSize(size, "BATTLE_ROYALE")).toBe(false);
     }
   });

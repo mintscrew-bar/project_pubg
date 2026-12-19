@@ -1,6 +1,10 @@
 "use client";
 
 import type { GameTitle } from "@nexus/types";
+import {
+  BATTLE_ROYALE_ROUNDS,
+  KILL_MATCH_DURATION_MINUTES,
+} from "@nexus/types";
 import { GuidedTour, type GuidedTourStep } from "./GuidedTour";
 import { useAuthStore } from "@/stores/auth-store";
 import {
@@ -143,8 +147,7 @@ function buildPubgSteps(): GuidedTourStep[] {
       selector: '[data-tour="room-create-length"]',
       eyebrow: EYEBROW,
       title: "진행 시간 / 총 경기 수",
-      description:
-        "킬내기는 진행 시간(30~240분)을 고릅니다. 시간 안에 시작한 판은 끝난 뒤에도 자동으로 집계됩니다. 배틀로얄은 총 경기 수(1~20판)를 적고, 모든 스쿼드가 탈락 없이 전 판에 참가합니다.",
+      description: `킬내기는 진행 시간(${KILL_MATCH_DURATION_MINUTES.min}~${KILL_MATCH_DURATION_MINUTES.max}분)을 고릅니다. 시간 안에 시작한 판은 끝난 뒤에도 자동으로 집계됩니다. 배틀로얄은 총 경기 수(${BATTLE_ROYALE_ROUNDS.min}~${BATTLE_ROYALE_ROUNDS.max}판)를 적고, 모든 스쿼드가 탈락 없이 전 판에 참가합니다.`,
     },
     {
       selector: '[data-tour="room-create-team-mode"]',

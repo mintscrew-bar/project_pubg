@@ -163,8 +163,7 @@ export class MatchBracketService {
 
     const teamCount = room.teams.length;
 
-    // 팀 정원은 게임과 모드마다 다르다 — 롤 5인, 배그 4인 스쿼드,
-    // 킬내기는 정원을 반으로 나눈 값(3대3~8대8).
+    // 팀 정원은 게임마다 다르다 — 롤 5인, 배그는 모드와 관계없이 4인 스쿼드.
     const expectedTeamSize = teamSizeForRoom({
       gameTitle: room.gameTitle ?? GameTitle.LOL,
       pubgGameMode: room.pubgGameMode,

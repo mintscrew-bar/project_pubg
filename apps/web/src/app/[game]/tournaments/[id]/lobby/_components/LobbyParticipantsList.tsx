@@ -93,9 +93,8 @@ export function LobbyParticipantsList({
       else next.add(teamId);
       return next;
     });
-  // 팀 정원은 게임과 모드마다 다르다 — 롤 5인, 배그 배틀로얄 4인 스쿼드,
-  // 킬내기는 정원을 반으로 나눈 값(3대3~8대8).
-  // 게임 기본값만 보면 8대8 깐부킬내기가 팀당 4명에서 "가득 참"으로 잠긴다.
+  // 팀 정원은 게임마다 다르다 — 롤 5인, 배그는 모드와 관계없이 4인 스쿼드
+  // (킬내기 2~4스쿼드, 배틀로얄 8~25스쿼드).
   const teamSize = teamSizeForRoom({
     gameTitle: room.gameTitle,
     pubgGameMode: room.pubgGameMode,

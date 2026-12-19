@@ -22,7 +22,9 @@ import {
   UserRoundCheck,
 } from "lucide-react";
 import {
+  BATTLE_ROYALE_ROUNDS,
   DEFAULT_PUBG_POINT_RULE,
+  KILL_MATCH_DURATION_MINUTES,
   KILL_MATCH_POINT_RULE,
   PUBG_PLATFORM_LABELS,
   PUBG_PLATFORMS,
@@ -33,15 +35,8 @@ import {
 /** 로그인 뒤 돌아올 곳. 로그인하면 같은 주소에서 대시보드가 열린다. */
 const LOGIN_HREF = "/auth/login?redirect=/pubg";
 
-/**
- * 방 생성 DTO 가 허용하는 범위.
- * 원본: `apps/api/src/modules/room/dto/create-room.dto.ts`
- * (`killMatchDurationMinutes` 10~360, `battleRoyaleRounds` 1~20).
- * 공용 타입에 상수로 빠져 있지 않아 여기서는 문구로만 옮겨 둔다 — 서버 값을
- * 바꾸면 이 문구도 같이 고친다.
- */
-const KILL_MATCH_MINUTES = { min: 10, max: 360 };
-const BATTLE_ROYALE_ROUNDS = { min: 1, max: 20 };
+/** 진행시간·경기 수 범위는 방 생성 DTO 와 같은 공용 상수에서 읽는다. */
+const KILL_MATCH_MINUTES = KILL_MATCH_DURATION_MINUTES;
 
 /** 정원 배열 → "8·12·16명" 처럼 이어 붙인다. */
 function joinSizes(sizes: readonly number[]): string {
@@ -73,11 +68,46 @@ const sampleRounds: Array<{
   /** 판마다 [순위, 킬] */
   rounds: Array<[number, number]>;
 }> = [
-  { team: "스쿼드 알파", rounds: [[1, 9], [3, 6], [2, 7]] },
-  { team: "새벽 낙하조", rounds: [[2, 11], [1, 4], [6, 8]] },
-  { team: "보급상자 4인", rounds: [[4, 5], [2, 9], [1, 3]] },
-  { team: "자기장 탈출", rounds: [[3, 4], [5, 7], [4, 6]] },
-  { team: "파밍 장인들", rounds: [[7, 3], [4, 2], [3, 5]] },
+  {
+    team: "스쿼드 알파",
+    rounds: [
+      [1, 9],
+      [3, 6],
+      [2, 7],
+    ],
+  },
+  {
+    team: "새벽 낙하조",
+    rounds: [
+      [2, 11],
+      [1, 4],
+      [6, 8],
+    ],
+  },
+  {
+    team: "보급상자 4인",
+    rounds: [
+      [4, 5],
+      [2, 9],
+      [1, 3],
+    ],
+  },
+  {
+    team: "자기장 탈출",
+    rounds: [
+      [3, 4],
+      [5, 7],
+      [4, 6],
+    ],
+  },
+  {
+    team: "파밍 장인들",
+    rounds: [
+      [7, 3],
+      [4, 2],
+      [3, 5],
+    ],
+  },
 ];
 
 const sampleLeaderboard = sampleRounds
@@ -182,8 +212,14 @@ export function PubgLanding() {
               aria-label="서비스 특징"
             >
               {heroSignals.map((signal) => (
-                <li key={signal} className="flex items-center gap-1.5 whitespace-nowrap">
-                  <Check className="h-3.5 w-3.5 text-accent-primary" aria-hidden="true" />
+                <li
+                  key={signal}
+                  className="flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Check
+                    className="h-3.5 w-3.5 text-accent-primary"
+                    aria-hidden="true"
+                  />
                   {signal}
                 </li>
               ))}
@@ -208,8 +244,14 @@ export function PubgLanding() {
               label={killMatch.label}
               summary="제한시간 동안 붙어 싸우는 소규모 내전"
               facts={[
-                ["정원", `${joinSizes(killMatch.roomSizes)} (${squadRange(killMatch.roomSizes)})`],
-                ["진행", `제한시간 ${KILL_MATCH_MINUTES.min}~${KILL_MATCH_MINUTES.max}분`],
+                [
+                  "정원",
+                  `${joinSizes(killMatch.roomSizes)} (${squadRange(killMatch.roomSizes)})`,
+                ],
+                [
+                  "진행",
+                  `제한시간 ${KILL_MATCH_MINUTES.min}~${KILL_MATCH_MINUTES.max}분`,
+                ],
                 ["집계", "시간 안에 시작한 경기를 자동 수집"],
               ]}
               rules={[
@@ -224,8 +266,14 @@ export function PubgLanding() {
               label={battleRoyale.label}
               summary="여러 스쿼드가 한 판에 들어가는 대회형 내전"
               facts={[
-                ["정원", `${Math.min(...battleRoyale.roomSizes)}~${Math.max(...battleRoyale.roomSizes)}명 (${squadRange(battleRoyale.roomSizes)})`],
-                ["진행", `${BATTLE_ROYALE_ROUNDS.min}~${BATTLE_ROYALE_ROUNDS.max}판, 전 팀이 매 판 참가`],
+                [
+                  "정원",
+                  `${Math.min(...battleRoyale.roomSizes)}~${Math.max(...battleRoyale.roomSizes)}명 (${squadRange(battleRoyale.roomSizes)})`,
+                ],
+                [
+                  "진행",
+                  `${BATTLE_ROYALE_ROUNDS.min}~${BATTLE_ROYALE_ROUNDS.max}판, 전 팀이 매 판 참가`,
+                ],
                 ["집계", "판마다 결과 수집 또는 직접 입력"],
               ]}
               rules={[
@@ -364,8 +412,12 @@ function ModeCard({
       <dl className="mt-6 space-y-3 text-sm">
         {facts.map(([term, value]) => (
           <div key={term} className="flex gap-4">
-            <dt className="w-10 shrink-0 whitespace-nowrap text-text-muted">{term}</dt>
-            <dd className="break-keep font-medium text-text-primary">{value}</dd>
+            <dt className="w-10 shrink-0 whitespace-nowrap text-text-muted">
+              {term}
+            </dt>
+            <dd className="break-keep font-medium text-text-primary">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -378,12 +430,18 @@ function ModeCard({
               key={term}
               className="flex items-baseline gap-2 rounded-chip bg-bg-elevated px-3 py-1.5 text-sm"
             >
-              <span className="whitespace-nowrap text-text-secondary">{term}</span>
-              <span className="font-figure font-bold text-accent-primary">{value}</span>
+              <span className="whitespace-nowrap text-text-secondary">
+                {term}
+              </span>
+              <span className="font-figure font-bold text-accent-primary">
+                {value}
+              </span>
             </li>
           ))}
         </ul>
-        <p className="mt-3 break-keep text-xs leading-5 text-text-tertiary">{note}</p>
+        <p className="mt-3 break-keep text-xs leading-5 text-text-tertiary">
+          {note}
+        </p>
       </div>
     </article>
   );
@@ -401,7 +459,9 @@ function SampleLeaderboard() {
           <p className="font-figure text-[11px] font-semibold uppercase tracking-[0.18em] text-text-muted">
             예시 · 배틀로얄
           </p>
-          <p className="mt-1 text-base font-bold text-text-primary">누적 순위</p>
+          <p className="mt-1 text-base font-bold text-text-primary">
+            누적 순위
+          </p>
         </div>
         <span className="whitespace-nowrap rounded-chip bg-accent-primary/10 px-2.5 py-1 font-figure text-xs font-semibold text-accent-primary">
           3 / 3판 종료
@@ -412,11 +472,24 @@ function SampleLeaderboard() {
         <caption className="sr-only">배틀로얄 3판 누적 순위 예시</caption>
         <thead>
           <tr className="text-left text-xs text-text-muted">
-            <th scope="col" className="w-9 pb-2 font-medium">#</th>
-            <th scope="col" className="pb-2 font-medium">스쿼드</th>
-            <th scope="col" className="hidden pb-2 text-right font-medium sm:table-cell">순위점</th>
-            <th scope="col" className="pb-2 text-right font-medium">킬</th>
-            <th scope="col" className="pb-2 text-right font-medium">합계</th>
+            <th scope="col" className="w-9 pb-2 font-medium">
+              #
+            </th>
+            <th scope="col" className="pb-2 font-medium">
+              스쿼드
+            </th>
+            <th
+              scope="col"
+              className="hidden pb-2 text-right font-medium sm:table-cell"
+            >
+              순위점
+            </th>
+            <th scope="col" className="pb-2 text-right font-medium">
+              킬
+            </th>
+            <th scope="col" className="pb-2 text-right font-medium">
+              합계
+            </th>
           </tr>
         </thead>
         <tbody className="font-figure">
@@ -424,9 +497,15 @@ function SampleLeaderboard() {
             <tr
               key={row.team}
               // 1위만 옅은 노랑 바탕으로 구분한다 (왼쪽 색 막대는 쓰지 않는다).
-              className={i === 0 ? "bg-accent-primary/[0.08]" : "border-t border-text-primary/[0.06]"}
+              className={
+                i === 0
+                  ? "bg-accent-primary/[0.08]"
+                  : "border-t border-text-primary/[0.06]"
+              }
             >
-              <td className={`py-2.5 pl-2 font-bold ${i === 0 ? "text-accent-primary" : "text-text-tertiary"}`}>
+              <td
+                className={`py-2.5 pl-2 font-bold ${i === 0 ? "text-accent-primary" : "text-text-tertiary"}`}
+              >
                 {i + 1}
               </td>
               <td className="py-2.5 font-sans font-semibold text-text-primary">
@@ -440,8 +519,12 @@ function SampleLeaderboard() {
               <td className="hidden py-2.5 text-right text-text-secondary sm:table-cell">
                 {row.placementPoints}
               </td>
-              <td className="py-2.5 text-right text-text-secondary">{row.kills}</td>
-              <td className="py-2.5 pr-2 text-right font-bold text-text-primary">{row.total}</td>
+              <td className="py-2.5 text-right text-text-secondary">
+                {row.kills}
+              </td>
+              <td className="py-2.5 pr-2 text-right font-bold text-text-primary">
+                {row.total}
+              </td>
             </tr>
           ))}
         </tbody>

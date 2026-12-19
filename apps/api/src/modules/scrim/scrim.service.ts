@@ -19,6 +19,7 @@ import {
   sortScrimLeaderboard,
   type PubgPointRule,
   type ScrimLeaderboardRow,
+  KILL_MATCH_DURATION_MINUTES,
 } from "@nexus/types";
 import { Inject, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -349,7 +350,10 @@ export class ScrimService {
         status: ScrimStatus.IN_PROGRESS,
         startsAt,
         cutoffAt: new Date(
-          startsAt.getTime() + (room?.killMatchDurationMinutes ?? 60) * 60_000,
+          startsAt.getTime() +
+            (room?.killMatchDurationMinutes ??
+              KILL_MATCH_DURATION_MINUTES.default) *
+              60_000,
         ),
       },
     });

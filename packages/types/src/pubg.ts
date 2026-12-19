@@ -119,6 +119,34 @@ const MODE_DEFINITIONS: Record<PubgGameMode, PubgGameModeDefinition> = {
  */
 export const DEFAULT_PUBG_GAME_MODE: PubgGameMode = "KILL_MATCH";
 
+/**
+ * 킬내기 진행시간(분) 범위와 기본값.
+ *
+ * 전에는 생성 화면(30~240 선택지)·설정 창(10~360)·서버 DTO·안내 문구가 각자
+ * 숫자를 들고 있어 화면마다 고를 수 있는 값이 달랐다. 전부 여기서 읽는다.
+ */
+export const KILL_MATCH_DURATION_MINUTES = {
+  min: 10,
+  max: 360,
+  default: 60,
+} as const;
+
+/** 생성 화면에서 고르기 쉽게 내놓는 진행시간 선택지. 범위 끝(10·360)을 포함한다. */
+export const KILL_MATCH_DURATION_PRESETS: readonly number[] = [
+  10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360,
+];
+
+/** 배틀로얄 총 경기 수 범위와 기본값. */
+export const BATTLE_ROYALE_ROUNDS = { min: 1, max: 20, default: 3 } as const;
+
+/** 진행시간을 "1시간 30분"처럼 읽기 쉽게 바꾼다. */
+export function formatKillMatchDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest}분`;
+  return rest === 0 ? `${hours}시간` : `${hours}시간 ${rest}분`;
+}
+
 export function getPubgGameMode(mode: PubgGameMode): PubgGameModeDefinition {
   return MODE_DEFINITIONS[mode];
 }
@@ -172,7 +200,6 @@ export function stripPubgTitlePrefix(title: string): string {
   return title.replace(pattern, "");
 }
 
-
 /** 팀 인원·팀 수를 정하는 데 필요한 방 정보 */
 export interface RoomTeamShape {
   /** 없으면 기본 게임으로 본다 — 게임 축이 생기기 전 데이터가 남아 있다. */
@@ -198,7 +225,8 @@ export function teamSizeForRoom(room: RoomTeamShape): number {
  */
 export function teamCountForRoom(room: RoomTeamShape): number {
   return Math.floor(
-    (room.maxParticipants ?? 0) / GAMES[room.gameTitle ?? DEFAULT_GAME].teamSize,
+    (room.maxParticipants ?? 0) /
+      GAMES[room.gameTitle ?? DEFAULT_GAME].teamSize,
   );
 }
 
@@ -239,10 +267,7 @@ export function isSplitSquadTeam(room: RoomTeamShape): boolean {
  */
 export function squadCountForRoom(room: RoomTeamShape): number {
   if (room.gameTitle !== "PUBG") return 1;
-  return Math.max(
-    1,
-    Math.ceil(teamSizeForRoom(room) / GAMES.PUBG.teamSize),
-  );
+  return Math.max(1, Math.ceil(teamSizeForRoom(room) / GAMES.PUBG.teamSize));
 }
 
 /**
