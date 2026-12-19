@@ -14,6 +14,7 @@ import {
   Skull,
   Trophy,
   CheckCircle2,
+  ChevronDown,
 } from "lucide-react";
 import {
   KILL_MATCH_EXTEND_PRESETS,
@@ -609,6 +610,7 @@ export default function ScrimPage() {
         )}
 
         {!scrim.ready && <FinalResultSummary scrim={scrim} />}
+        {!scrim.ready && <ScrimStatStrip scrim={scrim} />}
         {!scrim.ready && (
           <Leaderboard
             scrim={scrim}
@@ -1124,9 +1126,8 @@ function previousRanks(
 /** 순위 변동 표시. 오른 팀은 초록 ▲, 내린 팀은 빨강 ▼. */
 function RankDelta({ delta }: { delta: number | null }) {
   if (delta === null) return null;
-  if (delta === 0) {
-    return <span className="ml-1 text-[10px] text-text-tertiary">–</span>;
-  }
+  // 변동 없음은 표시하지 않는다. "–" 가 줄마다 붙으면 숫자처럼 읽혀 시끄러웠다.
+  if (delta === 0) return null;
   const up = delta > 0;
   return (
     <span
@@ -1135,6 +1136,90 @@ function RankDelta({ delta }: { delta: number | null }) {
       {up ? "▲" : "▼"}
       {Math.abs(delta)}
     </span>
+  );
+}
+
+/**
+ * 점수 글자색. 킬내기는 사망 감점이라 음수가 흔하다 — 음수만 빨강으로 띄워
+ * "어느 판에서 깎였는지"가 숫자를 읽기 전에 보이게 한다. 양수는 기본 글자색.
+ */
+const pointTone = (points: number) =>
+  points < 0 ? "text-accent-danger" : "text-text-primary";
+
+/** +3 / -2 / 0 처럼 부호를 붙인다. 득실은 부호가 있어야 한눈에 읽힌다. */
+const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
+
+/**
+ * 표 위 요약 통계.
+ *
+ * 리더보드는 팀마다 한 줄이라 "이번 판 최다 킬은 누구였지" 같은 질문은
+ * 열을 훑어야 답이 나온다. 많이 묻는 네 가지를 숫자 하나씩으로 먼저 보여준다.
+ */
+function ScrimStatStrip({ scrim }: { scrim: Scrim }) {
+  const done = scrim.rounds.filter((round) => round.status === "COMPLETED");
+  if (done.length === 0 || scrim.leaderboard.length === 0) return null;
+
+  const mostKills = [...scrim.leaderboard].sort(
+    (a, b) => b.totalKills - a.totalKills,
+  )[0];
+  // 한 판 최고 점수 — 어느 라운드, 어느 팀이었는지까지
+  let bestGame: { team: string; round: number; points: number } | null = null;
+  for (const round of done)
+    for (const result of round.results)
+      if (!bestGame || result.points > bestGame.points)
+        bestGame = {
+          team: result.teamName,
+          round: round.roundNumber,
+          points: result.points,
+        };
+  const mostWins = [...scrim.leaderboard].sort((a, b) => b.wins - a.wins)[0];
+  const totalKills = scrim.leaderboard.reduce(
+    (sum, row) => sum + row.totalKills,
+    0,
+  );
+
+  const tiles: { label: string; value: string; sub: string }[] = [
+    {
+      label: "진행한 판",
+      value: `${done.length}판`,
+      sub: `전체 ${totalKills}킬`,
+    },
+    {
+      label: "최다 킬",
+      value: `${mostKills.totalKills}킬`,
+      sub: mostKills.teamName,
+    },
+    {
+      label: "한 판 최고 점수",
+      value: bestGame ? `${bestGame.points}점` : "–",
+      sub: bestGame ? `${bestGame.team} · ${bestGame.round}R` : "",
+    },
+    {
+      label: "최다 치킨",
+      value: mostWins.wins > 0 ? `${mostWins.wins}회` : "없음",
+      sub: mostWins.wins > 0 ? mostWins.teamName : "아직 1위 기록 없음",
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+      {tiles.map((tile) => (
+        <div
+          key={tile.label}
+          className="m-no-bleed rounded-xl border border-bg-tertiary bg-bg-secondary px-3 py-3 sm:px-4"
+        >
+          <p className="whitespace-nowrap text-xs text-text-tertiary">
+            {tile.label}
+          </p>
+          <p className="mt-1 text-xl font-black tabular-nums text-text-primary sm:text-2xl">
+            {tile.value}
+          </p>
+          <p className="mt-0.5 truncate text-xs text-text-secondary">
+            {tile.sub}
+          </p>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -1163,7 +1248,8 @@ function Leaderboard({
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-sm">
+          {/* 폰은 가로 스크롤 없이 순위·팀·득실·총점만. 라운드별·킬·데스는 아래 라운드 카드와 통계 칸에 있다. */}
+          <table className="w-full text-sm sm:min-w-[680px]">
             <thead>
               <tr className="border-b border-bg-tertiary text-left text-xs text-text-tertiary">
                 <th className="py-2 pr-3">#</th>
@@ -1171,13 +1257,22 @@ function Leaderboard({
                 {scrim.rounds.map((round, i) => (
                   <th
                     key={round.id}
-                    className={`py-2 pr-3 text-center ${i === lastRoundIndex ? "text-accent-primary" : ""}`}
+                    className={`hidden py-2 pr-3 text-center sm:table-cell ${i === lastRoundIndex ? "text-accent-primary" : ""}`}
                   >
                     {round.roundNumber}R
+                    {i === lastRoundIndex && (
+                      <span className="ml-0.5 text-[10px]">최근</span>
+                    )}
                   </th>
                 ))}
-                <th className="py-2 pr-3 text-right">킬</th>
-                <th className="py-2 pr-3 text-right">데스</th>
+                <th className="hidden py-2 pr-3 text-right sm:table-cell">
+                  킬
+                </th>
+                <th className="hidden py-2 pr-3 text-right sm:table-cell">
+                  데스
+                </th>
+                {/* 킬 − 데스. 킬내기는 사망이 감점이라 이 차이가 점수의 뼈대다. */}
+                <th className="py-2 pr-3 text-right">득실</th>
                 <th className="py-2 text-right">총점</th>
               </tr>
             </thead>
@@ -1188,8 +1283,12 @@ function Leaderboard({
                 const isOpen = expanded === key;
                 return (
                   <Fragment key={key}>
-                    <tr className="border-b border-bg-tertiary/50">
-                      <td className="py-2.5 pr-3 font-bold text-text-tertiary">
+                    <tr
+                      className={`border-b border-bg-tertiary/50 ${index === 0 ? "bg-accent-primary/[0.06]" : ""}`}
+                    >
+                      <td
+                        className={`whitespace-nowrap py-3 pl-2 pr-3 text-base font-black ${index === 0 ? "text-accent-primary" : "text-text-tertiary"}`}
+                      >
                         {index + 1}
                         <RankDelta
                           delta={
@@ -1199,20 +1298,24 @@ function Leaderboard({
                           }
                         />
                       </td>
-                      <td className="py-2.5 pr-3">
+                      <td className="py-3 pr-3">
                         <button
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : key)}
                           aria-expanded={isOpen}
-                          className="text-left font-semibold text-text-primary hover:text-accent-primary"
+                          aria-label={`${row.teamName} 팀원 ${isOpen ? "접기" : "보기"}`}
+                          className="inline-flex items-center gap-1 text-left font-semibold text-text-primary hover:text-accent-primary"
                         >
                           {row.teamName}
-                          <span className="ml-2 text-xs text-text-tertiary">
-                            {isOpen ? "접기" : "팀원 보기"}
-                          </span>
+                          <ChevronDown
+                            className={`h-4 w-4 text-text-tertiary transition-transform ${isOpen ? "rotate-180" : ""}`}
+                          />
                         </button>
                         {row.wins > 0 && (
-                          <Badge variant="primary" className="ml-2">
+                          <Badge
+                            variant="primary"
+                            className="ml-2 whitespace-nowrap"
+                          >
                             치킨 {row.wins}회
                           </Badge>
                         )}
@@ -1220,25 +1323,40 @@ function Leaderboard({
                       {row.roundPoints.map((points, i) => (
                         <td
                           key={i}
-                          className={`py-2.5 pr-3 text-center ${i === lastRoundIndex ? "font-bold text-accent-primary" : "text-text-secondary"}`}
+                          className={`hidden py-3 pr-3 text-center tabular-nums sm:table-cell ${i === lastRoundIndex ? "font-bold" : ""} ${
+                            points === null
+                              ? "text-text-tertiary"
+                              : points < 0
+                                ? "text-accent-danger"
+                                : i === lastRoundIndex
+                                  ? "text-text-primary"
+                                  : "text-text-secondary"
+                          }`}
                         >
                           {points === null ? "–" : points}
                         </td>
                       ))}
-                      <td className="py-2.5 pr-3 text-right text-text-secondary">
+                      <td className="hidden py-3 pr-3 text-right tabular-nums text-text-secondary sm:table-cell">
                         {row.totalKills}
                       </td>
-                      <td className="py-2.5 pr-3 text-right text-text-secondary">
+                      <td className="hidden py-3 pr-3 text-right tabular-nums text-text-secondary sm:table-cell">
                         {row.totalDeaths}
                       </td>
-                      <td className="py-2.5 text-right font-black">
+                      <td
+                        className={`py-3 pr-3 text-right font-semibold tabular-nums ${row.totalKills - row.totalDeaths < 0 ? "text-accent-danger" : "text-text-secondary"}`}
+                      >
+                        {signed(row.totalKills - row.totalDeaths)}
+                      </td>
+                      <td
+                        className={`py-3 pr-2 text-right text-lg font-black tabular-nums ${pointTone(row.totalPoints)}`}
+                      >
                         {row.totalPoints}
                       </td>
                     </tr>
                     {isOpen && (
                       <tr className="border-b border-bg-tertiary">
                         <td
-                          colSpan={scrim.rounds.length + 5}
+                          colSpan={scrim.rounds.length + 6}
                           className="bg-bg-primary p-3"
                         >
                           <div className="grid gap-2 sm:grid-cols-2">
@@ -1274,8 +1392,8 @@ function Leaderboard({
           </table>
         </div>
         <p className="text-xs text-text-tertiary">
-          팀 행을 클릭하면 팀원 목록이 펼쳐집니다. 선수별 K/D/A·딜량 데이터가
-          연결되면 같은 카드에 표시됩니다.
+          팀 이름을 누르면 팀원 목록이 펼쳐집니다. 빨간 숫자는 감점으로
+          마이너스가 된 점수입니다.
         </p>
       </CardContent>
     </Card>
@@ -1371,32 +1489,50 @@ function RoundRow({
 
       {round.results.length > 0 && !editing && (
         <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
-          {round.results.map((result) => (
-            <div
-              key={`${result.teamId ?? result.teamName}`}
-              className="flex items-center justify-between rounded-lg bg-bg-tertiary/50 px-3 py-1.5 text-xs"
-            >
-              <span className="truncate text-text-primary">
-                <span className="mr-2 font-bold text-text-tertiary">
-                  {result.placement}위
+          {[...round.results]
+            .sort((a, b) => a.placement - b.placement)
+            .map((result) => (
+              <div
+                key={`${result.teamId ?? result.teamName}`}
+                className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ${
+                  // 1위(치킨)만 옅은 강조 바탕. 나머지는 같은 바탕으로 둔다.
+                  result.placement === 1
+                    ? "bg-accent-primary/[0.1]"
+                    : "bg-bg-tertiary/50"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={`whitespace-nowrap font-black ${result.placement === 1 ? "text-accent-primary" : "text-text-tertiary"}`}
+                  >
+                    {result.placement}위
+                  </span>
+                  <span className="truncate font-semibold text-text-primary">
+                    {result.teamName}
+                  </span>
                 </span>
-                {result.teamName}
-              </span>
-              <span className="flex items-center gap-2 text-text-secondary">
-                <Crosshair className="h-3 w-3" />
-                {result.kills}
-                {result.deaths > 0 && (
-                  <span className="text-text-tertiary">
-                    <Skull className="mr-0.5 inline h-3 w-3" />
+                <span className="flex shrink-0 items-center gap-3 whitespace-nowrap text-text-secondary">
+                  <span className="flex items-center gap-1" title="킬">
+                    <Crosshair className="h-3.5 w-3.5" aria-hidden />
+                    <span className="sr-only">킬</span>
+                    {result.kills}
+                  </span>
+                  <span
+                    className="flex items-center gap-1 text-text-tertiary"
+                    title="데스"
+                  >
+                    <Skull className="h-3.5 w-3.5" aria-hidden />
+                    <span className="sr-only">데스</span>
                     {result.deaths}
                   </span>
-                )}
-                <span className="font-bold text-accent-primary">
-                  {result.points}점
+                  <span
+                    className={`w-12 text-right font-black tabular-nums ${pointTone(result.points)}`}
+                  >
+                    {result.points}점
+                  </span>
                 </span>
-              </span>
-            </div>
-          ))}
+              </div>
+            ))}
         </div>
       )}
 
