@@ -217,6 +217,7 @@ export default function AuctionLayoutPreviewPage() {
               teams={teams}
               currentUserId="team-0"
               auctionState={auctionState}
+              teamSize={5}
             />
           }
           board={

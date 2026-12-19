@@ -15,7 +15,8 @@ import { useAuction } from "@/hooks/useAuction";
 import { useAuctionSfx } from "@/hooks/useAuctionSfx";
 import { useAuthStore } from "@/stores/auth-store";
 import { roomApi } from "@/lib/api-client";
-import { AuctionBoard, TierBadge } from "@/components/domain";
+import { AuctionBoard } from "@/components/domain";
+import { PlayerStrengthBadge } from "@/components/domain/PlayerStrengthBadge";
 import {
   LoadingSpinner,
   Badge,
@@ -413,9 +414,12 @@ export default function AuctionRoomPage() {
             </h1>
             <p className="text-text-secondary">
               {stageError?.retryable
-                ? "역할 선택이 열리지 않아 이동을 멈췄습니다."
+                ? game === "PUBG"
+                  ? "다음 단계가 열리지 않아 이동을 멈췄습니다."
+                  : "역할 선택이 열리지 않아 이동을 멈췄습니다."
                 : completeCountdown > 0
-                  ? `${completeCountdown}초 후 역할 선택으로 이동합니다...`
+                  ? // 배그에는 역할 선택이 없고 곧바로 경기 화면으로 간다
+                    `${completeCountdown}초 후 ${game === "PUBG" ? "경기 화면" : "역할 선택"}으로 이동합니다...`
                   : "이동 중..."}
             </p>
             {stageError && (
@@ -489,8 +493,9 @@ export default function AuctionRoomPage() {
                             <span className="font-medium text-text-primary truncate flex-1">
                               {m.username}
                             </span>
-                            <TierBadge
-                              tier={m.tier}
+                            {/* 배그 팀원은 롤 티어가 없다 — UNRANKED 대신 편성 등급 */}
+                            <PlayerStrengthBadge
+                              player={m}
                               size="sm"
                               showIcon={false}
                             />
@@ -670,6 +675,7 @@ export default function AuctionRoomPage() {
               teams={sortedTeamsForLayout}
               currentUserId={user?.id}
               auctionState={auctionState}
+              teamSize={GAMES[game].teamSize}
             />
           }
           chat={

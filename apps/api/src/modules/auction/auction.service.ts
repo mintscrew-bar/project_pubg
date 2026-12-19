@@ -672,7 +672,11 @@ export class AuctionService implements OnModuleInit {
                 members: {
                   create: {
                     userId: captain.userId,
-                    assignedRole: captain.user.riotAccounts[0]?.mainRole,
+                    // 배그에는 라인이 없다
+                    assignedRole:
+                      room.gameTitle === "PUBG"
+                        ? null
+                        : captain.user.riotAccounts[0]?.mainRole,
                   },
                 },
               },
@@ -764,6 +768,8 @@ export class AuctionService implements OnModuleInit {
     hostId: string,
     roomId: string,
     selectedUserIds?: string[],
+    /** 자원 시간 만료로 서버가 부른 것 — 자원자가 넘쳐도 멈추지 않고 점수로 정한다 */
+    auto = false,
   ) {
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
@@ -797,52 +803,36 @@ export class AuctionService implements OnModuleInit {
     const numTeams = phase.requiredCount;
     let captainUserIds: string[];
 
+    // 자동 선정·보충 기준: 배그는 NEXUS 편성 점수, 롤은 티어 점수.
+    // 전에는 배그 방에서도 롤 티어로 골라 롤 계정이 있는 사람이 팀장이 됐다.
+    const byScore = (list: typeof room.participants) =>
+      this._sortAuctionParticipants(list, room.gameTitle ?? undefined);
+
     if (phase.volunteers.length === 0) {
-      // Fallback: MMR ?먮룞
-      const sorted = [...room.participants].sort((a, b) => {
-        const aAcc = a.user.riotAccounts[0];
-        const bAcc = b.user.riotAccounts[0];
-        return (
-          calculateTierScore(
-            bAcc?.tier || "UNRANKED",
-            bAcc?.rank || "",
-            bAcc?.lp || 0,
-          ) -
-          calculateTierScore(
-            aAcc?.tier || "UNRANKED",
-            aAcc?.rank || "",
-            aAcc?.lp || 0,
-          )
-        );
-      });
-      captainUserIds = sorted.slice(0, numTeams).map((p) => p.userId);
+      // 자원자가 없으면 점수 상위 N명
+      captainUserIds = byScore(room.participants)
+        .slice(0, numTeams)
+        .map((p) => p.userId);
     } else if (phase.volunteers.length <= numTeams) {
-      // Not enough volunteers or exactly enough: keep volunteers and fill the rest by MMR.
+      // 자원자가 같거나 모자라면 자원자 전원 + 모자란 만큼 점수 상위에서 채운다
       const remaining = numTeams - phase.volunteers.length;
       captainUserIds = [...phase.volunteers];
       if (remaining > 0) {
-        const nonVolunteers = room.participants
-          .filter((p) => !phase.volunteers.includes(p.userId))
-          .sort((a, b) => {
-            const aAcc = a.user.riotAccounts[0];
-            const bAcc = b.user.riotAccounts[0];
-            return (
-              calculateTierScore(
-                bAcc?.tier || "UNRANKED",
-                bAcc?.rank || "",
-                bAcc?.lp || 0,
-              ) -
-              calculateTierScore(
-                aAcc?.tier || "UNRANKED",
-                aAcc?.rank || "",
-                aAcc?.lp || 0,
-              )
-            );
-          });
+        const nonVolunteers = byScore(
+          room.participants.filter((p) => !phase.volunteers.includes(p.userId)),
+        );
         captainUserIds.push(
           ...nonVolunteers.slice(0, remaining).map((p) => p.userId),
         );
       }
+    } else if (auto && !selectedUserIds) {
+      // 자원자가 넘친 채 시간이 끝났다 — 방장을 기다리지 않고 점수 상위 자원자로 정한다.
+      // 전에는 여기서 예외가 나 경매가 시작되지 않고 멈춰 있었다.
+      captainUserIds = byScore(
+        room.participants.filter((p) => phase.volunteers.includes(p.userId)),
+      )
+        .slice(0, numTeams)
+        .map((p) => p.userId);
     } else {
       // Too many volunteers: host must pick the final captain set.
       if (!selectedUserIds || selectedUserIds.length !== numTeams) {
@@ -1018,21 +1008,11 @@ export class AuctionService implements OnModuleInit {
     });
     if (!room) return null;
 
-    const participants = room.participants.map((p) => {
-      const acc = p.user.riotAccounts[0];
-      return {
-        id: p.userId,
-        username: p.user.username,
-        avatar: p.user.avatar,
-        tier: acc?.tier,
-        rank: acc?.rank,
-        mmr: calculateTierScore(
-          acc?.tier || "UNRANKED",
-          acc?.rank || "",
-          acc?.lp || 0,
-        ),
-      };
-    });
+    // 화면 카드는 경매 매물과 같은 모양(배그는 배그 닉네임·편성 등급)으로, 점수 순으로 준다
+    const participants = this._sortAuctionParticipants(
+      room.participants,
+      room.gameTitle ?? undefined,
+    ).map((p) => this._mapAuctionParticipant(p, room.gameTitle ?? undefined));
 
     return {
       mode: phase.mode,
@@ -1994,22 +1974,25 @@ export class AuctionService implements OnModuleInit {
       color: t.color,
       remainingBudget: t.remainingBudget,
       remainingGold: t.remainingBudget,
+      // 팀원도 매물과 같은 모양으로 — 배그 방에서 팀원 카드가 UNRANKED 로 나오던 문제
       members: t.members.map((m: any) => {
-        const acc = m.user?.riotAccounts?.[0];
+        const mapped = this._mapAuctionParticipant(
+          { userId: m.userId, user: m.user, assignedRole: m.assignedRole },
+          room.gameTitle,
+        );
         return {
           id: m.userId,
-          username: m.user?.username ?? "Unknown",
-          avatar: m.user?.avatar,
-          tier: acc?.tier ?? "UNRANKED",
-          rank: acc?.rank,
-          mainRole: acc?.mainRole,
-          subRole: acc?.subRole,
-          mmr: calculateTierScore(
-            acc?.tier || "UNRANKED",
-            acc?.rank || "",
-            acc?.lp || 0,
-          ),
-          position: m.assignedRole ?? acc?.mainRole ?? "FLEX",
+          username: mapped.username,
+          avatar: mapped.avatar,
+          tier: mapped.tier,
+          rank: mapped.rank,
+          mainRole: mapped.mainRole,
+          subRole: mapped.subRole,
+          mmr: mapped.mmr,
+          position: mapped.position,
+          ...("pubgName" in mapped
+            ? { pubgName: mapped.pubgName, nexusTier: mapped.nexusTier }
+            : {}),
         };
       }),
     }));

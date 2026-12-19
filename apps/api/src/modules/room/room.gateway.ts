@@ -832,6 +832,8 @@ export class RoomGateway
                 const autoResult = await this.auctionService.finalizeVolunteers(
                   client.userId!,
                   data.roomId,
+                  undefined,
+                  true,
                 );
                 await this.auctionGateway.emitCaptainsConfirmedAndStart(
                   data.roomId,

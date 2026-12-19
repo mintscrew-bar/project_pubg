@@ -8,7 +8,7 @@ import React, {
   useEffect,
 } from "react";
 import { Card, CardContent, Button, Badge, Avatar } from "@/components/ui";
-import { TierBadge } from "./TierBadge";
+import { PlayerStrengthBadge } from "./PlayerStrengthBadge";
 import { PlayerHoverCard } from "./PlayerHoverCard";
 import { PlayerProfileModal } from "./PlayerProfileModal";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,12 @@ import { useBidAccumulator } from "@/hooks/useBidAccumulator";
 interface Player {
   id: string;
   username: string;
-  tier: string;
+  /** 롤 티어. 배그 선수는 서버가 비워 보낸다(대신 nexusTier). */
+  tier?: string | null;
+  /** 배그 인게임 닉네임 */
+  pubgName?: string | null;
+  /** NEXUS 편성 등급 */
+  nexusTier?: string | null;
   rank?: string;
   mmr?: number;
   position?: string;
@@ -275,8 +280,10 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
     });
   };
 
+  /** 라인 표시. 라인이 없는 배그는 인게임 닉네임을 대신 보여 준다. */
   const getPlayerPosition = (player: Player) => {
     const role = player.mainRole ?? player.position ?? "";
+    if (!role) return player.pubgName ?? "";
     return POSITION_LABELS[role] ?? role;
   };
 
@@ -385,14 +392,16 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                   </UserName>
                 </p>
               </div>
-              <TierBadge
-                tier={auctionState.currentPlayer.tier}
+              <PlayerStrengthBadge
+                player={auctionState.currentPlayer}
                 size="sm"
                 showIcon={false}
               />
-              <Badge variant="primary" className="text-[10px] px-1.5 py-0.5">
-                {getPlayerPosition(auctionState.currentPlayer)}
-              </Badge>
+              {getPlayerPosition(auctionState.currentPlayer) && (
+                <Badge variant="primary" className="text-[10px] px-1.5 py-0.5">
+                  {getPlayerPosition(auctionState.currentPlayer)}
+                </Badge>
+              )}
               {auctionState.yuchalCount > 0 && (
                 <div className="flex items-center gap-0.5 text-accent-warning text-[10px] font-medium ml-auto flex-shrink-0">
                   <AlertTriangle className="w-3 h-3" />
@@ -549,8 +558,8 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
             const isHighest =
               team.id === auctionState.currentHighestBidder ||
               team.captainId === auctionState.currentHighestBidder;
-            // 팀장 포함 5명이면 만석 — 더 이상 입찰에 참여할 수 없음을 시각적으로 표시
-            const isFull = (team.members?.length ?? 0) >= 5;
+            // 팀장 포함 정원(롤 5·배그 4)이 차면 만석 — 더 이상 입찰에 참여할 수 없음을 시각적으로 표시
+            const isFull = (team.members?.length ?? 0) >= teamSize;
             return (
               <div
                 key={team.id}
@@ -603,7 +612,7 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                       {budget.toLocaleString()}
                     </span>
                     <span className="text-text-muted">
-                      ({team.members?.length ?? 0}/5)
+                      ({team.members?.length ?? 0}/{teamSize})
                     </span>
                   </>
                 )}
@@ -915,8 +924,8 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                                   {player.mmr}
                                 </span>
                               )}
-                              <TierBadge
-                                tier={player.tier}
+                              <PlayerStrengthBadge
+                                player={player}
                                 size="sm"
                                 showIcon={false}
                               />
@@ -1004,7 +1013,7 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                     </span>
                   ) : (
                     <span className="text-xs text-text-muted">
-                      ({members.length}/5)
+                      ({members.length}/{teamSize})
                     </span>
                   )}
                   <div className="ml-auto flex items-center gap-1.5">
@@ -1064,8 +1073,8 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                                 {player.username}
                               </UserName>
                             </span>
-                            <TierBadge
-                              tier={player.tier}
+                            <PlayerStrengthBadge
+                              player={player}
                               size="sm"
                               showIcon={false}
                             />

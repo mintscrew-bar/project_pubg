@@ -19,13 +19,23 @@ export function PlayerStrengthBadge({
   player,
   size = "sm",
   className,
+  showIcon,
 }: {
   player: PlayerStrengthLike;
   size?: "sm" | "md";
   className?: string;
+  /** 롤 티어 배지의 아이콘 표시 여부 (TierBadge 로 그대로 넘긴다) */
+  showIcon?: boolean;
 }) {
   if (player.tier) {
-    return <TierBadge tier={player.tier} size={size} className={className} />;
+    return (
+      <TierBadge
+        tier={player.tier}
+        size={size}
+        className={className}
+        {...(showIcon === undefined ? {} : { showIcon })}
+      />
+    );
   }
   return (
     <span

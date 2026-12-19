@@ -311,15 +311,18 @@ export function BidLog({
   );
 }
 
-/** 방송/운영용 팀 요약 패널 — 팀장, 예산, 5인 슬롯을 압축 표시 */
+/** 방송/운영용 팀 요약 패널 — 팀장, 예산, 팀 정원만큼의 슬롯을 압축 표시 */
 export function TeamSummaryPanel({
   teams,
   currentUserId,
   auctionState,
+  teamSize,
 }: {
   teams: any[];
   currentUserId?: string;
   auctionState: any;
+  /** 팀 정원 (롤 5인 · 배그 4인 스쿼드). 5로 박혀 있어 배그 팀에 빈 칸이 하나 더 보였다. */
+  teamSize: number;
 }) {
   const [hoveredPlayer, setHoveredPlayer] = useState<{
     userId: string;
@@ -376,7 +379,7 @@ export function TeamSummaryPanel({
           const isCurrentBidder =
             auctionState?.currentHighestBidder === team.id ||
             auctionState?.currentHighestBidder === team.captainId;
-          const isFull = members.length >= 5;
+          const isFull = members.length >= teamSize;
 
           return (
             <Card
@@ -442,7 +445,7 @@ export function TeamSummaryPanel({
                     )}
                   </div>
                   <p className="truncate text-[11px] text-text-tertiary">
-                    {team.name} · {members.length}/5
+                    {team.name} · {members.length}/{teamSize}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -456,13 +459,13 @@ export function TeamSummaryPanel({
                     {budget.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-text-muted">
-                    {isFull ? "만석" : `${5 - members.length}자리`}
+                    {isFull ? "만석" : `${teamSize - members.length}자리`}
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-5 gap-1 p-2">
-                {Array.from({ length: 5 }).map((_, idx) => {
+                {Array.from({ length: teamSize }).map((_, idx) => {
                   const member = members[idx];
                   if (!member) {
                     return (

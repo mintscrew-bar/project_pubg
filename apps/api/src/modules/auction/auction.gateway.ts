@@ -705,7 +705,7 @@ export class AuctionGateway
       }
       // 모든 재시도 실패 → 호스트에게 수동 시작 안내
       const message =
-        "역할 선택 시작에 실패했습니다. 호스트가 소켓 이벤트 'retry-role-selection'을 전송해 재시도하세요.";
+        "다음 단계(역할 선택 또는 경기 확정)를 시작하지 못했습니다. 방장이 다시 시작해 주세요.";
       this.server.to(`room:${roomId}`).emit("auction-error", {
         error: message,
         retryable: true,

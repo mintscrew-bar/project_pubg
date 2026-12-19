@@ -20,8 +20,15 @@ import type { RoleTier } from "@/lib/role-tier";
 export interface AuctionLotPlayer {
   id: string;
   username: string;
-  tier: string;
+  /** 롤 티어. 배그 선수는 비어 온다. */
+  tier?: string | null;
   rank?: string;
+  /** 배그 인게임 닉네임 */
+  pubgName?: string | null;
+  /** NEXUS 편성 등급 */
+  nexusTier?: string | null;
+  /** 편성 점수(배그) / 티어 점수(롤) */
+  mmr?: number;
   mainRole?: string;
   subRole?: string;
   avatar?: string;
@@ -257,7 +264,9 @@ export function AuctionLotDetails({
   // 내용으로 채운다(2026-10-06 운영자 제보: 고해상도에서 매물 카드가 비어 보임).
   // 칸 이름에 "평균"을 붙인다 — "피해량 21,450"이 누적처럼 읽혔다(2026-11-02 운영자 요청).
   // 내전 승률·평판은 평균이 아니라 그대로 둔다.
-  const metricCells = (
+  // 내전 평균 KDA·CS·시야 등은 롤 경기 지표다. 배그 매물에는 "평균 CS —" 같은
+  // 빈 칸만 늘어서므로 그리지 않는다.
+  const metricCells = !isLol ? null : (
     <>
       <StatCell
         large
@@ -505,6 +514,28 @@ export function AuctionLotDetails({
 
         {/* ── 오른쪽: 라인별 티어·선호 챔피언 ── */}
         <div className="flex min-w-0 flex-col">
+          {/* 배그: 라인·챔피언 대신 인게임 닉네임과 NEXUS 편성 등급·점수 */}
+          {!isLol && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="col-span-2">
+                <StatCell
+                  large
+                  label="배그 닉네임"
+                  value={player.pubgName ?? "—"}
+                />
+              </div>
+              <StatCell
+                large
+                label="편성 등급"
+                value={player.nexusTier ? `${player.nexusTier}티어` : "산정 전"}
+              />
+              <StatCell
+                large
+                label="편성 점수"
+                value={player.mmr != null ? player.mmr : "—"}
+              />
+            </div>
+          )}
           {isLol && (
             <div className="flex flex-1 flex-col gap-1">
               {roleRows.length === 0 && (
