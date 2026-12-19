@@ -96,7 +96,19 @@ export default function ScrimPage() {
   const roomId = params.id as string;
   const { addToast } = useToast();
   const { user } = useAuthStore();
-  const room = useLobbyStore((state) => state.room);
+  const lobbyRoom = useLobbyStore((state) => state.room);
+  // 로비를 거치지 않고 이 화면을 바로 열거나 새로고침하면 로비 스토어가 비어 있다.
+  // 그러면 방장 버튼(중단·연장·확정)과 방 이름이 사라졌다 — 그때는 방을 직접 받는다.
+  const hasLobbyRoom = lobbyRoom?.id === roomId;
+  const roomQuery = useQuery({
+    queryKey: ["scrimRoom", roomId],
+    queryFn: () => roomApi.getRoom(roomId),
+    enabled: !hasLobbyRoom,
+    staleTime: 60_000,
+  });
+  const room: typeof lobbyRoom = hasLobbyRoom
+    ? lobbyRoom
+    : (roomQuery.data ?? null);
 
   const [busy, setBusy] = useState(false);
   const [editingRound, setEditingRound] = useState<number | null>(null);
@@ -460,22 +472,23 @@ export default function ScrimPage() {
                 >
                   포인트 규칙
                 </Button>
-                <Button
-                  onClick={handleComplete}
-                  disabled={busy || !canComplete}
-                  title={
-                    canComplete
-                      ? undefined
-                      : waitingForReady
-                        ? "아직 시작하지 않았습니다"
+                {/* 시작 전에는 확정할 것이 없으니 버튼 자체를 숨긴다 */}
+                {!waitingForReady && (
+                  <Button
+                    onClick={handleComplete}
+                    disabled={busy || !canComplete}
+                    title={
+                      canComplete
+                        ? undefined
                         : completedRounds === 0
                           ? "기록된 경기가 없습니다"
                           : "진행시간이 끝난 뒤 확정할 수 있습니다"
-                  }
-                >
-                  <Flag className="mr-1.5 h-4 w-4" />
-                  스크림 확정
-                </Button>
+                    }
+                  >
+                    <Flag className="mr-1.5 h-4 w-4" />
+                    스크림 확정
+                  </Button>
+                )}
                 <HoldToEndButton
                   isBusy={aborting}
                   onConfirm={handleAbort}
@@ -622,47 +635,50 @@ export default function ScrimPage() {
           </Card>
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>라운드</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {scrim.rounds.map((round) => (
-              <RoundRow
-                key={round.id}
-                round={round}
-                isHost={isHost && scrim.status !== "COMPLETED"}
-                busy={busy}
-                canCollect={collectorEnabled && !scrim.cutoffAt}
-                onCollect={() => handleCollect(round.roundNumber)}
-                editing={editingRound === round.roundNumber}
-                onStart={() => handleStartRound(round.roundNumber)}
-                onEdit={() =>
-                  setEditingRound(
-                    editingRound === round.roundNumber
-                      ? null
-                      : round.roundNumber,
-                  )
-                }
-                onSubmitted={async () => {
-                  setEditingRound(null);
-                  await load();
-                }}
-                roomId={roomId}
-                teams={
-                  scrim.cutoffAt
-                    ? teams.filter((team) =>
-                        round.results.some(
-                          (result) => result.teamId === team.id,
-                        ),
-                      )
-                    : teams
-                }
-                pointRule={scrim.pointRule}
-              />
-            ))}
-          </CardContent>
-        </Card>
+        {/* 시작 전(팀장 준비 중)에는 라운드가 없어 빈 카드만 남는다 */}
+        {scrim.rounds.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>라운드</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {scrim.rounds.map((round) => (
+                <RoundRow
+                  key={round.id}
+                  round={round}
+                  isHost={isHost && scrim.status !== "COMPLETED"}
+                  busy={busy}
+                  canCollect={collectorEnabled && !scrim.cutoffAt}
+                  onCollect={() => handleCollect(round.roundNumber)}
+                  editing={editingRound === round.roundNumber}
+                  onStart={() => handleStartRound(round.roundNumber)}
+                  onEdit={() =>
+                    setEditingRound(
+                      editingRound === round.roundNumber
+                        ? null
+                        : round.roundNumber,
+                    )
+                  }
+                  onSubmitted={async () => {
+                    setEditingRound(null);
+                    await load();
+                  }}
+                  roomId={roomId}
+                  teams={
+                    scrim.cutoffAt
+                      ? teams.filter((team) =>
+                          round.results.some(
+                            (result) => result.teamId === team.id,
+                          ),
+                        )
+                      : teams
+                  }
+                  pointRule={scrim.pointRule}
+                />
+              ))}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

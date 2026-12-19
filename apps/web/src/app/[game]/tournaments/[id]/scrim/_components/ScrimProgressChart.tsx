@@ -94,7 +94,7 @@ export function ScrimProgressChart({
   // 마우스가 가리키는 라운드. null 이면 안 가리키는 중.
   const [hover, setHover] = useState<number | null>(null);
 
-  const { series, labels, maxY, hiddenCount } = useMemo(() => {
+  const { series, labels, minY, maxY, tickStep, hiddenCount } = useMemo(() => {
     // 결과가 들어간 라운드만 그린다. 예정만 잡힌 라운드까지 그리면 모든 선이
     // 오른쪽에서 평평해져 "다 같이 멈췄다"로 읽힌다.
     const done = rounds
@@ -117,7 +117,9 @@ export function ScrimProgressChart({
       }
       // 팀이 팔레트보다 많으면 상위 8팀만 색을 갖는다. 그 경우에만 순위를
       // 쓰는데, 25팀을 다 칠하면 어느 선이 누구인지 아무도 못 읽는다.
-      const slot = overflow ? rank : stableOrder.indexOf(row.teamId ?? row.teamName);
+      const slot = overflow
+        ? rank
+        : stableOrder.indexOf(row.teamId ?? row.teamName);
       return {
         key: row.teamId ?? row.teamName,
         name: row.teamName,
@@ -126,12 +128,19 @@ export function ScrimProgressChart({
       };
     });
 
+    // 축 범위는 마지막 값이 아니라 모든 지점으로 잡는다. 킬내기는 사망이 감점이라
+    // 누적 점수가 중간에 올랐다 내려가고 음수로도 간다 — 마지막 값만 보면 선이
+    // 그림 밖으로 잘렸다. 눈금은 1·2·5 계열 간격으로 0을 지나게 맞춘다.
+    const all = built.flatMap((s) => s.cumulative);
+    const high = Math.max(1, ...all);
+    const low = Math.min(0, ...all);
+    const step = niceCeil((high - low) / 4);
     return {
       series: built,
       labels: ["시작", ...done.map(({ round }) => `${round.roundNumber}R`)],
-      maxY: niceCeil(
-        Math.max(1, ...built.map((s) => s.cumulative[s.cumulative.length - 1])),
-      ),
+      minY: Math.floor(low / step) * step,
+      maxY: Math.ceil(high / step) * step,
+      tickStep: step,
       hiddenCount: built.filter((s) => !s.color).length,
     };
   }, [rounds, leaderboard]);
@@ -142,9 +151,13 @@ export function ScrimProgressChart({
   const steps = labels.length - 1;
   const x = (i: number) => PAD.left + (i / steps) * (W - PAD.left - PAD.right);
   const y = (v: number) =>
-    H - PAD.bottom - (v / maxY) * (H - PAD.top - PAD.bottom);
+    H - PAD.bottom - ((v - minY) / (maxY - minY)) * (H - PAD.top - PAD.bottom);
 
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(maxY * t));
+  const ticks: number[] = [];
+  for (let tick = minY; tick <= maxY + tickStep / 2; tick += tickStep) {
+    // 부동소수 오차로 0.30000000000000004 같은 눈금이 찍히지 않게 정리
+    ticks.push(Math.round(tick * 100) / 100);
+  }
   // 끝점 라벨은 상위 3팀만. 전부 붙이면 오른쪽에서 글자가 엉킨다.
   const labelled = new Set(series.slice(0, 3).map((s) => s.key));
 
@@ -198,7 +211,9 @@ export function ScrimProgressChart({
                 x={x(i)}
                 y={H - 8}
                 textAnchor="middle"
-                className={i === hover ? "fill-text-primary" : "fill-text-muted"}
+                className={
+                  i === hover ? "fill-text-primary" : "fill-text-muted"
+                }
                 fontSize={11}
               >
                 {label}
@@ -223,7 +238,9 @@ export function ScrimProgressChart({
               .map((s) => (
                 <polyline
                   key={s.key}
-                  points={s.cumulative.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
+                  points={s.cumulative
+                    .map((v, i) => `${x(i)},${y(v)}`)
+                    .join(" ")}
                   fill="none"
                   stroke={s.color ?? "rgb(var(--color-bg-elevated))"}
                   strokeWidth={2}
