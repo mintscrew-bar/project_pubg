@@ -138,7 +138,7 @@ describe("SnakeDraftService", () => {
         name: args.data.name,
       }));
 
-      const result = await service.startSnakeDraft(hostId, roomId);
+      const result: any = await service.startSnakeDraft(hostId, roomId);
 
       expect(result.teams).toHaveLength(2);
       expect(result.pickOrder).toHaveLength(8);
@@ -261,7 +261,7 @@ describe("SnakeDraftService", () => {
         name: args.data.name,
       }));
 
-      const result = await service.startSnakeDraft(hostId, roomId);
+      const result: any = await service.startSnakeDraft(hostId, roomId);
 
       // 16명 / 4인 스쿼드 = 4팀, 팀장 제외 팀당 3픽.
       expect(result.teams).toHaveLength(4);
@@ -295,7 +295,7 @@ describe("SnakeDraftService", () => {
         name: args.data.name,
       }));
 
-      const result = await service.startSnakeDraft(hostId, roomId);
+      const result: any = await service.startSnakeDraft(hostId, roomId);
 
       expect(result.teams).toHaveLength(2);
     });
@@ -310,6 +310,126 @@ describe("SnakeDraftService", () => {
 
     expect(discordVoice.queueTeamAssignment).toHaveBeenCalledWith("room-1");
     expect(discordVoice.handleTeamAssignment).not.toHaveBeenCalled();
+  });
+
+  describe("주장 선정 단계 (방장 지명 · 자원 모집)", () => {
+    const hostId = "host-1";
+    const roomId = "room-cap";
+
+    /** 배그 8명 방. 편성 점수는 u0 이 가장 낮고 u7 이 가장 높다. */
+    const pubgRoom = (captainSelection: string) => ({
+      id: roomId,
+      hostId,
+      gameTitle: "PUBG",
+      status: RoomStatus.WAITING,
+      teamMode: TeamMode.SNAKE_DRAFT,
+      maxParticipants: 8,
+      teams: [],
+      captainSelection,
+      participants: new Array(8).fill(0).map((_, i) => ({
+        id: `p${i}`,
+        userId: `u${i}`,
+        role: "PLAYER",
+        joinedAt: new Date(2026, 0, 1, 0, i),
+        user: {
+          username: `user${i}`,
+          riotAccounts: [],
+          pubgAccounts: [
+            { playerName: `pubg${i}`, nexusTier: "3", nexusScore: 40 + i },
+          ],
+        },
+      })),
+    });
+
+    const mockTeamCreate = () =>
+      prisma.team.create.mockImplementation((args: any) => ({
+        id: `team-${args.data.captainId}`,
+        captainId: args.data.captainId,
+        name: args.data.name,
+      }));
+
+    it("방장 지명은 팀을 만들지 않고 선정 단계만 연다", async () => {
+      prisma.room.findUnique.mockResolvedValue(pubgRoom("MANUAL"));
+      const result: any = await service.startSnakeDraft(hostId, roomId);
+
+      expect(result.captainSelectionPhase).toMatchObject({
+        mode: "MANUAL",
+        requiredCount: 2,
+        hostId,
+      });
+      expect(prisma.team.create).not.toHaveBeenCalled();
+      // 배그 카드: 배그 닉네임이 나오고 롤 티어는 비어 있다
+      expect(result.captainSelectionPhase.participants[0]).toMatchObject({
+        pubgName: "pubg7",
+        tier: null,
+      });
+    });
+
+    it("방장이 지명하면 그 사람들로 팀을 만들고 드래프트를 연다", async () => {
+      prisma.room.findUnique.mockResolvedValue(pubgRoom("MANUAL"));
+      mockTeamCreate();
+      await service.startSnakeDraft(hostId, roomId);
+
+      await expect(
+        service.selectManualCaptains("someone", roomId, ["u0", "u1"]),
+      ).rejects.toThrow();
+      await expect(
+        service.selectManualCaptains(hostId, roomId, ["u0"]),
+      ).rejects.toThrow();
+
+      const result: any = await service.selectManualCaptains(hostId, roomId, [
+        "u0",
+        "u1",
+      ]);
+      expect(result.teams.map((t: any) => t.captainId).sort()).toEqual([
+        "u0",
+        "u1",
+      ]);
+      expect(service.getCaptainPhase(roomId)).toBeNull();
+      expect(service.getDraftState(roomId)).toBeTruthy();
+    });
+
+    it("자원자가 모자라면 편성 점수 상위로 채운다", async () => {
+      prisma.room.findUnique.mockResolvedValue(pubgRoom("VOLUNTEER"));
+      prisma.roomParticipant.findFirst.mockResolvedValue({ id: "p0" });
+      mockTeamCreate();
+      const start: any = await service.startSnakeDraft(hostId, roomId);
+      expect(start.captainSelectionPhase.timerEnd).toBeGreaterThan(Date.now());
+
+      await service.toggleVolunteer("u0", roomId);
+      const result: any = await service.finalizeVolunteers(hostId, roomId);
+      // u0(자원) + u7(점수 1위)
+      expect(result.teams.map((t: any) => t.captainId).sort()).toEqual([
+        "u0",
+        "u7",
+      ]);
+    });
+
+    it("자원자가 넘치면 방장이 골라야 하고, 시간이 끝나면 점수 상위 자원자로 정한다", async () => {
+      prisma.room.findUnique.mockResolvedValue(pubgRoom("VOLUNTEER"));
+      prisma.roomParticipant.findFirst.mockResolvedValue({ id: "p" });
+      mockTeamCreate();
+      await service.startSnakeDraft(hostId, roomId);
+      for (const id of ["u1", "u2", "u3"]) {
+        await service.toggleVolunteer(id, roomId);
+      }
+      // 자원 취소 토글
+      await service.toggleVolunteer("u1", roomId);
+      await service.toggleVolunteer("u1", roomId);
+
+      await expect(
+        service.finalizeVolunteers(hostId, roomId),
+      ).rejects.toThrow();
+      await expect(
+        service.finalizeVolunteers(hostId, roomId, ["u1", "u5"]),
+      ).rejects.toThrow();
+
+      const result: any = await service.autoFinalizeVolunteers(roomId);
+      expect(result.teams.map((t: any) => t.captainId).sort()).toEqual([
+        "u2",
+        "u3",
+      ]);
+    });
   });
 });
 

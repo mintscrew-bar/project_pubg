@@ -58,6 +58,8 @@ export class SnakeDraftGateway
   private manualPickingRooms = new Set<string>();
   // Guard against double completeDraft (manual + autoPick can both detect isComplete simultaneously)
   private completingDrafts = new Set<string>();
+  // 주장 자원 모집 마감 타이머 (방별)
+  private volunteerTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(
     private readonly authService: AuthService,
@@ -75,6 +77,10 @@ export class SnakeDraftGateway
       clearTimeout(timer);
     }
     this.pickTimers.clear();
+    for (const timer of this.volunteerTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.volunteerTimers.clear();
     this.autoPickingRooms.clear();
     this.manualPickingRooms.clear();
     this.completingDrafts.clear();
@@ -182,9 +188,19 @@ export class SnakeDraftGateway
         this._ensurePickTimer(data.roomId);
       }
 
+      // 주장 선정 단계(방장 지명·자원 모집)라면 그 정보를 함께 준다.
+      // 재시작으로 마감 타이머가 사라졌으면 여기서 다시 건다.
+      const captainSelectionPhase = state
+        ? null
+        : await this.snakeDraftService.getCaptainSelectionPayload(data.roomId);
+      if (captainSelectionPhase && !client.isBroadcast) {
+        this.armVolunteerDeadline(data.roomId);
+      }
+
       return {
         success: true,
         state,
+        captainSelectionPhase,
       };
     } catch (error: any) {
       return {
@@ -373,6 +389,118 @@ export class SnakeDraftGateway
     this.server.to(`draft:${roomId}`).emit(event, data);
   }
 
+  // ========================================
+  // 주장 선정 단계 (방장 지명 · 자원 모집)
+  // ========================================
+
+  @SubscribeMessage("snake-volunteer-captain")
+  async handleVolunteerCaptain(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody(wsPayload({ roomId: f.id() })) data: { roomId: string },
+  ) {
+    if (!client.userId) return { success: false, error: "Unauthorized" };
+    try {
+      const payload = await this.snakeDraftService.toggleVolunteer(
+        client.userId,
+        data.roomId,
+      );
+      this.server
+        .to(`draft:${data.roomId}`)
+        .emit("snake-captain-phase", payload);
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error?.message || "자원 실패" };
+    }
+  }
+
+  @SubscribeMessage("snake-finalize-volunteers")
+  async handleFinalizeVolunteers(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody(
+      wsPayload({ roomId: f.id(), selected: f.idList({ optional: true }) }),
+    )
+    data: { roomId: string; selected?: string[] },
+  ) {
+    if (!client.userId) return { success: false, error: "Unauthorized" };
+    try {
+      await this.snakeDraftService.finalizeVolunteers(
+        client.userId,
+        data.roomId,
+        data.selected,
+      );
+      await this.onCaptainsConfirmed(data.roomId);
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error?.message || "마감 실패" };
+    }
+  }
+
+  @SubscribeMessage("snake-select-manual-captains")
+  async handleSelectManualCaptains(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody(wsPayload({ roomId: f.id(), userIds: f.idList() }))
+    data: { roomId: string; userIds: string[] },
+  ) {
+    if (!client.userId) return { success: false, error: "Unauthorized" };
+    try {
+      await this.snakeDraftService.selectManualCaptains(
+        client.userId,
+        data.roomId,
+        data.userIds,
+      );
+      await this.onCaptainsConfirmed(data.roomId);
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error?.message || "지명 실패" };
+    }
+  }
+
+  /** 주장 선정 단계를 연 직후 (room.gateway 시작 흐름이 부른다) */
+  emitCaptainSelectionPhase(roomId: string, payload: unknown) {
+    this.server.to(`draft:${roomId}`).emit("snake-captain-phase", payload);
+    this.armVolunteerDeadline(roomId);
+  }
+
+  /**
+   * 자원 모집이면 마감 시각에 자동 마감 타이머를 건다.
+   * 이미 걸려 있으면 그대로 둔다(재접속이 타이머를 갈아엎지 않게).
+   */
+  private armVolunteerDeadline(roomId: string) {
+    if (this.volunteerTimers.has(roomId)) return;
+    const phase = this.snakeDraftService.getCaptainPhase(roomId);
+    if (!phase || phase.mode !== "VOLUNTEER" || !phase.timerEnd) return;
+    const delay = Math.max(0, phase.timerEnd - Date.now());
+    const handle = setTimeout(async () => {
+      this.volunteerTimers.delete(roomId);
+      try {
+        const result =
+          await this.snakeDraftService.autoFinalizeVolunteers(roomId);
+        if (result) await this.onCaptainsConfirmed(roomId);
+      } catch (error: any) {
+        // 참가자가 모자라는 등으로 확정이 안 되면 방장이 마감 버튼으로 다시 시도한다
+        this.server.to(`draft:${roomId}`).emit("snake-captain-error", {
+          message: error?.message || "주장 자동 확정에 실패했습니다.",
+        });
+      }
+    }, delay);
+    handle.unref?.();
+    this.volunteerTimers.set(roomId, handle);
+  }
+
+  private clearVolunteerDeadline(roomId: string) {
+    const handle = this.volunteerTimers.get(roomId);
+    if (handle) clearTimeout(handle);
+    this.volunteerTimers.delete(roomId);
+  }
+
+  /** 주장이 확정돼 팀이 만들어졌다 — 드래프트 시작을 알리고 픽 타이머를 건다 */
+  private async onCaptainsConfirmed(roomId: string) {
+    this.clearVolunteerDeadline(roomId);
+    const clientState =
+      await this.snakeDraftService.getClientDraftState(roomId);
+    if (clientState) this.emitDraftStarted(roomId, clientState);
+  }
+
   emitDraftStarted(roomId: string, data: any) {
     this.server.to(`draft:${roomId}`).emit("draft-started", data);
 
@@ -396,6 +524,7 @@ export class SnakeDraftGateway
 
   cleanupRoom(roomId: string): void {
     this._cancelPickTimer(roomId);
+    this.clearVolunteerDeadline(roomId);
     this.autoPickingRooms.delete(roomId);
     this.manualPickingRooms.delete(roomId);
     this.completingDrafts.delete(roomId);

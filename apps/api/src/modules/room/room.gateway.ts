@@ -861,22 +861,33 @@ export class RoomGateway
           data.roomId,
         ); // Assert client.userId is string
 
+        // 방장 지명·자원 모집: 주장 선정 단계만 열고 드래프트는 주장 확정 때 시작한다.
+        // 로비 참가자는 아래 game-starting 으로 드래프트 화면에 넘어가 거기서 고른다.
+        const phase =
+          "captainSelectionPhase" in result
+            ? result.captainSelectionPhase
+            : null;
+        if (phase) {
+          this.snakeDraftGateway.emitCaptainSelectionPhase(data.roomId, phase);
+        }
+
         // Get client-friendly state with timerEnd at top level
-        const clientState = await this.snakeDraftService.getClientDraftState(
-          data.roomId,
-        );
+        const clientState = phase
+          ? null
+          : await this.snakeDraftService.getClientDraftState(data.roomId);
         const draftData = clientState ?? result;
 
         // Emit draft-started event to room (for lobby clients) and draft room (for draft page clients)
-        try {
-          this.server.to(data.roomId).emit("draft-started", draftData);
-          this.snakeDraftGateway.emitDraftStarted(data.roomId, draftData);
-        } catch (emitError) {
-          console.error(
-            `[Room] Failed to emit draft-started for room ${data.roomId}:`,
-            emitError,
-          );
-        }
+        if (!phase)
+          try {
+            this.server.to(data.roomId).emit("draft-started", draftData);
+            this.snakeDraftGateway.emitDraftStarted(data.roomId, draftData);
+          } catch (emitError) {
+            console.error(
+              `[Room] Failed to emit draft-started for room ${data.roomId}:`,
+              emitError,
+            );
+          }
       } else if (room.teamMode === TeamMode.AUTO_BALANCE) {
         // 팀과 라인을 함께 편성하고 DRAFT_COMPLETED 에서 멈춘다.
         // 편성이 항상 만족스러울 수는 없으므로(팀 점수 차·비선호 라인) 방장이

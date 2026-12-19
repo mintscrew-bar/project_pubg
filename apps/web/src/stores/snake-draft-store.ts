@@ -7,6 +7,7 @@ import {
 } from "@/lib/socket-client";
 import { useLobbyStore } from "@/stores/lobby-store";
 import type { LadderDraw } from "@nexus/types";
+import type { CaptainSelectionPhaseView } from "@/components/domain/CaptainSelectionPanel";
 
 interface Player {
   id: string;
@@ -50,6 +51,19 @@ interface SnakeDraftStoreState {
   error: string | null;
   sessionAbortedAt: number | null;
   sessionAbortMessage: string | null;
+  /** 주장 선정 단계(방장 지명·자원 모집). 주장이 확정되면 null 이 되고 draftState 가 온다. */
+  captainSelectionPhase: CaptainSelectionPhaseView | null;
+
+  /**
+   * 주장 선정 단계의 오류 알림. `error` 에 넣으면 페이지가 전체 오류 화면으로
+   * 바뀌어 선정 화면이 사라지므로 따로 두고 페이지가 토스트로 띄운다.
+   */
+  captainNotice: { message: string; at: number } | null;
+
+  // 주장 선정 단계 동작 — 실패하면 captainNotice 에 이유를 남긴다
+  volunteerAsCaptain: (roomId: string) => Promise<void>;
+  finalizeVolunteers: (roomId: string, selected?: string[]) => Promise<void>;
+  selectManualCaptains: (roomId: string, userIds: string[]) => Promise<void>;
 
   // REST API methods
   startDraft: (
@@ -63,6 +77,8 @@ interface SnakeDraftStoreState {
   connectToDraft: (roomId: string) => Promise<void>;
   disconnectFromDraft: () => void;
   clearSessionAbort: () => void;
+  /** 주장 선정 단계 오류 알림 */
+  noticeCaptain: (msg: string) => void;
 }
 
 export const useSnakeDraftStore = create<SnakeDraftStoreState>((set, get) => ({
@@ -72,6 +88,36 @@ export const useSnakeDraftStore = create<SnakeDraftStoreState>((set, get) => ({
   error: null,
   sessionAbortedAt: null,
   sessionAbortMessage: null,
+  captainSelectionPhase: null,
+  captainNotice: null,
+
+  volunteerAsCaptain: async (roomId) => {
+    const res = await snakeDraftSocketHelpers.volunteerCaptain(roomId);
+    if (!res?.success)
+      get().noticeCaptain(res?.error ?? "자원하지 못했습니다.");
+  },
+
+  finalizeVolunteers: async (roomId, selected) => {
+    const res = await snakeDraftSocketHelpers.finalizeVolunteers(
+      roomId,
+      selected,
+    );
+    if (!res?.success)
+      get().noticeCaptain(res?.error ?? "마감하지 못했습니다.");
+  },
+
+  selectManualCaptains: async (roomId, userIds) => {
+    const res = await snakeDraftSocketHelpers.selectManualCaptains(
+      roomId,
+      userIds,
+    );
+    if (!res?.success)
+      get().noticeCaptain(res?.error ?? "지명하지 못했습니다.");
+  },
+
+  noticeCaptain: (msg: string) => {
+    set({ captainNotice: { message: msg, at: Date.now() } });
+  },
 
   startDraft: async (roomId: string, captainSelection: "RANDOM" | "TIER") => {
     set({ isLoading: true, error: null });
@@ -167,7 +213,18 @@ export const useSnakeDraftStore = create<SnakeDraftStoreState>((set, get) => ({
     };
 
     snakeDraftSocketHelpers.onDraftStarted((data: DraftState) => {
-      set({ draftState: data });
+      // 주장이 확정돼 드래프트가 열렸다 — 선정 단계 화면을 닫는다
+      set({ draftState: data, captainSelectionPhase: null });
+    });
+
+    snakeDraftSocketHelpers.onCaptainPhase(
+      (data: CaptainSelectionPhaseView) => {
+        set({ captainSelectionPhase: data });
+      },
+    );
+
+    snakeDraftSocketHelpers.onCaptainError((data) => {
+      get().noticeCaptain(data?.message ?? "주장을 확정하지 못했습니다.");
     });
 
     snakeDraftSocketHelpers.onPickMade(
@@ -280,10 +337,20 @@ export const useSnakeDraftStore = create<SnakeDraftStoreState>((set, get) => ({
       const response = await snakeDraftSocketHelpers.joinDraft(roomId);
       if (response?.success && response.state) {
         useLobbyStore.getState().disconnect({ skipLeave: true });
-        set({ draftState: response.state, isLoading: false, error: null });
+        set({
+          draftState: response.state,
+          captainSelectionPhase: null,
+          isLoading: false,
+          error: null,
+        });
       } else if (response?.success) {
         useLobbyStore.getState().disconnect({ skipLeave: true });
-        set({ isConnected: true, isLoading: false, error: null });
+        set({
+          isConnected: true,
+          isLoading: false,
+          error: null,
+          captainSelectionPhase: response.captainSelectionPhase ?? null,
+        });
       } else {
         set({
           draftState: null,
@@ -310,7 +377,10 @@ export const useSnakeDraftStore = create<SnakeDraftStoreState>((set, get) => ({
     }
 
     if (joinResponse?.state) {
-      set({ draftState: joinResponse.state });
+      set({ draftState: joinResponse.state, captainSelectionPhase: null });
+    } else if (joinResponse?.captainSelectionPhase) {
+      // 주장 선정 단계 — 드래프트 상태는 아직 없다
+      set({ captainSelectionPhase: joinResponse.captainSelectionPhase });
     } else if (joinResponse?.success && !joinResponse?.state) {
       try {
         const fallback = await snakeDraftApi.getDraftState(roomId);
@@ -346,6 +416,7 @@ export const useSnakeDraftStore = create<SnakeDraftStoreState>((set, get) => ({
       isConnected: false,
       isLoading: false,
       draftState: null,
+      captainSelectionPhase: null,
       error: null,
       sessionAbortedAt: null,
       sessionAbortMessage: null,

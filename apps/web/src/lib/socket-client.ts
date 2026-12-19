@@ -707,6 +707,53 @@ export const snakeDraftSocketHelpers = {
     });
   },
 
+  /** 주장 선정 단계 요청 공통 (자원·마감·지명). 응답이 없으면 실패로 끝낸다. */
+  emitCaptainAction: (event: string, payload: unknown): Promise<any> => {
+    return new Promise((resolve) => {
+      if (!snakeDraftSocket?.connected) {
+        resolve({ success: false, error: "소켓이 연결되어 있지 않습니다." });
+        return;
+      }
+      const timeout = setTimeout(() => {
+        resolve({
+          success: false,
+          error: "응답이 없습니다. 다시 시도해 주세요.",
+        });
+      }, 10000);
+      snakeDraftSocket.emit(event, payload, (response: any) => {
+        clearTimeout(timeout);
+        resolve(response ?? {});
+      });
+    });
+  },
+
+  volunteerCaptain: (roomId: string) =>
+    snakeDraftSocketHelpers.emitCaptainAction("snake-volunteer-captain", {
+      roomId,
+    }),
+
+  finalizeVolunteers: (roomId: string, selected?: string[]) =>
+    snakeDraftSocketHelpers.emitCaptainAction("snake-finalize-volunteers", {
+      roomId,
+      ...(selected ? { selected } : {}),
+    }),
+
+  selectManualCaptains: (roomId: string, userIds: string[]) =>
+    snakeDraftSocketHelpers.emitCaptainAction("snake-select-manual-captains", {
+      roomId,
+      userIds,
+    }),
+
+  /** 주장 선정 단계 갱신 (단계 시작·자원 변동) */
+  onCaptainPhase: (callback: (data: any) => void) => {
+    snakeDraftSocket?.on("snake-captain-phase", callback);
+  },
+
+  /** 자원 마감 자동 확정 실패 */
+  onCaptainError: (callback: (data: { message: string }) => void) => {
+    snakeDraftSocket?.on("snake-captain-error", callback);
+  },
+
   onDraftStarted: (callback: (data: any) => void) => {
     snakeDraftSocket?.on("draft-started", callback);
   },
@@ -753,6 +800,8 @@ export const snakeDraftSocketHelpers = {
     snakeDraftSocket?.off("next-pick");
     snakeDraftSocket?.off("auto-pick-made");
     snakeDraftSocket?.off("timer-expired");
+    snakeDraftSocket?.off("snake-captain-phase");
+    snakeDraftSocket?.off("snake-captain-error");
   },
 };
 

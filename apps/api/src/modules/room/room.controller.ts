@@ -423,6 +423,13 @@ export class RoomController {
     const result = await this.snakeDraftService.startSnakeDraft(userId, roomId);
 
     // Broadcast draft-started to all connected clients + start auto-pick timer
+    // 주장 선정 단계(지명·자원)면 드래프트 상태가 아직 없다
+    if ("captainSelectionPhase" in result && result.captainSelectionPhase) {
+      this.snakeDraftGateway.emitCaptainSelectionPhase(
+        roomId,
+        result.captainSelectionPhase,
+      );
+    }
     const clientState =
       await this.snakeDraftService.getClientDraftState(roomId);
     if (clientState) {

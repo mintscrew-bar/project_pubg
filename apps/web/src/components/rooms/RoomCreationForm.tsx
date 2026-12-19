@@ -810,14 +810,19 @@ export function RoomCreationForm({
                   }
                   className="w-full input text-sm"
                 >
-                  <option value="TIER">자동 (고도화 점수 기준 상위 N명)</option>
+                  <option value="TIER">
+                    자동 ({gameTitle === "PUBG" ? "편성 점수" : "고도화 점수"}{" "}
+                    기준 상위 N명)
+                  </option>
                   <option value="MANUAL">방장 직접 지명</option>
                   <option value="VOLUNTEER">자원 모집 (30초 타이머)</option>
                 </select>
                 {auctionCaptainSelection === "VOLUNTEER" && (
                   <p className="text-xs text-text-tertiary mt-1">
                     경매 시작 시 30초 동안 자원자를 모집합니다. 방장은 조기 마감
-                    가능. 아무도 안 하면 고도화 점수 기준으로 자동 선정합니다.
+                    가능. 아무도 안 하면{" "}
+                    {gameTitle === "PUBG" ? "편성 점수" : "고도화 점수"}{" "}
+                    기준으로 자동 선정합니다.
                   </p>
                 )}
                 {auctionCaptainSelection === "MANUAL" && (
@@ -857,20 +862,28 @@ export function RoomCreationForm({
                   <option value="RANDOM">랜덤 선정</option>
                   <option value="TIER">
                     {gameTitle === "PUBG"
-                      ? "등록 점수 기준 (상위 N명)"
+                      ? "편성 점수 기준 (상위 N명)"
                       : "고도화 점수 기준 (상위 N명)"}
                   </option>
-                  {gameTitle === "PUBG" && (
-                    <>
-                      <option value="MANUAL">방장 직접 지명</option>
-                      <option value="VOLUNTEER">자원 모집</option>
-                    </>
-                  )}
+                  {/* 지명·자원은 이제 서버가 스네이크에서도 처리한다(게임 무관) */}
+                  <option value="MANUAL">방장 직접 지명</option>
+                  <option value="VOLUNTEER">자원 모집 (30초 타이머)</option>
                 </select>
-                {gameTitle === "PUBG" && (
+                {captainSelection === "VOLUNTEER" && (
                   <p className="mt-1 text-xs text-text-tertiary">
-                    팀장은 고도화 점수 기준으로 정하거나 방장이 직접 지정합니다.
-                    점수가 없는 계정은 자동 선정 점수에서 제외됩니다.
+                    시작하면 30초 동안 자원자를 받습니다. 모자란 자리는{" "}
+                    {gameTitle === "PUBG" ? "편성 점수" : "고도화 점수"} 상위
+                    참가자로 채웁니다.
+                  </p>
+                )}
+                {captainSelection === "MANUAL" && (
+                  <p className="mt-1 text-xs text-text-tertiary">
+                    드래프트 시작 전 방장이 참가자 중 팀장을 직접 지명합니다.
+                  </p>
+                )}
+                {gameTitle === "PUBG" && captainSelection === "TIER" && (
+                  <p className="mt-1 text-xs text-text-tertiary">
+                    편성 점수가 아직 없는 계정은 중간값(50점)으로 봅니다.
                   </p>
                 )}
               </div>

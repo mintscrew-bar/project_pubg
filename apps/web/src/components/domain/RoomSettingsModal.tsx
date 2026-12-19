@@ -52,7 +52,7 @@ import { useOpenCount } from "@/hooks/useOpenCount";
 
 type TeamCaptainSelection = "RANDOM" | "TIER" | "MANUAL" | "VOLUNTEER";
 type AuctionCaptainSelection = "TIER" | "MANUAL" | "VOLUNTEER";
-type SnakeCaptainSelection = "RANDOM" | "TIER";
+type SnakeCaptainSelection = "RANDOM" | "TIER" | "MANUAL" | "VOLUNTEER";
 
 interface RoomSettingsModalProps {
   isOpen: boolean;
@@ -133,7 +133,12 @@ const toAuctionCaptainSelection = (
 
 const toSnakeCaptainSelection = (
   value?: TeamCaptainSelection,
-): SnakeCaptainSelection => (value === "TIER" ? "TIER" : "RANDOM");
+): SnakeCaptainSelection =>
+  // 지명·자원도 스네이크에서 그대로 쓴다. 전에는 여기서 RANDOM 으로 바꿔 버려
+  // 설정 창을 열고 저장만 해도 방장이 고른 방식이 사라졌다.
+  value === "TIER" || value === "MANUAL" || value === "VOLUNTEER"
+    ? value
+    : "RANDOM";
 
 function RoomSettingsModalInner({
   isOpen,
@@ -624,7 +629,10 @@ function RoomSettingsModalInner({
                 }
                 className="mt-1 w-full input text-sm"
               >
-                <option value="TIER">자동 (MMR 기준 상위 N명)</option>
+                <option value="TIER">
+                  자동 ({gameTitle === "PUBG" ? "편성 점수" : "MMR"} 기준 상위
+                  N명)
+                </option>
                 <option value="MANUAL">방장 직접 지명</option>
                 <option value="VOLUNTEER">자원 모집 (30초 타이머)</option>
               </select>
@@ -664,7 +672,13 @@ function RoomSettingsModalInner({
                 className="mt-1 w-full input text-sm"
               >
                 <option value="RANDOM">랜덤 선정</option>
-                <option value="TIER">티어 기반 (높은 티어 우선)</option>
+                <option value="TIER">
+                  {gameTitle === "PUBG"
+                    ? "편성 점수 기준 (상위 N명)"
+                    : "티어 기반 (높은 티어 우선)"}
+                </option>
+                <option value="MANUAL">방장 직접 지명</option>
+                <option value="VOLUNTEER">자원 모집 (30초 타이머)</option>
               </select>
             </div>
 

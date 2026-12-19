@@ -18,6 +18,7 @@ import {
 } from "@/components/ui";
 import { useToast } from "@/components/ui/Toast";
 import { TeamModeHelp } from "@/components/rooms/TeamModeHelp";
+import { CaptainSelectionPanel } from "@/components/domain/CaptainSelectionPanel";
 
 export default function SnakeDraftPage() {
   const params = useParams();
@@ -45,7 +46,17 @@ export default function SnakeDraftPage() {
     sessionAbortedAt,
     sessionAbortMessage,
     clearSessionAbort,
+    captainSelectionPhase,
+    captainNotice,
+    volunteerAsCaptain,
+    finalizeVolunteers,
+    selectManualCaptains,
   } = useSnakeDraftStore();
+
+  // 주장 선정 단계 오류(자원 실패·자동 확정 실패 등)는 토스트로
+  useEffect(() => {
+    if (captainNotice) addToast(captainNotice.message, "error");
+  }, [captainNotice, addToast]);
 
   // connectToDraft/disconnectFromDraft는 zustand 스토어 함수로 참조가 안정적이므로 dependency에서 제외
   useEffect(() => {
@@ -189,6 +200,25 @@ export default function SnakeDraftPage() {
           </div>
         </div>
       </div>
+    );
+  }
+
+  // 주장 선정 단계 (방장 지명·자원 모집) — 확정되면 draft-started 로 보드가 열린다
+  if (!draftState && captainSelectionPhase) {
+    return (
+      <>
+        <CaptainSelectionPanel
+          phase={captainSelectionPhase}
+          currentUserId={user?.id}
+          isHost={user?.id === captainSelectionPhase.hostId}
+          teamMode="SNAKE_DRAFT"
+          gameTitle={game}
+          onVolunteer={() => volunteerAsCaptain(draftId)}
+          onFinalize={(selected) => finalizeVolunteers(draftId, selected)}
+          onSelectManual={(ids) => selectManualCaptains(draftId, ids)}
+        />
+        <GameChatPanel roomId={draftId} />
+      </>
     );
   }
 
