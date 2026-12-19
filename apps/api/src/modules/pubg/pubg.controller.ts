@@ -90,7 +90,11 @@ export class PubgController {
     @Query("page") page?: string,
     @Query("limit") limit?: string,
     @Query("q") q?: string,
+    @Query("mode") mode?: string,
   ) {
+    // 모르는 값이면 기본(킬내기)으로 — 랭킹은 공개 경로라 400 보다 기본값이 낫다
+    const parsedMode =
+      mode === "BATTLE_ROYALE" || mode === "KILL_MATCH" ? mode : undefined;
     const parsedPage = Math.max(1, Number(page) || 1);
     const parsedLimit = Math.min(100, Math.max(1, Number(limit) || 50));
     // 닉네임 검색어 — 롤 랭킹과 같은 30자 상한. 배열로 들어오면(?q=a&q=b) 무시한다.
@@ -99,6 +103,7 @@ export class PubgController {
       parsedPage,
       parsedLimit,
       search || undefined,
+      parsedMode,
     );
   }
 

@@ -2,6 +2,7 @@ import {
   aggregatePubgRanking,
   placeTeams,
   sortPubgRanking,
+  filterScrimsByMode,
   type ScrimForRanking,
 } from "./pubg-ranking.util";
 
@@ -131,6 +132,53 @@ describe("배그 랭킹 집계", () => {
       ]);
       // 많이 참가해 많이 쌓은 쪽이 위로 온다 — 내전 랭킹의 취지다.
       expect(rows[0].userId).toBe("high");
+    });
+  });
+
+  describe("모드 분리", () => {
+    const row = (
+      userId: string,
+      totalPoints: number,
+      wins: number,
+      averagePlacement: number,
+    ) => ({
+      userId,
+      scrims: 3,
+      averagePlacement,
+      wins,
+      totalPoints,
+      totalKills: 10,
+      totalDeaths: 5,
+      averageKills: 3,
+    });
+
+    it("킬내기는 같은 점수면 평균 순위 대신 이긴 횟수로 가른다", () => {
+      const rows = [row("a", 20, 1, 1.5), row("b", 20, 2, 1.6)];
+      expect(sortPubgRanking(rows, "KILL_MATCH").map((r) => r.userId)).toEqual([
+        "b",
+        "a",
+      ]);
+      expect(
+        sortPubgRanking(rows, "BATTLE_ROYALE").map((r) => r.userId),
+      ).toEqual(["a", "b"]);
+    });
+
+    it("모드가 없는 예전 스크림은 배틀로얄로 본다", () => {
+      const scrims = [
+        { scrimId: "old", teams: [], membersByTeam: new Map() },
+        {
+          scrimId: "km",
+          mode: "KILL_MATCH" as const,
+          teams: [],
+          membersByTeam: new Map(),
+        },
+      ];
+      expect(
+        filterScrimsByMode(scrims, "BATTLE_ROYALE").map((s) => s.scrimId),
+      ).toEqual(["old"]);
+      expect(
+        filterScrimsByMode(scrims, "KILL_MATCH").map((s) => s.scrimId),
+      ).toEqual(["km"]);
     });
   });
 });

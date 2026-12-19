@@ -245,6 +245,13 @@ export class PubgService {
       (item) => item.mode === "BATTLE_ROYALE",
     );
     const roundsPlayed = scrims.reduce((sum, item) => sum + item.rounds, 0);
+    // 라운드당 킬도 배틀로얄만. 킬내기는 처음부터 싸우는 판이라 킬이 훨씬 많아
+    // 섞으면 킬내기를 자주 한 사람의 점수가 부풀었다.
+    const scrimKills = scrims.reduce((sum, item) => sum + item.totalKills, 0);
+    const averageKillsPerRound =
+      roundsPlayed > 0
+        ? Math.round((scrimKills / roundsPlayed) * 10) / 10
+        : null;
     const averageTeamCount =
       scrims.length > 0
         ? scrims.reduce((sum, item) => sum + item.totalTeams, 0) / scrims.length
@@ -254,7 +261,7 @@ export class PubgService {
       officialTier: account.pubgTier,
       averageScrimRank: history.summary.averageScrimRank,
       averageTeamCount,
-      averageKillsPerRound: history.summary.averageKillsPerRound,
+      averageKillsPerRound,
       roundsPlayed,
     });
 

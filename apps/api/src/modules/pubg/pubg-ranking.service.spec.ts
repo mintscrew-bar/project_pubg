@@ -54,7 +54,7 @@ describe("PubgRankingService 검색", () => {
 
   it("검색 결과도 순위 번호는 전체 랭킹 기준이다", async () => {
     const { service } = build(["uc"]);
-    const result = await service.getRanking(1, 50, "찰리");
+    const result = await service.getRanking(1, 50, "찰리", "BATTLE_ROYALE");
 
     expect(result.total).toBe(1);
     expect(result.rankings).toHaveLength(1);
@@ -66,7 +66,7 @@ describe("PubgRankingService 검색", () => {
 
   it("검색어는 랭킹에 오른 사람 안에서만 닉네임·배그 닉네임으로 찾는다", async () => {
     const { service, prisma } = build([]);
-    const result = await service.getRanking(1, 50, " 없음 ");
+    const result = await service.getRanking(1, 50, " 없음 ", "BATTLE_ROYALE");
 
     expect(result.total).toBe(0);
     const searchCall = prisma.user.findMany.mock.calls[0][0];
@@ -83,7 +83,7 @@ describe("PubgRankingService 검색", () => {
 
   it("검색어가 없으면 전체를 순서대로 매긴다", async () => {
     const { service } = build([]);
-    const result = await service.getRanking(1, 2);
+    const result = await service.getRanking(1, 2, undefined, "BATTLE_ROYALE");
 
     expect(result.total).toBe(3);
     expect(result.totalPages).toBe(2);
@@ -91,5 +91,13 @@ describe("PubgRankingService 검색", () => {
       ["ua", 1],
       ["ub", 2],
     ]);
+  });
+
+  it("모드를 나눠 센다 — 배틀로얄 기록은 킬내기 랭킹에 나오지 않는다", async () => {
+    const { service } = build([]);
+    const result = await service.getRanking(1, 50);
+
+    expect(result.mode).toBe("KILL_MATCH");
+    expect(result.total).toBe(0);
   });
 });

@@ -3209,7 +3209,12 @@ export interface PubgRankingResponse {
   totalPages: number;
   /** 랭킹에 오르는 최소 참가 횟수. 화면 설명에 쓴다. */
   minScrims: number;
+  /** 이 랭킹이 센 모드 */
+  mode: PubgRankingMode;
 }
+
+/** 배그 랭킹은 모드마다 따로 센다(점수표가 달라 섞을 수 없다) */
+export type PubgRankingMode = "KILL_MATCH" | "BATTLE_ROYALE";
 
 export const rankingApi = {
   /**
@@ -3219,9 +3224,10 @@ export const rankingApi = {
     page: number = 1,
     limit: number = 50,
     q?: string,
+    mode: PubgRankingMode = "KILL_MATCH",
   ): Promise<PubgRankingResponse> => {
     const response = await apiClient.get("/pubg/ranking", {
-      params: { page, limit, ...(q ? { q } : {}) },
+      params: { page, limit, mode, ...(q ? { q } : {}) },
     });
     return response.data;
   },

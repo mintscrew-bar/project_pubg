@@ -2,7 +2,9 @@ import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   aggregatePubgRanking,
+  filterScrimsByMode,
   sortPubgRanking,
+  type PubgRankingMode,
   type ScrimForRanking,
 } from "./pubg-ranking.util";
 
@@ -21,11 +23,22 @@ const MIN_SCRIMS = 1;
 export class PubgRankingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getRanking(page = 1, limit = 50, q?: string) {
-    const scrims = await this.loadScrims();
+  /**
+   * mode — 킬내기와 배틀로얄은 점수표가 달라(사망 감점·치킨 보너스 vs 순위 점수)
+   * 누적 포인트를 섞으면 많이 뛴 모드 쪽 사람이 무조건 위로 간다. 모드마다 따로 센다.
+   * 기본은 이 사이트의 주력인 킬내기.
+   */
+  async getRanking(
+    page = 1,
+    limit = 50,
+    q?: string,
+    mode: PubgRankingMode = "KILL_MATCH",
+  ) {
+    const scrims = filterScrimsByMode(await this.loadScrims(), mode);
     // 순위 번호는 검색과 무관하게 전체 랭킹 기준이다 — 거르기 전에 매긴다.
     let ranked = sortPubgRanking(
       aggregatePubgRanking(scrims).filter((row) => row.scrims >= MIN_SCRIMS),
+      mode,
     ).map((row, index) => ({ row, rank: index + 1 }));
 
     // 검색어가 있으면 사이트 닉네임 또는 PUBG 닉네임 부분 일치(대소문자 무시)로 거른다.
@@ -82,6 +95,7 @@ export class PubgRankingService {
       total,
       page,
       totalPages: Math.max(1, Math.ceil(total / limit)),
+      mode,
       /** 화면에서 "몇 판부터 오르는지" 설명하는 데 쓴다. */
       minScrims: MIN_SCRIMS,
     };

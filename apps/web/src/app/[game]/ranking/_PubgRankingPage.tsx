@@ -17,7 +17,14 @@ import {
 } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useGamePrefix } from "@/hooks/useCurrentGame";
-import { rankingApi } from "@/lib/api-client";
+import { rankingApi, type PubgRankingMode } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
+
+/** 랭킹 탭. 킬내기가 이 사이트의 주력이라 먼저 둔다. */
+const MODE_TABS: { mode: PubgRankingMode; label: string }[] = [
+  { mode: "KILL_MATCH", label: "킬내기" },
+  { mode: "BATTLE_ROYALE", label: "배틀로얄" },
+];
 import { Button, EmptyState, Skeleton } from "@/components/ui";
 
 /**
@@ -29,11 +36,16 @@ import { Button, EmptyState, Skeleton } from "@/components/ui";
  *
  * 줄 세우는 기준은 누적 포인트다 — 많이 참가해 많이 쌓은 사람이 위로 오는
  * 편이 내전 랭킹의 취지에 맞다. 평균만 보면 한 판 잘한 사람이 top 에 박힌다.
+ *
+ * 킬내기와 배틀로얄은 점수표가 달라 탭으로 나눈다. 킬내기는 2~4팀이라
+ * 평균 순위 대신 승률·K/D 를, 배틀로얄은 평균 순위를 보여준다.
  */
 export function PubgRankingPage() {
   const router = useRouter();
   const gamePrefix = useGamePrefix();
   const [page, setPage] = useState(1);
+  const [mode, setMode] = useState<PubgRankingMode>("KILL_MATCH");
+  const isKillMatch = mode === "KILL_MATCH";
   const limit = 50;
   // 닉네임·PUBG 닉네임 검색. 롤 랭킹과 같게 ?q= 로도 들어올 수 있다.
   const [search, setSearch] = useState("");
@@ -46,9 +58,14 @@ export function PubgRankingPage() {
   }, []);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["pubgRanking", page, debouncedSearch],
+    queryKey: ["pubgRanking", mode, page, debouncedSearch],
     queryFn: () =>
-      rankingApi.getPubgRanking(page, limit, debouncedSearch || undefined),
+      rankingApi.getPubgRanking(
+        page,
+        limit,
+        debouncedSearch || undefined,
+        mode,
+      ),
     staleTime: 2 * 60 * 1000,
     // 검색어를 칠 때마다 목록이 스켈레톤으로 깜빡이지 않게 이전 결과를 잠시 보여준다
     placeholderData: (previous) => previous,
@@ -82,9 +99,36 @@ export function PubgRankingPage() {
             배그 내전 기록 기반 랭킹 — 누적 포인트 순
           </p>
           <p className="mt-1 text-xs text-text-tertiary">
-            팀 성적이 팀원 전원에게 같이 쌓입니다. 순위는 스크림마다 총점 → 킬
-            순으로 가립니다.
+            {isKillMatch
+              ? "팀 성적이 팀원 전원에게 같이 쌓입니다. 같은 점수면 이긴 횟수 → 킬 순입니다."
+              : "팀 성적이 팀원 전원에게 같이 쌓입니다. 같은 점수면 평균 순위 → 킬 순입니다."}
           </p>
+          <div
+            role="tablist"
+            aria-label="랭킹 모드"
+            className="mt-4 inline-flex rounded-lg bg-bg-tertiary p-1"
+          >
+            {MODE_TABS.map((tab) => (
+              <button
+                key={tab.mode}
+                type="button"
+                role="tab"
+                aria-selected={mode === tab.mode}
+                onClick={() => {
+                  setMode(tab.mode);
+                  setPage(1);
+                }}
+                className={cn(
+                  "whitespace-nowrap rounded-md px-4 py-1.5 text-sm font-semibold transition-colors",
+                  mode === tab.mode
+                    ? "bg-bg-secondary text-text-primary"
+                    : "text-text-tertiary hover:text-text-secondary",
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -145,7 +189,11 @@ export function PubgRankingPage() {
           <EmptyState
             icon={Trophy}
             title="아직 랭킹에 오른 사람이 없습니다"
-            description="배틀로얄 스크림이나 킬내기 결과가 들어가면 참가자 전원이 여기에 오릅니다. 첫 내전을 열어보세요."
+            description={
+              isKillMatch
+                ? "킬내기를 확정하면 참가자 전원이 여기에 오릅니다. 첫 킬내기를 열어보세요."
+                : "배틀로얄 스크림을 확정하면 참가자 전원이 여기에 오릅니다."
+            }
             action={{
               label: "내전 방 둘러보기",
               onClick: () => router.push(`${gamePrefix}/tournaments`),
@@ -191,7 +239,16 @@ export function PubgRankingPage() {
                           <Crosshair className="h-3 w-3" />
                           {entry.totalKills}킬
                         </span>
-                        {entry.wins > 0 && <span>{entry.wins}회 우승</span>}
+                        {isKillMatch ? (
+                          <span>
+                            {entry.wins}승 · K/D{" "}
+                            {(
+                              entry.totalKills / Math.max(1, entry.totalDeaths)
+                            ).toFixed(2)}
+                          </span>
+                        ) : (
+                          entry.wins > 0 && <span>{entry.wins}회 우승</span>
+                        )}
                       </div>
                     </div>
 
@@ -199,8 +256,10 @@ export function PubgRankingPage() {
                       <p className="text-sm font-bold text-accent-primary">
                         {entry.totalPoints}점
                       </p>
-                      <p className="text-xs text-text-tertiary">
-                        평균 {entry.averagePlacement.toFixed(1)}위
+                      <p className="whitespace-nowrap text-xs text-text-tertiary">
+                        {isKillMatch
+                          ? `승률 ${Math.round((entry.wins / Math.max(1, entry.scrims)) * 100)}%`
+                          : `평균 ${entry.averagePlacement.toFixed(1)}위`}
                       </p>
                     </div>
                   </Link>

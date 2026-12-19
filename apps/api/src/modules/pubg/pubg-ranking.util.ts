@@ -125,17 +125,39 @@ export function aggregatePubgRanking(
   }));
 }
 
+/** 랭킹을 나누는 모드. 두 모드는 점수표가 달라 한 줄에 세울 수 없다. */
+export type PubgRankingMode = "BATTLE_ROYALE" | "KILL_MATCH";
+
 /**
  * 랭킹 정렬.
  *
  * 누적 포인트가 먼저다 — 많이 참가한 사람이 위로 오는 게 내전 랭킹의
- * 취지에 맞다. 그다음 평균 순위(낮을수록 좋다), 그다음 총킬.
+ * 취지에 맞다.
+ * - 배틀로얄: 그다음 평균 순위(낮을수록 좋다), 그다음 총킬.
+ * - 킬내기: 2~4팀이라 평균 순위가 사실상 승패다. 이긴 횟수, 그다음 총킬.
  */
-export function sortPubgRanking(rows: PubgRankingRow[]): PubgRankingRow[] {
-  return [...rows].sort(
-    (a, b) =>
-      b.totalPoints - a.totalPoints ||
-      a.averagePlacement - b.averagePlacement ||
-      b.totalKills - a.totalKills,
+export function sortPubgRanking(
+  rows: PubgRankingRow[],
+  mode: PubgRankingMode = "BATTLE_ROYALE",
+): PubgRankingRow[] {
+  return [...rows].sort((a, b) =>
+    mode === "KILL_MATCH"
+      ? b.totalPoints - a.totalPoints ||
+        b.wins - a.wins ||
+        b.totalKills - a.totalKills
+      : b.totalPoints - a.totalPoints ||
+        a.averagePlacement - b.averagePlacement ||
+        b.totalKills - a.totalKills,
   );
+}
+
+/**
+ * 이 모드의 스크림만 남긴다.
+ * 모드가 비어 있는 예전 스크림은 배틀로얄로 본다(킬내기가 생기기 전 기록이다).
+ */
+export function filterScrimsByMode(
+  scrims: ScrimForRanking[],
+  mode: PubgRankingMode,
+): ScrimForRanking[] {
+  return scrims.filter((scrim) => (scrim.mode ?? "BATTLE_ROYALE") === mode);
 }
