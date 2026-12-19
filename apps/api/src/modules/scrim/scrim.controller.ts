@@ -10,7 +10,11 @@ import {
 } from "@nestjs/common";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
-import { CreateScrimDto, SubmitRoundResultDto } from "./dto";
+import {
+  CreateScrimDto,
+  ExtendKillMatchDto,
+  SubmitRoundResultDto,
+} from "./dto";
 import { PointRuleDto } from "./dto/create-scrim.dto";
 import { ScrimService } from "./scrim.service";
 import { ScrimGateway } from "./scrim.gateway";
@@ -131,6 +135,22 @@ export class ScrimController {
     @Body() rule: PointRuleDto,
   ) {
     const scrim = await this.scrimService.updatePointRule(userId, roomId, rule);
+    this.scrimGateway.broadcastScrimUpdate(roomId, "scrim-updated", scrim);
+    return scrim;
+  }
+
+  /** 진행 중인 킬내기 시간 연장 (방장) */
+  @Post("extend")
+  async extendKillMatch(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+    @Body() dto: ExtendKillMatchDto,
+  ) {
+    const scrim = await this.scrimService.extendKillMatch(
+      userId,
+      roomId,
+      dto.minutes,
+    );
     this.scrimGateway.broadcastScrimUpdate(roomId, "scrim-updated", scrim);
     return scrim;
   }

@@ -21,6 +21,8 @@ export interface ScrimTeamTotal {
 /** 집계에 넣을 스크림 한 건 */
 export interface ScrimForRanking {
   scrimId: string;
+  /** 배틀로얄·킬내기. 순위의 의미가 달라 따로 센다. */
+  mode?: "BATTLE_ROYALE" | "KILL_MATCH" | "FREE_MATCH";
   /** 팀별 합계. 이 안에서 순위를 매긴다. */
   teams: ScrimTeamTotal[];
   /** 팀에 속한 사람. 한 팀에 여러 명이다. */

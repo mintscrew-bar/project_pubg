@@ -18,6 +18,7 @@ import { DiscordVoiceService } from "../discord/discord-voice.service";
 import { StreamerModule } from "../streamer/streamer.module";
 import { StatsModule } from "../stats/stats.module";
 import { NotificationModule } from "../notification/notification.module";
+import { ScrimModule } from "../scrim/scrim.module";
 
 @Module({
   imports: [
@@ -30,6 +31,8 @@ import { NotificationModule } from "../notification/notification.module";
     StatsModule,
     // 친구 내전 초대는 알림 소켓으로 전달한다(RoomInviteService).
     NotificationModule,
+    // 내전 중단을 스크림 화면에 알린다(ScrimGateway)
+    ScrimModule,
   ],
   controllers: [RoomController, RoomNudgeController, RoomInviteController],
   providers: [

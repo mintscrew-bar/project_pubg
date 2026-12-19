@@ -17,6 +17,7 @@ import {
   type PubgPointRule,
 } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
+import { currentScrimQuery, scrimTeamIdMap } from "./scrim-snapshot.util";
 import { PubgApiService } from "../pubg/pubg-api.service";
 import { RedisService } from "../redis/redis.service";
 
@@ -103,7 +104,6 @@ export class ScrimCollectorService {
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
       include: {
-        scrim: true,
         teams: { select: { id: true, name: true } },
         participants: {
           where: { role: "PLAYER" },
@@ -130,8 +130,10 @@ export class ScrimCollectorService {
     if (room.hostId !== hostId) {
       throw new ForbiddenException("방장만 결과를 수집할 수 있습니다.");
     }
-    if (!room.scrim) throw new NotFoundException("시작된 스크림이 없습니다.");
-    if (room.scrim.cutoffAt)
+    // 방을 다시 쓰면 지난 스크림도 남아 있다 — 지금 스크림만 본다
+    const scrim = await this.prisma.scrim.findFirst(currentScrimQuery(roomId));
+    if (!scrim) throw new NotFoundException("시작된 스크림이 없습니다.");
+    if (scrim.cutoffAt)
       throw new BadRequestException(
         "시간제 킬내기는 서버에서 자동 수집합니다.",
       );
@@ -139,7 +141,7 @@ export class ScrimCollectorService {
     // 같은 스크림의 다른 라운드 정보가 필요하다.
     // 이미 쓴 매치를 빼고, 직전 라운드 시작 시각을 하한으로 삼는다.
     const rounds = await this.prisma.scrimRound.findMany({
-      where: { scrimId: room.scrim.id },
+      where: { scrimId: scrim.id },
       orderBy: { roundNumber: "asc" },
       select: {
         id: true,
@@ -324,14 +326,16 @@ export class ScrimCollectorService {
       };
     }
 
-    const rule = this.readPointRule(room.scrim.pointRule);
+    const rule = this.readPointRule(scrim.pointRule);
 
     await this.prisma.$transaction(async (tx) => {
+      const snapshotIds = await scrimTeamIdMap(tx, scrim.id);
       await tx.scrimTeamResult.deleteMany({ where: { roundId: round.id } });
       await tx.scrimTeamResult.createMany({
         data: rows.map((row) => ({
           roundId: round.id,
           teamId: row.teamId,
+          scrimTeamId: snapshotIds.get(row.teamId) ?? null,
           teamName: row.teamName,
           placement: row.placement,
           kills: row.kills,

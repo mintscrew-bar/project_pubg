@@ -62,6 +62,8 @@ describe("RoomService", () => {
       },
       matchSeries: { deleteMany: jest.fn() },
       matchRosterSnapshot: { createMany: jest.fn() },
+      // 방을 지울 때 진행 중 스크림을 취소로 돌린다
+      scrim: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       matchParticipant: {
         updateMany: jest.fn(),
         deleteMany: jest.fn(),

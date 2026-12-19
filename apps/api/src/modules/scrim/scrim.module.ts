@@ -20,6 +20,7 @@ import { KillMatchCollectorService } from "./kill-match-collector.service";
     // 봇이 꺼져 있어도 스크림은 굴러가야 해서 선택 의존으로 넣는다.
     { provide: "DISCORD_BOT_SERVICE", useExisting: DiscordBotService },
   ],
-  exports: [ScrimService],
+  // 방장이 내전을 중단하면 방 컨트롤러가 스크림 화면에도 알려야 해서 게이트웨이를 내보낸다
+  exports: [ScrimService, ScrimGateway],
 })
 export class ScrimModule {}

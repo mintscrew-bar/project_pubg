@@ -54,7 +54,7 @@ export async function recordRoomOutcome(
           select: { id: true },
           take: 1,
         },
-        scrim: {
+        scrims: {
           select: {
             rounds: {
               where: { status: "COMPLETED" },
@@ -92,7 +92,8 @@ export async function recordRoomOutcome(
         isPrivate: room.isPrivate,
         scheduled: room.scheduledAt !== null,
         hadResult:
-          room.matches.length > 0 || (room.scrim?.rounds.length ?? 0) > 0,
+          room.matches.length > 0 ||
+          room.scrims.some((scrim) => scrim.rounds.length > 0),
       },
     });
   } catch (error) {

@@ -35,8 +35,13 @@ describe("배틀로얄 결과 조회 쿨다운", () => {
             },
           },
         ],
-        scrim: { id: "s", status: "IN_PROGRESS", pointRule: null },
       }),
+    },
+    // 지금 스크림은 방이 아니라 스크림 표에서 찾는다(방을 다시 쓰면 여러 개)
+    scrim: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: "s", status: "IN_PROGRESS", pointRule: null }),
     },
     scrimRound: {
       findMany: jest.fn().mockResolvedValue([

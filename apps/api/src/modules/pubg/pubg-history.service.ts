@@ -8,7 +8,10 @@ const DEFAULT_LIMIT = 20;
 export interface PubgHistoryItem {
   /** 배틀로얄 스크림인지 킬내기인지. 같은 Scrim 모델을 쓰지만 읽는 법이 다르다. */
   mode: PubgGameMode;
-  roomId: string;
+  /** 스크림 ID — 같은 방을 여러 번 써도 판마다 다르다 */
+  scrimId: string;
+  /** 방이 지워졌으면 null — 전적은 남는다 */
+  roomId: string | null;
   roomName: string;
   pubgPlatform: string | null;
   teamName: string;
@@ -50,83 +53,99 @@ export class PubgHistoryService {
     }
   }
 
+  /**
+   * 개인 배그 전적.
+   *
+   * 스크림 시작 때 남긴 선수 스냅샷(ScrimPlayer)에서 찾는다. 전에는 방 팀 소속으로
+   * 찾아서, 방이 지워지거나 로비로 돌아가면(팀 삭제) 전적이 사라졌다.
+   * 확정된 스크림만 센다 — 진행 중이거나 방장이 중단한 판은 기록이 아니다.
+   */
   async getUserHistory(userId: string, limit = DEFAULT_LIMIT) {
-    const memberships = await this.prisma.teamMember.findMany({
-      where: {
-        userId,
-        team: { room: { gameTitle: "PUBG", scrim: { isNot: null } } },
-      },
+    const entries = await this.prisma.scrimPlayer.findMany({
+      where: { userId, team: { scrim: { status: "COMPLETED" } } },
       select: {
+        scrimTeamId: true,
         team: {
           select: {
-            id: true,
             name: true,
-            room: {
+            scrim: {
               select: {
                 id: true,
-                name: true,
+                roomId: true,
+                roomName: true,
+                gameMode: true,
                 pubgPlatform: true,
-                pubgGameMode: true,
-                scrim: { select: { id: true, updatedAt: true } },
+                completedAt: true,
+                updatedAt: true,
+                // 순위는 결과가 없는 팀까지 포함해 매긴다 —
+                // 빠지면 "2팀 중 1위"가 "1팀 중 1위"로 보인다.
+                teams: { select: { id: true } },
+                rounds: {
+                  where: { status: "COMPLETED" },
+                  select: {
+                    results: {
+                      select: {
+                        scrimTeamId: true,
+                        points: true,
+                        kills: true,
+                        deaths: true,
+                      },
+                    },
+                  },
+                },
               },
             },
           },
         },
       },
-      orderBy: { joinedAt: "desc" },
+      orderBy: { createdAt: "desc" },
       take: limit,
     });
 
     const items: PubgHistoryItem[] = [];
 
-    for (const membership of memberships) {
-      const team = membership.team;
-      const room = team?.room;
-      const scrim = room?.scrim;
-      if (!team || !room || !scrim) continue;
-
-      const results = await this.prisma.scrimTeamResult.findMany({
-        where: { round: { scrimId: scrim.id } },
-        select: { teamId: true, points: true, kills: true, deaths: true },
-      });
-      if (results.length === 0) continue;
-
+    for (const entry of entries) {
+      const scrim = entry.team.scrim;
       const totals = new Map<
         string,
         { points: number; kills: number; deaths: number }
-      >();
-      for (const result of results) {
-        const key = result.teamId ?? "unknown";
-        const current = totals.get(key) ?? { points: 0, kills: 0, deaths: 0 };
-        current.points += result.points;
-        current.kills += result.kills;
-        current.deaths += result.deaths;
-        totals.set(key, current);
+      >(scrim.teams.map((t) => [t.id, { points: 0, kills: 0, deaths: 0 }]));
+      let hasResult = false;
+      for (const round of scrim.rounds) {
+        for (const result of round.results) {
+          const current = result.scrimTeamId
+            ? totals.get(result.scrimTeamId)
+            : undefined;
+          if (!current) continue;
+          hasResult = true;
+          current.points += result.points;
+          current.kills += result.kills;
+          current.deaths += result.deaths;
+        }
       }
+      if (!hasResult) continue;
 
+      // 총점 → 총킬 순. 리더보드·랭킹과 같은 기준이다.
       const ranked = [...totals.entries()].sort(
-        (a, b) => b[1].points - a[1].points,
+        (a, b) => b[1].points - a[1].points || b[1].kills - a[1].kills,
       );
-      const myIndex = ranked.findIndex(([teamId]) => teamId === team.id);
-      const mine = totals.get(team.id);
-
-      const roundCount = await this.prisma.scrimRound.count({
-        where: { scrimId: scrim.id, status: "COMPLETED" },
-      });
+      const myIndex = ranked.findIndex(([id]) => id === entry.scrimTeamId);
+      const mine = totals.get(entry.scrimTeamId);
 
       items.push({
-        mode: (room.pubgGameMode ?? "BATTLE_ROYALE") as PubgGameMode,
-        roomId: room.id,
-        roomName: room.name,
-        pubgPlatform: room.pubgPlatform,
-        teamName: team.name,
+        mode: (scrim.gameMode ?? "BATTLE_ROYALE") as PubgGameMode,
+        scrimId: scrim.id,
+        roomId: scrim.roomId,
+        roomName: scrim.roomName ?? "삭제된 방",
+        pubgPlatform: scrim.pubgPlatform,
+        teamName: entry.team.name,
         finalRank: myIndex >= 0 ? myIndex + 1 : null,
         totalTeams: ranked.length,
         totalPoints: mine?.points ?? 0,
         totalKills: mine?.kills ?? 0,
         totalDeaths: mine?.deaths ?? 0,
-        rounds: roundCount,
-        completedAt: scrim.updatedAt,
+        rounds: scrim.rounds.length,
+        completedAt: scrim.completedAt ?? scrim.updatedAt,
       });
     }
 

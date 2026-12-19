@@ -1470,7 +1470,10 @@ export type PubgPlayerLookupResult =
 export interface PubgHistoryItem {
   /** 배틀로얄인지 킬내기인지. 같은 스크림 모델을 쓰지만 읽는 법이 다르다. */
   mode: "BATTLE_ROYALE" | "KILL_MATCH" | "FREE_MATCH";
-  roomId: string;
+  /** 스크림 ID — 같은 방을 다시 써도 판마다 다르다 */
+  scrimId: string;
+  /** 방이 지워졌으면 null. 전적은 그대로 남는다 */
+  roomId: string | null;
   roomName: string;
   pubgPlatform: "STEAM" | "KAKAO" | null;
   teamName: string;
@@ -1713,6 +1716,14 @@ export const scrimApi = {
 
   completeScrim: async (roomId: string) => {
     const response = await apiClient.post(`/rooms/${roomId}/scrim/complete`);
+    return response.data;
+  },
+
+  /** 진행 중인 킬내기 종료 시각을 minutes 분 미룬다 (방장) */
+  extendKillMatch: async (roomId: string, minutes: number) => {
+    const response = await apiClient.post(`/rooms/${roomId}/scrim/extend`, {
+      minutes,
+    });
     return response.data;
   },
 };

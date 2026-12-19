@@ -51,6 +51,8 @@ describe("시간제 킬내기 자동 집계", () => {
         aggregate: jest.fn().mockResolvedValue({ _max: { roundNumber: 0 } }),
         create: jest.fn(),
       },
+      // 결과 행에 붙일 스냅샷 팀
+      scrimTeam: { findMany: jest.fn().mockResolvedValue([]) },
     };
     db.$transaction = (fn: any) => fn(db);
     const api: any = {
@@ -243,6 +245,8 @@ describe("사이클당 여러 콜", () => {
         aggregate: jest.fn().mockResolvedValue({ _max: { roundNumber: 0 } }),
         create: jest.fn(),
       },
+      // 결과 행에 붙일 스냅샷 팀
+      scrimTeam: { findMany: jest.fn().mockResolvedValue([]) },
     };
     db.$transaction = (fn: any) => fn(db);
     const api: any = {
@@ -362,30 +366,30 @@ describe("킬내기 확정과 자동 수집", () => {
     jest.useFakeTimers().setSystemTime(now);
     return {
       room: {
-        findUnique: jest.fn().mockResolvedValue({
-          hostId: "host",
-          teams: [],
-          scrim: {
+        findUnique: jest.fn().mockResolvedValue({ hostId: "host", teams: [] }),
+        update: jest.fn(),
+      },
+      scrimRound: { count: jest.fn().mockResolvedValue(2) },
+      scrim: {
+        update: jest.fn(),
+        // 첫 조회는 확정 대상(진행 중), 다음은 확정 뒤 화면용 조회
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({
             id: "s",
             status: "IN_PROGRESS",
             totalRounds: 2,
             cutoffAt,
             collectorState: { pending: [{ id: "m", platform: "STEAM" }] },
-          },
-        }),
-        update: jest.fn(),
-      },
-      scrimRound: { count: jest.fn().mockResolvedValue(2) },
-      // 확정이 통과했을 때 이어지는 호출들 — 여기서 막히면 안 된다.
-      scrim: {
-        update: jest.fn(),
-        findUnique: jest.fn().mockResolvedValue({
-          id: "s",
-          status: "COMPLETED",
-          cutoffAt,
-          rounds: [],
-          pointRule: KILL_MATCH_POINT_RULE,
-        }),
+          })
+          .mockResolvedValue({
+            id: "s",
+            status: "COMPLETED",
+            cutoffAt,
+            rounds: [],
+            teams: [],
+            pointRule: KILL_MATCH_POINT_RULE,
+          }),
       },
       team: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(),
@@ -425,8 +429,16 @@ describe("100명 25팀 3판 누적", () => {
         findUnique: jest.fn().mockResolvedValue({
           hostId: "host",
           teams,
-          scrim: { id: "s", status: "IN_PROGRESS", totalRounds: 3 },
         }),
+      },
+      scrim: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({
+            id: "s",
+            status: "IN_PROGRESS",
+            totalRounds: 3,
+          }),
       },
       scrimRound: { findUnique: jest.fn().mockResolvedValue({ id: "round" }) },
       $transaction: jest.fn(),
@@ -449,8 +461,16 @@ describe("100명 25팀 3판 누적", () => {
         findUnique: jest.fn().mockResolvedValue({
           hostId: "host",
           teams: [],
-          scrim: { id: "s", status: "IN_PROGRESS", totalRounds: 3 },
         }),
+      },
+      scrim: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({
+            id: "s",
+            status: "IN_PROGRESS",
+            totalRounds: 3,
+          }),
       },
       scrimRound: { count: jest.fn().mockResolvedValue(2) },
       $transaction: jest.fn(),

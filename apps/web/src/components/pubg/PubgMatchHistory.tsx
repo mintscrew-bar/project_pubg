@@ -75,19 +75,26 @@ export function PubgMatchHistory({
         {items.map((item) => {
           const isKillMatch = item.mode === "KILL_MATCH";
           return (
-            <Card key={`${item.roomId}-${item.teamName}`}>
+            <Card key={`${item.scrimId}-${item.teamName}`}>
               <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <Link
-                      href={roomPath(
-                        { id: item.roomId, gameTitle: "PUBG" },
-                        "/scrim",
-                      )}
-                      className="truncate font-semibold text-text-primary hover:underline"
-                    >
-                      {item.roomName}
-                    </Link>
+                    {/* 방이 지워졌으면 갈 곳이 없으니 이름만 보여준다 */}
+                    {item.roomId ? (
+                      <Link
+                        href={roomPath(
+                          { id: item.roomId, gameTitle: "PUBG" },
+                          "/scrim",
+                        )}
+                        className="truncate font-semibold text-text-primary hover:underline"
+                      >
+                        {item.roomName}
+                      </Link>
+                    ) : (
+                      <span className="truncate font-semibold text-text-primary">
+                        {item.roomName}
+                      </span>
+                    )}
                     <Badge variant="secondary">
                       {getPubgGameMode(item.mode).label}
                     </Badge>

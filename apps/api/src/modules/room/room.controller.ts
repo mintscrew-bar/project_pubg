@@ -39,6 +39,7 @@ import { AuctionGateway } from "../auction/auction.gateway";
 import { RoleSelectionService } from "../role-selection/role-selection.service";
 import { RoleSelectionGateway } from "../role-selection/role-selection.gateway";
 import { MatchGateway } from "../match/match.gateway";
+import { ScrimGateway } from "../scrim/scrim.gateway";
 import { roomDisplayName } from "../../common/utils/room-title.util";
 
 @Controller("rooms")
@@ -60,6 +61,7 @@ export class RoomController {
     @Inject(forwardRef(() => RoleSelectionGateway))
     private readonly roleSelectionGateway: RoleSelectionGateway,
     private readonly matchGateway: MatchGateway,
+    private readonly scrimGateway: ScrimGateway,
   ) {}
 
   // ========================================
@@ -346,6 +348,8 @@ export class RoomController {
     this.snakeDraftGateway.emitSessionAborted(roomId, payload);
     this.roleSelectionGateway.emitSessionAborted(roomId, payload);
     this.matchGateway.emitSessionAborted(roomId, payload);
+    // 배그 스크림 화면에 있던 사람들도 대기실로 보낸다
+    this.scrimGateway.broadcastScrimUpdate(roomId, "session-aborted", payload);
 
     // 세션 중단 후 방 상태 변경 → update delta 전송
     this.roomGateway.broadcastRoomDelta("update", roomId);

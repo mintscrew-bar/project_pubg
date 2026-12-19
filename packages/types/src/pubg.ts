@@ -136,6 +136,15 @@ export const KILL_MATCH_DURATION_PRESETS: readonly number[] = [
   10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360,
 ];
 
+/**
+ * 진행 중인 킬내기 연장 폭(분). 한 번에 이만큼까지 늘릴 수 있고,
+ * 늘린 뒤 전체 진행시간은 KILL_MATCH_DURATION_MINUTES.max 를 넘을 수 없다.
+ */
+export const KILL_MATCH_EXTEND_MINUTES = { min: 5, max: 60 } as const;
+
+/** 연장 버튼 선택지 */
+export const KILL_MATCH_EXTEND_PRESETS: readonly number[] = [10, 20, 30];
+
 /** 배틀로얄 총 경기 수 범위와 기본값. */
 export const BATTLE_ROYALE_ROUNDS = { min: 1, max: 20, default: 3 } as const;
 

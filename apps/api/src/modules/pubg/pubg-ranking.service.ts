@@ -87,24 +87,29 @@ export class PubgRankingService {
     };
   }
 
-  /** 결과가 들어간 배그 스크림을 팀 합계·팀원과 함께 읽는다. */
+  /**
+   * 확정된 배그 스크림을 팀 합계·팀원과 함께 읽는다.
+   *
+   * - 진행 중·중단된 스크림은 넣지 않는다. 전에는 상태를 보지 않아 방장이 중간에
+   *   그만둔 판도 랭킹에 들어갔다.
+   * - 팀원은 시작 때 남긴 스냅샷에서 읽는다. 방 팀을 읽으면 방이 지워지거나 로비로
+   *   돌아간 뒤 기록이 사라졌다.
+   * - 결과가 없는 팀도 0점으로 넣는다. 빠지면 "2팀 중 1위"가 "1팀 중 1위"가 된다.
+   */
   private async loadScrims(): Promise<ScrimForRanking[]> {
     const scrims = await this.prisma.scrim.findMany({
-      where: { room: { gameTitle: "PUBG" } },
+      where: { status: "COMPLETED" },
       select: {
         id: true,
-        room: {
-          select: {
-            teams: {
-              select: { id: true, members: { select: { userId: true } } },
-            },
-          },
+        gameMode: true,
+        teams: {
+          select: { id: true, players: { select: { userId: true } } },
         },
         rounds: {
           select: {
             results: {
               select: {
-                teamId: true,
+                scrimTeamId: true,
                 points: true,
                 kills: true,
                 deaths: true,
@@ -116,35 +121,38 @@ export class PubgRankingService {
     });
 
     return scrims.map((scrim) => {
-      // 라운드별 결과를 팀 단위로 합친다.
       const totals = new Map<
         string,
         { teamId: string; points: number; kills: number; deaths: number }
-      >();
+      >(
+        scrim.teams.map((team) => [
+          team.id,
+          { teamId: team.id, points: 0, kills: 0, deaths: 0 },
+        ]),
+      );
       for (const round of scrim.rounds) {
         for (const result of round.results) {
-          // 팀이 지워진 기록은 사람에게 이어붙일 수 없다.
-          if (!result.teamId) continue;
-          const current = totals.get(result.teamId) ?? {
-            teamId: result.teamId,
-            points: 0,
-            kills: 0,
-            deaths: 0,
-          };
+          // 스냅샷 팀이 없는 결과는 사람에게 이어붙일 수 없다.
+          const current = result.scrimTeamId
+            ? totals.get(result.scrimTeamId)
+            : undefined;
+          if (!current) continue;
           current.points += result.points;
           current.kills += result.kills;
           current.deaths += result.deaths;
-          totals.set(result.teamId, current);
         }
       }
 
       return {
         scrimId: scrim.id,
+        mode: scrim.gameMode ?? "BATTLE_ROYALE",
         teams: [...totals.values()],
         membersByTeam: new Map(
-          (scrim.room?.teams ?? []).map((team) => [
+          scrim.teams.map((team) => [
             team.id,
-            team.members.map((member) => member.userId),
+            team.players
+              .map((player) => player.userId)
+              .filter((id): id is string => !!id),
           ]),
         ),
       };

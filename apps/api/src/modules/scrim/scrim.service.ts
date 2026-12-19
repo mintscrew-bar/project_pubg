@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleInit,
 } from "@nestjs/common";
 import {
   Prisma,
@@ -20,6 +21,7 @@ import {
   type PubgPointRule,
   type ScrimLeaderboardRow,
   KILL_MATCH_DURATION_MINUTES,
+  formatKillMatchDuration,
 } from "@nexus/types";
 import { Inject, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -30,13 +32,19 @@ import {
   type KillMatchCollectionState,
 } from "./kill-match-collector.service";
 import { PubgApiService } from "../pubg/pubg-api.service";
+import {
+  ACTIVE_SCRIM_STATUSES,
+  currentScrimQuery,
+  scrimTeamIdMap,
+  snapshotScrimTeams,
+} from "./scrim-snapshot.util";
 import { ConfigService } from "@nestjs/config";
 
 /** 결과를 어디서 받았는지. 자동 수집이 붙기 전에는 전부 수동이다. */
 const RESULT_SOURCE_MANUAL = "MANUAL";
 
 @Injectable()
-export class ScrimService {
+export class ScrimService implements OnModuleInit {
   private readonly logger = new Logger(ScrimService.name);
 
   /** 디스코드 봇 (선택 의존). 봇이 꺼져 있어도 스크림은 굴러가야 한다. */
@@ -61,6 +69,60 @@ export class ScrimService {
     );
   }
 
+  /** 기동 시 예전 스크림에 스냅샷을 채운다. 기동을 막지 않게 기다리지 않는다. */
+  onModuleInit() {
+    void this.backfillSnapshots().catch((error: Error) =>
+      this.logger.warn(`스크림 스냅샷 백필 실패: ${error.message}`),
+    );
+  }
+
+  /**
+   * 스냅샷이 생기기 전에 만든 스크림을 채운다.
+   *
+   * 방·팀이 아직 남아 있는 스크림만 살릴 수 있다 — 이미 지워진 방의 기록은
+   * 예전 구조(Cascade)에서 함께 사라졌다. 한 번 채우면 다시 하지 않는다.
+   */
+  async backfillSnapshots() {
+    const targets = await this.prisma.scrim.findMany({
+      where: { teams: { none: {} }, roomId: { not: null } },
+      select: {
+        id: true,
+        roomId: true,
+        status: true,
+        updatedAt: true,
+        room: {
+          select: { name: true, pubgGameMode: true, pubgPlatform: true },
+        },
+      },
+    });
+    for (const scrim of targets) {
+      if (!scrim.roomId) continue;
+      await this.prisma.$transaction(async (tx) => {
+        await snapshotScrimTeams(tx, scrim.id, scrim.roomId!);
+        const snapshotIds = await scrimTeamIdMap(tx, scrim.id);
+        for (const [teamId, scrimTeamId] of snapshotIds) {
+          await tx.scrimTeamResult.updateMany({
+            where: { teamId, round: { scrimId: scrim.id } },
+            data: { scrimTeamId },
+          });
+        }
+        await tx.scrim.update({
+          where: { id: scrim.id },
+          data: {
+            roomName: scrim.room?.name,
+            gameMode: scrim.room?.pubgGameMode,
+            pubgPlatform: scrim.room?.pubgPlatform,
+            completedAt:
+              scrim.status === ScrimStatus.COMPLETED ? scrim.updatedAt : null,
+          },
+        });
+      });
+    }
+    if (targets.length > 0) {
+      this.logger.log(`스크림 스냅샷 ${targets.length}건 채움`);
+    }
+  }
+
   /**
    * 스크림 생성.
    *
@@ -70,7 +132,14 @@ export class ScrimService {
   async createScrim(hostId: string, roomId: string, dto: CreateScrimDto) {
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
-      include: { teams: { select: { id: true } }, scrim: true },
+      include: {
+        teams: { select: { id: true } },
+        // 방을 다시 쓰면 지난 스크림이 남아 있다. 막을 건 아직 끝나지 않은 것뿐이다.
+        scrims: {
+          where: { status: { in: ACTIVE_SCRIM_STATUSES } },
+          select: { id: true },
+        },
+      },
     });
     if (!room) throw new NotFoundException("방을 찾을 수 없습니다.");
     if (room.hostId !== hostId) {
@@ -87,8 +156,8 @@ export class ScrimService {
         "배틀로얄 내전 또는 킬내기 방에서만 스크림을 만들 수 있습니다.",
       );
     }
-    if (room.scrim) {
-      throw new BadRequestException("이미 스크림이 시작된 방입니다.");
+    if (room.scrims.length > 0) {
+      throw new BadRequestException("이미 스크림이 진행 중인 방입니다.");
     }
     if (room.teams.length < 2) {
       throw new BadRequestException(
@@ -194,9 +263,13 @@ export class ScrimService {
         throw new BadRequestException(
           "방 상태가 바뀌었습니다. 팀 편성을 확인하고 다시 시작해주세요.",
         );
-      return tx.scrim.create({
+      const scrim = await tx.scrim.create({
         data: {
           roomId,
+          // 방이 사라진 뒤에도 전적에 보일 정보
+          roomName: room.name,
+          gameMode: room.pubgGameMode,
+          pubgPlatform: room.pubgPlatform,
           totalRounds,
           // 시간제(킬내기)는 팀장이 전원 준비하기 전까지 시계를 돌리지 않는다.
           // 만들자마자 시작하면 아무도 안 모인 채로 제한시간이 흘러간다.
@@ -217,14 +290,19 @@ export class ScrimService {
         },
         include: { rounds: { orderBy: { roundNumber: "asc" } } },
       });
+      // 시작 시점의 팀·선수를 남긴다 — 팀이 지워져도 개인 전적이 남게
+      await snapshotScrimTeams(tx, scrim.id, roomId);
+      return scrim;
     });
+    // 준비 상태는 방 기준 메모리라, 중단된 지난 판의 준비가 새 판에 남지 않게 비운다
+    this.readyCaptains.delete(roomId);
     return { ...created, collectorState: undefined };
   }
 
   /** 방 기준 스크림 조회 + 누적 리더보드 */
   async getScrimByRoom(roomId: string) {
-    const scrim = await this.prisma.scrim.findUnique({
-      where: { roomId },
+    const scrim = await this.prisma.scrim.findFirst({
+      ...currentScrimQuery(roomId),
       include: {
         rounds: {
           orderBy: { roundNumber: "asc" },
@@ -232,20 +310,44 @@ export class ScrimService {
             results: { orderBy: { placement: "asc" } },
           },
         },
+        teams: { orderBy: { slot: "asc" } },
+        room: { select: { status: true } },
       },
     });
     if (!scrim) return null;
+    // 방을 다시 쓰려고 대기실로 돌아왔으면 확정된 지난 스크림은 "기록"이다.
+    // 그걸 현재 스크림으로 돌려주면 스크림 화면이 지난 결과에 머물러 새 판을 만들 수 없다.
+    if (
+      scrim.status === ScrimStatus.COMPLETED &&
+      scrim.room?.status === RoomStatus.WAITING
+    ) {
+      return null;
+    }
 
-    const teams = await this.prisma.team.findMany({
-      where: { roomId },
-      select: { id: true, name: true, color: true },
-      orderBy: { createdAt: "asc" },
-    });
+    // 리더보드 팀은 스냅샷에서 읽는다. 방 팀을 읽으면 방을 다시 쓴 뒤에
+    // 지난 스크림 결과가 새 팀 이름으로 보인다. 스냅샷이 없는 예전 스크림만 방 팀으로.
+    const teams =
+      scrim.teams.length > 0
+        ? scrim.teams.map((t) => ({
+            id: t.teamId ?? `snapshot:${t.id}`,
+            name: t.name,
+            color: t.color,
+            scrimTeamId: t.id,
+          }))
+        : (
+            await this.prisma.team.findMany({
+              where: { roomId },
+              select: { id: true, name: true, color: true },
+              orderBy: { createdAt: "asc" },
+            })
+          ).map((t) => ({ ...t, scrimTeamId: null }));
 
     return {
       ...scrim,
       collectorState: undefined,
       pointRule: this.readPointRule(scrim.pointRule),
+      teams: undefined,
+      room: undefined,
       leaderboard: this.buildLeaderboard(scrim, teams),
       // 시작 전에는 누가 준비했는지가 화면의 전부다.
       ready:
@@ -304,8 +406,8 @@ export class ScrimService {
    * @returns 시작됐는지와 준비 현황
    */
   async toggleReady(userId: string, roomId: string) {
-    const scrim = await this.prisma.scrim.findUnique({
-      where: { roomId },
+    const scrim = await this.prisma.scrim.findFirst({
+      ...currentScrimQuery(roomId),
       select: { id: true, status: true, cutoffAt: true },
     });
     if (!scrim) throw new NotFoundException("시작된 스크림이 없습니다.");
@@ -489,12 +591,14 @@ export class ScrimService {
     const rule = this.readPointRule(scrim.pointRule);
 
     await this.prisma.$transaction(async (tx) => {
+      const snapshotIds = await scrimTeamIdMap(tx, scrim.id);
       // 다시 입력하면 통째로 갈아끼운다. 부분 수정은 합계가 어긋나기 쉽다.
       await tx.scrimTeamResult.deleteMany({ where: { roundId: round.id } });
       await tx.scrimTeamResult.createMany({
         data: dto.results.map((row) => ({
           roundId: round.id,
           teamId: row.teamId,
+          scrimTeamId: snapshotIds.get(row.teamId) ?? null,
           // 팀이 지워져도 리더보드를 읽을 수 있어야 한다.
           teamName: teamById.get(row.teamId)?.name ?? "삭제된 팀",
           placement: row.placement,
@@ -566,7 +670,7 @@ export class ScrimService {
     await this.prisma.$transaction([
       this.prisma.scrim.update({
         where: { id: scrim.id },
-        data: { status: ScrimStatus.COMPLETED },
+        data: { status: ScrimStatus.COMPLETED, completedAt: new Date() },
       }),
       this.prisma.room.update({
         where: { id: roomId },
@@ -586,6 +690,52 @@ export class ScrimService {
       );
 
     return finished;
+  }
+
+  /**
+   * 진행 중인 킬내기 연장 (방장).
+   *
+   * 접속이 늦은 사람이 있거나 판이 길어질 때 방장이 시간을 늘린다. 종료 시각만
+   * 미루면 수집기가 그만큼 더 본다. 끝난 뒤에는 늘릴 수 없다 — 그 사이에 돈
+   * 다른 판이 내전 기록으로 섞인다.
+   */
+  async extendKillMatch(hostId: string, roomId: string, minutes: number) {
+    const { scrim } = await this.findOwnedScrim(hostId, roomId);
+    if (
+      scrim.status !== ScrimStatus.IN_PROGRESS ||
+      !scrim.cutoffAt ||
+      !scrim.startsAt
+    ) {
+      throw new BadRequestException("진행 중인 킬내기만 연장할 수 있습니다.");
+    }
+    if (Date.now() >= scrim.cutoffAt.getTime()) {
+      throw new BadRequestException("이미 끝난 경기는 연장할 수 없습니다.");
+    }
+    const nextCutoff = new Date(scrim.cutoffAt.getTime() + minutes * 60_000);
+    const totalMinutes = Math.round(
+      (nextCutoff.getTime() - scrim.startsAt.getTime()) / 60_000,
+    );
+    if (totalMinutes > KILL_MATCH_DURATION_MINUTES.max) {
+      throw new BadRequestException(
+        `전체 진행시간은 ${formatKillMatchDuration(KILL_MATCH_DURATION_MINUTES.max)}을 넘을 수 없습니다.`,
+      );
+    }
+    // 동시에 두 번 눌려도 한 번만 늘어나게 이전 종료 시각을 조건으로 건다
+    const updated = await this.prisma.scrim.updateMany({
+      where: {
+        id: scrim.id,
+        status: ScrimStatus.IN_PROGRESS,
+        cutoffAt: scrim.cutoffAt,
+      },
+      data: { cutoffAt: nextCutoff },
+    });
+    if (!updated.count) {
+      throw new BadRequestException(
+        "경기 상태가 바뀌었습니다. 다시 시도해주세요.",
+      );
+    }
+    void this.discordBot?.updateRoomNotification(roomId).catch(() => undefined);
+    return this.getScrimByRoom(roomId);
   }
 
   /**
@@ -659,7 +809,6 @@ export class ScrimService {
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
       include: {
-        scrim: true,
         teams: { select: { id: true, name: true } },
       },
     });
@@ -667,11 +816,12 @@ export class ScrimService {
     if (room.hostId !== hostId) {
       throw new ForbiddenException("방장만 스크림을 조작할 수 있습니다.");
     }
-    if (!room.scrim) throw new NotFoundException("시작된 스크림이 없습니다.");
-    if (room.scrim.status === ScrimStatus.COMPLETED) {
+    const scrim = await this.prisma.scrim.findFirst(currentScrimQuery(roomId));
+    if (!scrim) throw new NotFoundException("시작된 스크림이 없습니다.");
+    if (scrim.status === ScrimStatus.COMPLETED) {
       throw new BadRequestException("이미 확정된 스크림입니다.");
     }
-    return { room, scrim: room.scrim, teams: room.teams };
+    return { room, scrim, teams: room.teams };
   }
 
   /** 저장된 규칙이 깨져 있으면 기본표로 떨어뜨린다. 화면이 비는 것보다 낫다. */
@@ -695,6 +845,7 @@ export class ScrimService {
         roundNumber: number;
         results: {
           teamId: string | null;
+          scrimTeamId?: string | null;
           teamName: string;
           placement: number;
           kills: number;
@@ -704,15 +855,23 @@ export class ScrimService {
         }[];
       }[];
     },
-    teams: { id: string; name: string }[],
+    teams: { id: string; name: string; scrimTeamId?: string | null }[],
   ): ScrimLeaderboardRow[] {
+    // 결과 행 → 리더보드 줄 키. 스냅샷 팀이 있으면 그걸로 묶는다 — 방 팀이
+    // 지워져 teamId 가 비어도 같은 줄에 모인다.
+    const keyBySnapshot = new Map(
+      teams
+        .filter((t) => t.scrimTeamId)
+        .map((t) => [t.scrimTeamId as string, t.id]),
+    );
     const roundCount = scrim.rounds.length;
     const rows = new Map<string, ScrimLeaderboardRow>();
 
     // 결과가 아직 없는 팀도 리더보드에 나와야 한다. 빠져 있으면 누가 몇 팀인지 안 보인다.
     for (const team of teams) {
       rows.set(team.id, {
-        teamId: team.id,
+        // 방 팀이 이미 지워진 스냅샷 팀은 teamId 가 없다(결과 입력 대상이 아니다)
+        teamId: team.id.startsWith("snapshot:") ? null : team.id,
         teamName: team.name,
         roundPoints: Array(roundCount).fill(null),
         totalPoints: 0,
@@ -727,7 +886,10 @@ export class ScrimService {
     scrim.rounds.forEach((round, index) => {
       for (const result of round.results) {
         // 팀이 지워진 기록은 이름 스냅샷으로 자리를 유지한다.
-        const key = result.teamId ?? `removed:${result.teamName}`;
+        const key =
+          (result.scrimTeamId && keyBySnapshot.get(result.scrimTeamId)) ??
+          result.teamId ??
+          `removed:${result.teamName}`;
         let row = rows.get(key);
         if (!row) {
           row = {

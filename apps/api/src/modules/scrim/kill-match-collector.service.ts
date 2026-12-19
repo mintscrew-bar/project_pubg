@@ -7,6 +7,7 @@ import {
   isValidPointRule,
 } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
+import { scrimTeamIdMap } from "./scrim-snapshot.util";
 import { RedisService } from "../redis/redis.service";
 import { PubgApiService } from "../pubg/pubg-api.service";
 import { ConfigService } from "@nestjs/config";
@@ -269,6 +270,8 @@ export class KillMatchCollectorService {
             },
           });
           if (!exists) {
+            // 결과 행에 스냅샷 팀을 붙인다 — 방 팀이 지워져도 개인 전적이 남게
+            const snapshotIds = await scrimTeamIdMap(tx, scrim.id);
             const last = await tx.scrimRound.aggregate({
               where: { scrimId: scrim.id },
               _max: { roundNumber: true },
@@ -282,7 +285,14 @@ export class KillMatchCollectorService {
                 endedAt: new Date(),
                 status: "COMPLETED",
                 resultSource: "AUTO",
-                results: { create: rows },
+                results: {
+                  create: rows.map((row) => ({
+                    ...row,
+                    scrimTeamId: row.teamId
+                      ? (snapshotIds.get(row.teamId) ?? null)
+                      : null,
+                  })),
+                },
               },
             });
             await tx.scrim.update({

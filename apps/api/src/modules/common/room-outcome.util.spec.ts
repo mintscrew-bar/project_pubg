@@ -21,7 +21,7 @@ function makeRoom(over: Record<string, any> = {}) {
     host: { username: "alice", email: null, riotAccounts: [] },
     participants: [human("a"), human("b"), bot("testbot_01")],
     matches: [],
-    scrim: null,
+    scrims: [],
     ...over,
   };
 }
@@ -65,7 +65,7 @@ describe("recordRoomOutcome", () => {
     await recordRoomOutcome(lol, "r1");
     expect(lol.roomOutcome.upsert.mock.calls[0][0].create.hadResult).toBe(true);
 
-    const pubg = makePrisma(makeRoom({ scrim: { rounds: [{ id: "x" }] } }));
+    const pubg = makePrisma(makeRoom({ scrims: [{ rounds: [{ id: "x" }] }] }));
     await recordRoomOutcome(pubg, "r1");
     expect(pubg.roomOutcome.upsert.mock.calls[0][0].create.hadResult).toBe(
       true,

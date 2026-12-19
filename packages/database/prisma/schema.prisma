@@ -95,6 +95,8 @@ model User {
   posts                          Post[]
   riotAccounts                   RiotAccount[]
   pubgAccounts                   PubgAccount[]
+  /// 뛴 배그 스크림 (개인 전적)
+  scrimPlayers                   ScrimPlayer[]
   roomParticipations             RoomParticipant[]
   hostedRooms                    Room[]                @relation("RoomHost")
   sessions                       Session[]
@@ -585,7 +587,8 @@ model Room {
   snakeDraftPicks          SnakeDraftPick[]
   teams                    Team[]
   // 방 목록은 항상 게임별로 조회한다: WHERE gameTitle=X AND status=Y
-  scrim                    Scrim?
+  /// 이 방에서 치른 스크림들. 방을 다시 쓰면 판마다 하나씩 쌓인다.
+  scrims                   Scrim[]
 
   @@index([hostId])
   @@index([status])
@@ -2122,19 +2125,33 @@ model Scrim {
   collectorState  Json?
   lastCollectedAt DateTime?
   collectionError String?
-  id              String       @id @default(cuid())
-  roomId          String       @unique
+  id              String        @id @default(cuid())
+  /// 치른 방. 방이 지워져도 기록은 남아야 해서 비울 수 있다(SetNull).
+  /// 한 방에서 여러 번 치를 수 있으므로 유니크가 아니다.
+  roomId          String?
+  /// 기록 시점의 방 이름 — 방이 사라진 뒤 전적에 쓴다
+  roomName        String?
+  /// 기록 시점의 배그 모드·플랫폼
+  gameMode        PubgGameMode?
+  pubgPlatform    PubgPlatform?
+  /// 확정 시각 (전적 정렬 기준)
+  completedAt     DateTime?
+  /// 방장이 중단한 시각. 중단된 스크림은 전적·랭킹에 넣지 않는다.
+  cancelledAt     DateTime?
   /// 예정 라운드 수. 실제로 몇 판을 했는지는 rounds 로 센다.
-  totalRounds     Int          @default(3)
+  totalRounds     Int           @default(3)
   /// 순위별 포인트 배열 + 킬당 포인트. 대회마다 표가 달라 방마다 고칠 수 있다.
   pointRule       Json
-  status          ScrimStatus  @default(PENDING)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  room            Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  status          ScrimStatus   @default(PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  room            Room?         @relation(fields: [roomId], references: [id], onDelete: SetNull)
   rounds          ScrimRound[]
+  /// 시작 시점의 팀·선수 스냅샷. 팀이 지워져도 누가 어느 팀이었는지 남는다.
+  teams           ScrimTeam[]
 
   @@index([status])
+  @@index([roomId, createdAt])
   @@map("scrims")
 }
 
@@ -2143,6 +2160,49 @@ enum ScrimStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+}
+
+/// 스크림 시작 시점의 팀 스냅샷.
+///
+/// 방의 Team 은 로비로 돌아가거나 방이 지워지면 사라진다. 그때 개인 전적이
+/// 같이 사라지지 않도록 팀 구성을 여기에 따로 남긴다.
+model ScrimTeam {
+  id        String            @id @default(cuid())
+  scrimId   String
+  /// 원래 Team id (FK 아님 — 팀이 지워져도 값을 남긴다)
+  teamId    String?
+  name      String
+  color     String?
+  /// 팀 순서 (0부터)
+  slot      Int
+  createdAt DateTime          @default(now())
+  scrim     Scrim             @relation(fields: [scrimId], references: [id], onDelete: Cascade)
+  players   ScrimPlayer[]
+  results   ScrimTeamResult[]
+
+  @@unique([scrimId, slot])
+  @@index([scrimId])
+  @@map("scrim_teams")
+}
+
+/// 스크림에 뛴 선수 스냅샷. 개인 전적은 이 표에서 찾는다.
+model ScrimPlayer {
+  id          String    @id @default(cuid())
+  scrimId     String
+  scrimTeamId String
+  /// 탈퇴하면 비운다 — 팀 기록은 남긴다
+  userId      String?
+  /// 기록 시점의 사이트 닉네임
+  username    String
+  /// 기록 시점의 배그 닉네임
+  pubgName    String?
+  createdAt   DateTime  @default(now())
+  team        ScrimTeam @relation(fields: [scrimTeamId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([scrimId])
+  @@map("scrim_players")
 }
 
 /// 스크림 한 라운드 = 인게임 커스텀 매치 한 판.
@@ -2177,22 +2237,25 @@ enum ScrimRoundStatus {
 /// 한 라운드에서 한 팀이 낸 성적.
 /// 팀이 지워져도 기록은 남겨야 해서 teamId 는 SetNull 이고 이름은 스냅샷으로 둔다.
 model ScrimTeamResult {
-  damage    Float      @default(0)
-  id        String     @id @default(cuid())
-  roundId   String
-  teamId    String?
+  damage      Float      @default(0)
+  id          String     @id @default(cuid())
+  roundId     String
+  teamId      String?
   /// 기록 시점의 팀 이름. 팀이 사라진 뒤에도 리더보드를 읽을 수 있어야 한다.
-  teamName  String
+  teamName    String
   /// 순위 (1이 우승)
-  placement Int
-  kills     Int        @default(0)
+  placement   Int
+  kills       Int        @default(0)
   /// 이 라운드에서 죽은 팀원 수. 킬내기는 사망이 감점이라 점수에 들어간다.
-  deaths    Int        @default(0)
+  deaths      Int        @default(0)
   /// 규칙표로 환산한 포인트. 규칙이 바뀌면 다시 계산해 덮어쓴다.
-  points    Int        @default(0)
-  createdAt DateTime   @default(now())
-  round     ScrimRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
-  team      Team?      @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  points      Int        @default(0)
+  createdAt   DateTime   @default(now())
+  /// 스냅샷 팀. 방 Team 이 지워져 teamId 가 비어도 이걸로 어느 팀 결과인지 안다.
+  scrimTeamId String?
+  round       ScrimRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  team        Team?      @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  scrimTeam   ScrimTeam? @relation(fields: [scrimTeamId], references: [id], onDelete: SetNull)
 
   @@unique([roundId, teamId])
   @@index([roundId])

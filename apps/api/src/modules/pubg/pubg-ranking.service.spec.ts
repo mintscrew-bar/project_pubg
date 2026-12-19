@@ -10,19 +10,19 @@ describe("PubgRankingService 검색", () => {
   const scrims = [
     {
       id: "s1",
-      room: {
-        teams: [
-          { id: "ta", members: [{ userId: "ua" }] },
-          { id: "tb", members: [{ userId: "ub" }] },
-          { id: "tc", members: [{ userId: "uc" }] },
-        ],
-      },
+      gameMode: "BATTLE_ROYALE",
+      // 팀·선수는 시작 때 남긴 스냅샷에서 읽는다
+      teams: [
+        { id: "ta", players: [{ userId: "ua" }] },
+        { id: "tb", players: [{ userId: "ub" }] },
+        { id: "tc", players: [{ userId: "uc" }] },
+      ],
       rounds: [
         {
           results: [
-            { teamId: "ta", points: 30, kills: 3, deaths: 0 },
-            { teamId: "tb", points: 20, kills: 2, deaths: 0 },
-            { teamId: "tc", points: 10, kills: 1, deaths: 0 },
+            { scrimTeamId: "ta", points: 30, kills: 3, deaths: 0 },
+            { scrimTeamId: "tb", points: 20, kills: 2, deaths: 0 },
+            { scrimTeamId: "tc", points: 10, kills: 1, deaths: 0 },
           ],
         },
       ],

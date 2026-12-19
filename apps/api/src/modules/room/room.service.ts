@@ -50,6 +50,7 @@ import { StatsService } from "../stats/stats.service";
 import { NotificationService } from "../notification/notification.service";
 import { BALANCE_ROLES } from "../common/balance-score.util";
 import { balancePubgTeams, fillMissingPubgScores } from "./pubg-balance.util";
+import { cancelActiveScrims } from "../scrim/scrim-snapshot.util";
 import {
   bumpRoomPeakHumans,
   recordRoomOutcome,
@@ -588,6 +589,8 @@ export class RoomService {
 
       await tx.snakeDraftPick.deleteMany({ where: { roomId } });
       await tx.auctionBid.deleteMany({ where: { roomId } });
+      // 배그 스크림은 방이 지워져도 남는다(roomId 만 비워진다). 끝나지 않은 건 중단 처리.
+      await cancelActiveScrims(tx, roomId);
 
       if (teamIds.length > 0) {
         await tx.teamMember.deleteMany({
@@ -4321,6 +4324,9 @@ export class RoomService {
       });
 
       await this.preserveCompletedMatchesForReuse(tx, roomId);
+      // 배그: 진행 중인 스크림은 "중단"으로 남긴다 — 전적·랭킹에서 빠지고,
+      // 다음 판을 새로 시작할 수 있다. 확정된 지난 스크림은 그대로 둔다.
+      await cancelActiveScrims(tx, roomId);
       await tx.match.deleteMany({
         where: { roomId, status: { not: MatchStatus.COMPLETED } },
       });
