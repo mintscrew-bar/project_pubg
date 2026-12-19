@@ -15,9 +15,10 @@ import { startBlocked } from "./start-blocked";
 import { RoomStatus, TeamMode, TeamCaptainSelection } from "@nexus/database";
 import { Prisma } from "@nexus/database";
 import {
-  calculateCaptainScore,
-  calculateTierScore,
-} from "../common/tier-score.util";
+  captainAssignedRole,
+  mapDraftPlayer,
+  sortByDraftStrength,
+} from "./draft-player.util";
 import {
   DEFAULT_GAME,
   buildLadderDraw,
@@ -209,6 +210,10 @@ export class SnakeDraftService implements OnModuleInit {
                 riotAccounts: {
                   where: { isPrimary: true },
                 },
+                // 배그 방은 편성 점수·닉네임을 배그 계정에서 읽는다.
+                pubgAccounts: {
+                  where: { isPrimary: true },
+                },
               },
             },
           },
@@ -270,6 +275,7 @@ export class SnakeDraftService implements OnModuleInit {
       room.participants,
       numTeams,
       room.captainSelection,
+      room.gameTitle,
     );
     const players = room.participants.filter(
       (p: (typeof room.participants)[number]) =>
@@ -293,7 +299,10 @@ export class SnakeDraftService implements OnModuleInit {
                 members: {
                   create: {
                     userId: captain.userId,
-                    assignedRole: captain.user.riotAccounts[0]?.mainRole,
+                    assignedRole: captainAssignedRole(
+                      captain.user,
+                      room.gameTitle,
+                    ),
                     pickOrder: 0,
                   },
                 },
@@ -406,24 +415,10 @@ export class SnakeDraftService implements OnModuleInit {
 
     return {
       teams,
-      players: players.map((p: (typeof players)[number]) => {
-        const acc = p.user.riotAccounts[0];
-        return {
-          id: p.userId,
-          username: p.user.username,
-          avatar: p.user.avatar,
-          tier: acc?.tier,
-          rank: acc?.rank,
-          lp: acc?.lp,
-          mmr: calculateTierScore(
-            acc?.tier || "UNRANKED",
-            acc?.rank || "",
-            acc?.lp || 0,
-          ),
-          mainRole: acc?.mainRole,
-          subRole: acc?.subRole,
-        };
-      }),
+      players: players.map((p: (typeof players)[number]) => ({
+        ...mapDraftPlayer(p.user, room.gameTitle),
+        id: p.userId,
+      })),
       draftState,
       pickOrder,
     };
@@ -437,18 +432,12 @@ export class SnakeDraftService implements OnModuleInit {
     participants: any[],
     numTeams: number,
     selectionMethod: TeamCaptainSelection | null,
+    gameTitle?: string | null,
   ) {
     if (selectionMethod === "TIER") {
-      return participants
-        .sort((a, b) => {
-          // Tier + Rank + LP 통합 점수 기준 정렬
-          const aAcc = a.user.riotAccounts[0];
-          const bAcc = b.user.riotAccounts[0];
-          const aScore = calculateCaptainScore(aAcc);
-          const bScore = calculateCaptainScore(bAcc);
-          return bScore - aScore;
-        })
-        .slice(0, numTeams);
+      // 실력 점수 상위 N명. 롤은 티어+LP, 배그는 NEXUS 편성 점수다.
+      // 전에는 배그에서도 롤 티어로 골라, 롤 계정이 있는 사람이 주장이 됐다.
+      return sortByDraftStrength(participants, gameTitle).slice(0, numTeams);
     }
 
     // Default to RANDOM — 암호학적 난수로 Fisher-Yates 셔플(예측 불가능성 보장)
@@ -664,6 +653,7 @@ export class SnakeDraftService implements OnModuleInit {
                 user: {
                   include: {
                     riotAccounts: { where: { isPrimary: true } },
+                    pubgAccounts: { where: { isPrimary: true } },
                   },
                 },
               },
@@ -676,6 +666,7 @@ export class SnakeDraftService implements OnModuleInit {
             user: {
               include: {
                 riotAccounts: { where: { isPrimary: true } },
+                pubgAccounts: { where: { isPrimary: true } },
               },
             },
           },
@@ -691,38 +682,16 @@ export class SnakeDraftService implements OnModuleInit {
       name: t.name,
       captainId: t.captainId,
       color: t.color,
-      members: t.members.map((m: any) => {
-        const acc = m.user?.riotAccounts?.[0];
-        return {
-          id: m.userId,
-          username: m.user?.username ?? "Unknown",
-          tier: acc?.tier ?? "UNRANKED",
-          rank: acc?.rank,
-          mmr: calculateTierScore(
-            acc?.tier || "UNRANKED",
-            acc?.rank || "",
-            acc?.lp || 0,
-          ),
-          position: m.assignedRole ?? acc?.mainRole ?? "FLEX",
-        };
-      }),
+      members: t.members.map((m: any) => ({
+        ...mapDraftPlayer(m.user, room.gameTitle, m.assignedRole),
+        id: m.userId,
+      })),
     }));
 
-    const availablePlayers = room.participants.map((p: any) => {
-      const acc = p.user?.riotAccounts?.[0];
-      return {
-        id: p.userId,
-        username: p.user?.username ?? "Unknown",
-        tier: acc?.tier ?? "UNRANKED",
-        rank: acc?.rank,
-        mmr: calculateTierScore(
-          acc?.tier || "UNRANKED",
-          acc?.rank || "",
-          acc?.lp || 0,
-        ),
-        position: acc?.mainRole ?? "FLEX",
-      };
-    });
+    const availablePlayers = room.participants.map((p: any) => ({
+      ...mapDraftPlayer(p.user, room.gameTitle),
+      id: p.userId,
+    }));
 
     return {
       roomId,

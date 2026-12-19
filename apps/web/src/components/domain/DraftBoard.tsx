@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useRef, useState } from "react";
-import { TierBadge } from "@/components/domain";
+import { PlayerStrengthBadge } from "@/components/domain/PlayerStrengthBadge";
 import { PlayerHoverCard } from "@/components/domain/PlayerHoverCard";
 import { PlayerProfileModal } from "@/components/domain/PlayerProfileModal";
 import { PositionIcon } from "@/app/[game]/tournaments/[id]/lobby/_components/icons";
@@ -12,10 +12,16 @@ import { useResetOn } from "@/hooks/useResetOn";
 interface Player {
   id: string;
   username: string;
-  tier?: string;
-  rank?: string;
+  /** 롤만. 배그는 null 로 온다. */
+  tier?: string | null;
+  rank?: string | null;
   mmr?: number;
-  position?: string;
+  /** 롤만. 배그는 라인이 없어 null 로 온다. */
+  position?: string | null;
+  /** 배그만 — 인게임 닉네임 */
+  pubgName?: string | null;
+  /** 배그만 — NEXUS 편성 등급 */
+  nexusTier?: string | null;
 }
 
 interface Team {
@@ -176,15 +182,18 @@ export function DraftBoard({
               onMouseLeave={scheduleHoverClose}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="inline-flex w-5 justify-center flex-shrink-0">
-                  <PositionIcon position={(member.position ?? "").toUpperCase()} />
-                </span>
+                {/* 라인 아이콘은 롤만. 배그는 position 이 null 이다. */}
+                {member.position && (
+                  <span className="inline-flex w-5 justify-center flex-shrink-0">
+                    <PositionIcon position={member.position.toUpperCase()} />
+                  </span>
+                )}
                 <span className="font-medium text-text-primary truncate">{member.username}</span>
                 {member.id === team.captainId && (
                   <Crown className="h-3.5 w-3.5 text-accent-gold flex-shrink-0" />
                 )}
               </div>
-              {member.tier && <TierBadge tier={member.tier} size="sm" />}
+              <PlayerStrengthBadge player={member} />
             </div>
           ))}
           {Array.from({ length: emptySlots }).map((_, i) => (
@@ -227,13 +236,18 @@ export function DraftBoard({
             )}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="inline-flex w-6 justify-center flex-shrink-0">
-                <PositionIcon position={(player.position ?? "").toUpperCase()} className="!w-5 !h-5" />
-              </span>
+              {player.position && (
+                <span className="inline-flex w-6 justify-center flex-shrink-0">
+                  <PositionIcon position={player.position.toUpperCase()} className="!w-5 !h-5" />
+                </span>
+              )}
               <div className="min-w-0">
                 <p className="font-semibold text-text-primary truncate">{player.username}</p>
-                {player.position && (
-                  <p className="text-xs text-text-secondary">{player.position}</p>
+                {/* 롤은 주 라인, 배그는 인게임 닉네임을 둘째 줄에 */}
+                {(player.position || player.pubgName) && (
+                  <p className="truncate text-xs text-text-secondary">
+                    {player.position ?? player.pubgName}
+                  </p>
                 )}
               </div>
             </div>
@@ -241,7 +255,7 @@ export function DraftBoard({
               {player.mmr !== undefined && (
                 <span className="text-xs font-mono font-semibold text-text-muted">{player.mmr}</span>
               )}
-              {player.tier && <TierBadge tier={player.tier} size="sm" />}
+              <PlayerStrengthBadge player={player} />
             </div>
           </button>
         ))}
