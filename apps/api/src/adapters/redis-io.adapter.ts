@@ -1,8 +1,10 @@
+import { INestApplicationContext } from "@nestjs/common";
 import { IoAdapter } from "@nestjs/platform-socket.io";
-import { ServerOptions } from "socket.io";
+import { ServerOptions, Socket } from "socket.io";
 import { createAdapter } from "@socket.io/redis-adapter";
 import Redis from "ioredis";
 import { setSocketRoot } from "../common/ws/socket-root";
+import { AuthService } from "../modules/auth/auth.service";
 
 /**
  * Redis pub/sub 기반 Socket.IO 어댑터
@@ -10,6 +12,10 @@ import { setSocketRoot } from "../common/ws/socket-root";
  * - Redis 연결 실패 시 graceful fallback: 인메모리 모드로 동작
  */
 export class RedisIoAdapter extends IoAdapter {
+  constructor(private readonly app: INestApplicationContext) {
+    super(app);
+  }
+
   /** Redis 어댑터 팩토리 — null이면 인메모리 모드 */
   private adapterConstructor: ReturnType<typeof createAdapter> | null = null;
 
@@ -70,6 +76,46 @@ export class RedisIoAdapter extends IoAdapter {
     setSocketRoot(server);
 
     return server;
+  }
+
+  /**
+   * 연결을 승인하기 전에 로그인 토큰부터 확인해 소켓에 사용자를 붙인다.
+   *
+   * 게이트웨이들은 handleConnection 에서 비동기로 토큰을 검증하는데, Socket.IO 는
+   * 그 검증이 끝나기 전에 연결 승인을 보낸다. 브라우저는 승인을 받자마자
+   * `join-room` 같은 이벤트를 보내므로, 서버가 막 켜졌거나 바쁠 때는 검증보다
+   * 이벤트가 먼저 처리돼 「Unauthorized」로 튕겼다(초대 링크로 대기실을 바로 열 때 재현).
+   *
+   * 미들웨어는 승인 전에 끝나므로 이 경쟁이 없다. 여기서는 사용자를 **붙이기만** 하고
+   * 거절하지 않는다 — 방송 오버레이처럼 다른 토큰을 쓰는 연결도 있고, 거절 여부는
+   * 지금처럼 각 게이트웨이가 정한다.
+   */
+  bindClientConnect(server: any, callback: (...args: unknown[]) => void) {
+    if (typeof server?.use === "function") {
+      server.use(async (socket: Socket, next: (err?: Error) => void) => {
+        try {
+          const token =
+            socket.handshake.auth?.token ||
+            socket.handshake.headers?.authorization?.replace("Bearer ", "");
+          if (token) {
+            const auth = this.app.get(AuthService, { strict: false });
+            const payload = await auth.validateToken(token);
+            if (payload) {
+              const authed = socket as Socket & {
+                userId?: string;
+                username?: string;
+              };
+              authed.userId = payload.sub;
+              authed.username = payload.username;
+            }
+          }
+        } catch {
+          // 확인 실패는 게이트웨이의 handleConnection 이 다시 판단한다
+        }
+        next();
+      });
+    }
+    super.bindClientConnect(server, callback);
   }
 
   /**

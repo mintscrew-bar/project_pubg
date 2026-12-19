@@ -2282,9 +2282,7 @@ export class RoomService {
         );
 
       if (allRemainingAreBots || remainingParticipants.length === 0) {
-        if (this.discordVoiceService) {
-          await this.discordVoiceService.deleteRoomChannels(roomId);
-        }
+        await this.cleanupDiscordChannels(roomId);
         await this.deleteRoomData(roomId);
         return { message: "Room deleted (only bots remaining)" };
       }
@@ -2343,9 +2341,7 @@ export class RoomService {
 
     // If no participants left, delete the room regardless of status (prevents zombie rooms)
     if (remainingCount === 0) {
-      if (this.discordVoiceService) {
-        await this.discordVoiceService.deleteRoomChannels(roomId);
-      }
+      await this.cleanupDiscordChannels(roomId);
       await this.deleteRoomData(roomId);
       return {
         message: "Room deleted (no participants)",
@@ -2356,9 +2352,7 @@ export class RoomService {
 
     // If only bots remain, delete room immediately
     if (allRemainingAreBots) {
-      if (this.discordVoiceService) {
-        await this.discordVoiceService.deleteRoomChannels(roomId);
-      }
+      await this.cleanupDiscordChannels(roomId);
       await this.deleteRoomData(roomId);
       return {
         message: "Room deleted (only bots remaining)",
@@ -2370,9 +2364,7 @@ export class RoomService {
     // 방장 퇴장 시 해산 옵션이 켜진 대기실이면 방장을 넘기지 않고 방을 없앤다.
     // disbanded 는 호출부가 남은 참가자에게 "방이 해산됐다"를 알리는 신호다.
     if (this.shouldDisbandOnLeave(room, userId)) {
-      if (this.discordVoiceService) {
-        await this.discordVoiceService.deleteRoomChannels(roomId);
-      }
+      await this.cleanupDiscordChannels(roomId);
       await this.deleteRoomData(roomId);
       this.notifyRoomDisbanded(room, userId);
       return {
@@ -4096,12 +4088,29 @@ export class RoomService {
     }
 
     // Clean up Discord channels (Discord auto-removes users from deleted channels)
-    if (this.discordVoiceService) {
-      await this.discordVoiceService.deleteRoomChannels(roomId);
-    }
+    await this.cleanupDiscordChannels(roomId);
 
     await this.deleteRoomData(roomId);
     return { message: "Room closed" };
+  }
+
+  /**
+   * 방의 Discord 채널 정리 — 실패해도 방 정리는 계속한다.
+   *
+   * Discord 봇이 잠깐 끊겨 있으면 deleteRoomChannels 가 예외를 던진다. 전에는 그 예외가
+   * 그대로 올라가 방 데이터 삭제가 멈췄고, 빈 방이 남거나 다른 방 입장까지 실패했다
+   * (새 방에 들어가며 예전 대기실을 자동으로 나갈 때). 채널은 나중에 정리돼도 되지만
+   * 방 정리는 지금 끝나야 한다.
+   */
+  private async cleanupDiscordChannels(roomId: string) {
+    if (!this.discordVoiceService) return;
+    try {
+      await this.discordVoiceService.deleteRoomChannels(roomId);
+    } catch (error) {
+      this.logger.warn(
+        `[Room] Discord 채널 정리 실패(방 정리는 계속) ${roomId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**
