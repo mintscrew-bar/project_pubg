@@ -216,6 +216,9 @@ export class ScrimService implements OnModuleInit {
         );
       }
       const roster: KillMatchCollectionState["roster"] = [];
+      // 막는 사람을 한 명씩 알려주면 방장이 고치고 다시 누르기를 반복한다.
+      // 걸리는 참가자를 전부 모아 이름까지 한 번에 알려준다.
+      const blocked: string[] = [];
       for (const team of teams)
         for (const member of team.members) {
           const account = member.user.pubgAccounts[0];
@@ -224,9 +227,8 @@ export class ScrimService implements OnModuleInit {
             !account.lastMatchShard ||
             account.lastMatchShard !== room.pubgPlatform
           ) {
-            throw new BadRequestException(
-              "모든 참가자의 대표 배그 계정과 방 플랫폼을 확인해주세요.",
-            );
+            blocked.push(member.user.username);
+            continue;
           }
           roster.push({
             teamId: team.id,
@@ -235,6 +237,10 @@ export class ScrimService implements OnModuleInit {
             platform: account.lastMatchShard,
           });
         }
+      if (blocked.length > 0)
+        throw new BadRequestException(
+          `대표 배그 계정이 없거나 방 플랫폼과 다른 참가자가 있습니다: ${blocked.join(", ")}`,
+        );
       if (new Set(roster.map((p) => p.playerId)).size !== roster.length)
         throw new BadRequestException("참가 계정이 중복됩니다.");
       collection = { roster, cursor: 0, pending: [], seen: [] };

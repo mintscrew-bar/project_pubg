@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import { Prisma, PubgPlatform } from "@nexus/database";
 import {
@@ -11,6 +11,7 @@ import { scrimTeamIdMap } from "./scrim-snapshot.util";
 import { RedisService } from "../redis/redis.service";
 import { PubgApiService } from "../pubg/pubg-api.service";
 import { ConfigService } from "@nestjs/config";
+import { ScrimGateway } from "./scrim.gateway";
 
 /**
  * 진행 중인 방을 보는 주기.
@@ -86,6 +87,8 @@ export class KillMatchCollectorService {
     private readonly redis: RedisService,
     private readonly api: PubgApiService,
     private readonly config: ConfigService,
+    // 새 경기를 기록하면 화면에 바로 알린다. 없으면 화면의 15초 새로고침에 맡긴다.
+    @Optional() private readonly gateway?: ScrimGateway,
   ) {}
 
   @Interval(TICK_MS)
@@ -248,6 +251,8 @@ export class KillMatchCollectorService {
         }
       }
       if (!(await this.redis.extendLock(key, token, 300_000))) return false;
+      // 이번 단계에서 새 경기를 기록했는지 — 기록했으면 끝난 뒤 화면에 알린다
+      let recorded = false;
       await this.prisma.$transaction(async (tx) => {
         // 완료/삭제된 세션에 늦게 돌아온 API 응답을 쓰지 않는다.
         const active = await tx.scrim.updateMany({
@@ -299,6 +304,7 @@ export class KillMatchCollectorService {
               where: { id: scrim.id },
               data: { totalRounds: { increment: 1 } },
             });
+            recorded = true;
           }
         }
         const nextState = {
@@ -314,6 +320,13 @@ export class KillMatchCollectorService {
           },
         });
       });
+      // 전에는 아무도 알리지 않아 화면이 15초 새로고침 때에야 새 판을 보였다.
+      // 방송 중에는 그 몇 초가 길다 — 기록한 즉시 스크림 화면에 다시 받으라고 알린다.
+      if (recorded && scrim.roomId) {
+        this.gateway?.broadcastScrimUpdate(scrim.roomId, "round-completed", {
+          scrimId: scrim.id,
+        });
+      }
       // 남은 경기가 있으면 같은 사이클에서 이어 읽는다.
       return state.pending.length > 1;
     } catch (error) {

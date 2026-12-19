@@ -113,7 +113,10 @@ export default function ScrimPage() {
   const [busy, setBusy] = useState(false);
   const [editingRound, setEditingRound] = useState<number | null>(null);
   // 자동 수집은 커스텀 매치 판별이 실측되기 전까지 서버에서 꺼둔다.
-  const [collectorEnabled, setCollectorEnabled] = useState(false);
+  // null = 아직 모름. 설정 화면이 받기 전에 「수집 불가」를 번쩍 띄우지 않게 구분한다.
+  const [collectorEnabled, setCollectorEnabled] = useState<boolean | null>(
+    null,
+  );
   const [ruleOpen, setRuleOpen] = useState(false);
   const [aborting, setAborting] = useState(false);
   // 처음 값은 한 번만 잡는다(초기값 함수) — 이후엔 1초 타이머가 갱신한다
@@ -284,7 +287,10 @@ export default function ScrimPage() {
     setBusy(true);
     try {
       await scrimApi.completeScrim(roomId);
-      addToast("스크림을 확정했습니다.", "success");
+      addToast(
+        isKillMatch ? "킬내기를 확정했습니다." : "스크림을 확정했습니다.",
+        "success",
+      );
       await load();
     } catch (err: any) {
       addToast(err?.response?.data?.message || "확정하지 못했습니다.", "error");
@@ -311,6 +317,26 @@ export default function ScrimPage() {
         "error",
       );
       setAborting(false);
+    }
+  };
+
+  /**
+   * 「한 판 더」 — 확정된 방을 대기실로 되돌린다. 이 판 기록은 그대로 남고,
+   * 팀이 풀려 모두 다시 준비해 새로 편성한다.
+   */
+  const handleReplay = async () => {
+    setBusy(true);
+    try {
+      await roomApi.returnToLobby(roomId);
+      // 로비 연결은 「완료」 상태를 들고 있어 버리고 로비 화면이 새로 연결하게 한다
+      useLobbyStore.getState().disconnect({ skipLeave: true });
+      router.push(`${gamePrefix}/tournaments/${roomId}/lobby`);
+    } catch (err: any) {
+      addToast(
+        err?.response?.data?.message || "대기실로 되돌리지 못했습니다.",
+        "error",
+      );
+      setBusy(false);
     }
   };
 
@@ -350,7 +376,9 @@ export default function ScrimPage() {
         durationMinutes={room?.killMatchDurationMinutes ?? 60}
         configuredRounds={room?.battleRoyaleRounds ?? 3}
         onCreate={handleCreate}
-        lobbyHref={`${gamePrefix}/tournaments/${roomId}/lobby`}
+        onAbort={handleAbort}
+        aborting={aborting}
+        collectorEnabled={collectorEnabled}
       />
     );
   }
@@ -458,12 +486,21 @@ export default function ScrimPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`${gamePrefix}/tournaments/${roomId}/lobby`}
-              className="rounded-lg bg-bg-tertiary px-3 py-2 text-sm font-semibold text-text-secondary transition-colors hover:text-text-primary"
-            >
-              로비로
-            </Link>
+            {/* 진행 중에는 대기실이 곧바로 이 화면으로 되돌려 보내 링크가 고장난 것처럼 보였다.
+                끝난 뒤에만 보여준다. 진행 중에 대기실로 가려면 방장의 「중단」을 쓴다. */}
+            {scrim.status === "COMPLETED" && (
+              <Link
+                href={`${gamePrefix}/tournaments/${roomId}/lobby`}
+                className="rounded-lg bg-bg-tertiary px-3 py-2 text-sm font-semibold text-text-secondary transition-colors hover:text-text-primary"
+              >
+                대기실로
+              </Link>
+            )}
+            {isHost && scrim.status === "COMPLETED" && (
+              <Button onClick={handleReplay} disabled={busy}>
+                한 판 더
+              </Button>
+            )}
             {isHost && scrim.status !== "COMPLETED" && (
               <>
                 <Button
@@ -486,7 +523,7 @@ export default function ScrimPage() {
                     }
                   >
                     <Flag className="mr-1.5 h-4 w-4" />
-                    스크림 확정
+                    {isKillMatch ? "킬내기 확정" : "스크림 확정"}
                   </Button>
                 )}
                 <HoldToEndButton
@@ -616,16 +653,24 @@ export default function ScrimPage() {
                   ))}
                 </div>
               )}
-              <p className="text-sm text-text-secondary">
-                4명이 같은 스쿼드로 플레이한 경기를 자동 기록합니다. 마지막
-                경기까지 반영된 뒤 방장이 확정해주세요.
-              </p>
-              <p className="text-sm text-text-secondary">
-                {scrim.lastCollectedAt
-                  ? `마지막 조회: ${new Date(scrim.lastCollectedAt).toLocaleTimeString("ko-KR")}`
-                  : "첫 경기 기록을 기다리고 있습니다."}
-              </p>
-              {(!collectorEnabled || scrim.collectionError) && (
+              {/* 확정 뒤에는 수집 안내가 필요 없다. 아직 진행 중일 때만 보여준다. */}
+              {scrim.status !== "COMPLETED" && (
+                <>
+                  <p className="text-sm text-text-secondary">
+                    4명이 같은 스쿼드로 플레이한 경기를 자동 기록합니다. 마지막
+                    경기까지 반영된 뒤 방장이 확정해주세요.
+                  </p>
+                  <p className="text-sm text-text-secondary">
+                    {scrim.lastCollectedAt
+                      ? `마지막 조회: ${new Date(scrim.lastCollectedAt).toLocaleTimeString("ko-KR")}`
+                      : // 이미 기록된 판이 있으면 "첫 경기를 기다린다"는 말은 틀리다.
+                        scrim.rounds.length > 0
+                        ? "다음 경기 기록을 기다리고 있습니다."
+                        : "첫 경기 기록을 기다리고 있습니다."}
+                  </p>
+                </>
+              )}
+              {(collectorEnabled === false || scrim.collectionError) && (
                 <p className="text-accent-warning">
                   {scrim.collectionError ??
                     "자동 수집 연결을 사용할 수 없습니다. 운영자에게 문의해주세요."}
@@ -648,7 +693,7 @@ export default function ScrimPage() {
                   round={round}
                   isHost={isHost && scrim.status !== "COMPLETED"}
                   busy={busy}
-                  canCollect={collectorEnabled && !scrim.cutoffAt}
+                  canCollect={!!collectorEnabled && !scrim.cutoffAt}
                   onCollect={() => handleCollect(round.roundNumber)}
                   editing={editingRound === round.roundNumber}
                   onStart={() => handleStartRound(round.roundNumber)}
@@ -915,7 +960,9 @@ function ScrimSetup({
   busy,
   mode,
   onCreate,
-  lobbyHref,
+  onAbort,
+  aborting,
+  collectorEnabled,
 }: {
   configuredRounds: number;
   durationMinutes: number;
@@ -923,8 +970,16 @@ function ScrimSetup({
   busy: boolean;
   mode: "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH";
   onCreate: (rule: PubgPointRule, totalRounds: number) => void;
-  lobbyHref: string;
+  /** 팀 편성을 풀고 대기실로 — 아직 기록이 없어 남는 것도 없다 */
+  onAbort: () => void;
+  aborting: boolean;
+  /** 배그 경기 자동 수집을 쓸 수 있는지. null 이면 아직 확인 중 */
+  collectorEnabled: boolean | null;
 }) {
+  const isKillMatch = mode === "KILL_MATCH";
+  // 킬내기는 결과를 자동 수집으로만 받는다. 수집이 꺼져 있으면 서버가 시작을 거절하는데,
+  // 전에는 버튼을 누른 뒤에야 오류가 떴다. 미리 알리고 버튼을 막는다.
+  const blockedByCollector = isKillMatch && collectorEnabled === false;
   const [preset, setPreset] = useState(() => defaultPresetKeyForMode(mode));
   const totalRounds = configuredRounds;
   const rule =
@@ -936,8 +991,16 @@ function ScrimSetup({
       <div className="flex flex-1 items-center justify-center px-5 py-20">
         <EmptyState
           icon={Trophy}
-          title="아직 스크림이 시작되지 않았습니다"
-          description="방장이 시작하면 경기별 결과와 누적 팀 순위가 표시됩니다."
+          title={
+            isKillMatch
+              ? "방장이 킬내기를 준비하고 있어요"
+              : "아직 스크림이 시작되지 않았습니다"
+          }
+          description={
+            isKillMatch
+              ? "방장이 규칙을 고르고 시작하면 팀장 준비 화면이 열립니다. 이 화면에서 기다리면 바로 바뀝니다."
+              : "방장이 시작하면 경기별 결과와 누적 팀 순위가 표시됩니다."
+          }
         />
       </div>
     );
@@ -948,10 +1011,12 @@ function ScrimSetup({
       <div className="mx-auto max-w-2xl space-y-6">
         <ScrimFlowStepper mode={mode} currentStep={0} />
         <header>
-          <h1 className="text-2xl font-bold text-text-primary">스크림 설정</h1>
+          <h1 className="text-2xl font-bold text-text-primary">
+            {isKillMatch ? "킬내기 설정" : "스크림 설정"}
+          </h1>
           <p className="mt-2 text-sm text-text-secondary">
             {mode === "KILL_MATCH"
-              ? "시작 버튼을 누르면 제한시간이 흐르고, 참가 계정을 기준으로 경기 결과를 자동 수집합니다."
+              ? `시작하면 팀장 준비로 넘어갑니다. 팀장이 모두 준비하는 순간 ${durationMinutes}분 제한시간이 흐르고, 참가 계정을 기준으로 경기 결과를 자동 수집합니다.`
               : `모든 팀이 탈락 없이 ${totalRounds}판에 참가합니다. 매 판 킬·순위 점수를 합산하며 데스는 통계로 기록합니다.`}
           </p>
         </header>
@@ -1003,18 +1068,27 @@ function ScrimSetup({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2">
-              <Link
-                href={lobbyHref}
-                className="inline-flex min-h-11 items-center rounded-lg bg-bg-tertiary px-4 text-sm font-semibold text-text-secondary"
-              >
-                로비로
-              </Link>
+            {blockedByCollector && (
+              <p className="rounded-lg bg-accent-warning/10 px-3 py-2 text-sm text-accent-warning">
+                지금은 배그 경기 자동 수집을 쓸 수 없어 킬내기를 시작할 수
+                없습니다. 운영자에게 문의해주세요.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {/* 「로비로」 링크는 진행 중인 방이라 이 화면으로 되튕겼다.
+                  팀을 다시 짜려면 편성을 풀어야 하므로 중단 버튼을 쓴다. */}
+              <HoldToEndButton
+                isBusy={aborting}
+                onConfirm={onAbort}
+                label="길게 눌러 팀 다시 짜기"
+                shortLabel="팀 다시 짜기"
+                title="1초 동안 누르고 있으면 팀 편성을 풀고 대기실로 돌아갑니다. 아직 기록된 것은 없습니다."
+              />
               <Button
                 onClick={() => onCreate(rule, totalRounds)}
-                disabled={busy}
+                disabled={busy || blockedByCollector}
               >
-                스크림 시작
+                {isKillMatch ? "킬내기 시작" : "스크림 시작"}
               </Button>
             </div>
           </CardContent>

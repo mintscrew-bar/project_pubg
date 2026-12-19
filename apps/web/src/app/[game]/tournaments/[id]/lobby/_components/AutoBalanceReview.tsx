@@ -171,6 +171,8 @@ interface AutoBalanceReviewProps {
   showRoles?: boolean;
   /** 편성 점수가 없어 평균값으로 계산된 참가자 수 (배그). 0이면 안내를 띄우지 않는다. */
   estimatedCount?: number;
+  /** 확정한 뒤 넘어갈 곳의 이름. 롤은 대진표, 배그는 경기 화면이다 */
+  nextStageName?: string;
   /** 편성 결과의 선수 행에서도 로비와 같은 프로필 호버를 연다. */
   onMemberHover?: (userId: string, anchorRect: DOMRect) => void;
   onMemberHoverLeave?: () => void;
@@ -194,6 +196,7 @@ export function AutoBalanceReview({
   rerollCount,
   showRoles = true,
   estimatedCount = 0,
+  nextStageName = "대진표",
   onMemberHover,
   onMemberHoverLeave,
 }: AutoBalanceReviewProps) {
@@ -623,7 +626,7 @@ export function AutoBalanceReview({
           <p className="mt-1 text-sm text-text-tertiary">
             {isHost
               ? "선수 카드를 끌어 교체하고, 자물쇠로 고정한 뒤 다시 돌릴 수 있습니다."
-              : "방장이 편성을 확정하면 대진표로 넘어갑니다."}
+              : `방장이 편성을 확정하면 ${nextStageName}으로 넘어갑니다.`}
           </p>
           {estimatedCount > 0 && (
             <p className="mt-1 text-xs text-accent-warning">
@@ -1246,7 +1249,9 @@ export function AutoBalanceReview({
                 className="col-span-2 inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-success px-5 text-sm font-bold text-white transition-colors hover:bg-accent-success/90 disabled:opacity-50 sm:col-span-1"
               >
                 <Check className="h-4 w-4" />
-                {busy === "confirm" ? "확정 중..." : "확정하고 대진표로"}
+                {busy === "confirm"
+                  ? "확정 중..."
+                  : `확정하고 ${nextStageName}으로`}
               </button>
             </div>
           </div>

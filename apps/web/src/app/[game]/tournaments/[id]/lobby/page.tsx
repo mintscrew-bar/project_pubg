@@ -154,6 +154,8 @@ export default function TournamentLobbyPage() {
   } | null>(null);
   const [isKicking, setIsKicking] = useState(false);
   const [isAddingBot, setIsAddingBot] = useState(false);
+  // 끝난 배그 방을 대기실로 되돌리는 중(「한 판 더」)
+  const [isReplaying, setIsReplaying] = useState(false);
   const [hoveredPlayer, setHoveredPlayer] = useState<{
     id: string;
     rect: DOMRect;
@@ -889,6 +891,7 @@ export default function TournamentLobbyPage() {
     <AutoBalanceReview
       // 배그에는 라인이 없다. 빈 라인 칸과 "선호 라인 충족"을 띄우지 않는다.
       showRoles={roomGame.hasPositions}
+      nextStageName={isPubgRoom ? "경기 화면" : "대진표"}
       estimatedCount={
         roomGame.hasPositions
           ? 0
@@ -1107,33 +1110,62 @@ export default function TournamentLobbyPage() {
     });
   };
 
+  /*
+   * 끝난 배그 방에서 「한 판 더」 — 방을 대기실로 되돌린다.
+   * 확정된 스크림은 스냅샷으로 남아 기록·랭킹에서 빠지지 않는다. 팀은 풀리고
+   * 모두 다시 준비해 새로 편성한다. 서버는 참가자 누구나 허용하지만,
+   * 다른 사람이 결과를 보는 중에 방이 바뀌지 않게 방장만 누르게 한다.
+   */
+  const canReplay = isCurrentUserHost;
+  const handleReplay = async () => {
+    setIsReplaying(true);
+    try {
+      await roomApi.returnToLobby(room.id);
+      addToast(
+        "대기실로 돌아왔어요. 다시 준비하면 새 판을 시작합니다.",
+        "success",
+      );
+    } catch (err: any) {
+      addToast(
+        err?.response?.data?.message || "대기실로 되돌리지 못했습니다.",
+        "error",
+      );
+    } finally {
+      setIsReplaying(false);
+    }
+  };
+
   const lobbyActions = (
     <>
-      {room.status !== "DRAFT_COMPLETED" && !currentUserIsSpectator && (
-        <button
-          className={`inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2.5 text-sm font-bold transition-all ${
-            currentUserIsReady
-              ? "border border-bg-elevated bg-bg-tertiary text-text-primary hover:bg-bg-elevated"
-              : "bg-accent-primary hover:bg-accent-hover text-accent-on"
-          } disabled:cursor-not-allowed disabled:opacity-50`}
-          disabled={needsManualTeamSelection}
-          title={
-            needsManualTeamSelection ? "먼저 팀을 선택해주세요." : undefined
-          }
-          onClick={handleReadyToggle}
-        >
-          {needsManualTeamSelection
-            ? "팀 선택 필요"
-            : currentUserIsReady
-              ? "준비 취소"
-              : "준비 완료하기"}
-        </button>
-      )}
-      {room.status !== "DRAFT_COMPLETED" && currentUserIsSpectator && (
-        <span className="inline-flex min-h-11 items-center justify-center rounded-lg bg-bg-tertiary px-5 py-2.5 text-sm font-medium text-text-muted">
-          관전 중
-        </span>
-      )}
+      {room.status !== "DRAFT_COMPLETED" &&
+        room.status !== "COMPLETED" &&
+        !currentUserIsSpectator && (
+          <button
+            className={`inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2.5 text-sm font-bold transition-all ${
+              currentUserIsReady
+                ? "border border-bg-elevated bg-bg-tertiary text-text-primary hover:bg-bg-elevated"
+                : "bg-accent-primary hover:bg-accent-hover text-accent-on"
+            } disabled:cursor-not-allowed disabled:opacity-50`}
+            disabled={needsManualTeamSelection}
+            title={
+              needsManualTeamSelection ? "먼저 팀을 선택해주세요." : undefined
+            }
+            onClick={handleReadyToggle}
+          >
+            {needsManualTeamSelection
+              ? "팀 선택 필요"
+              : currentUserIsReady
+                ? "준비 취소"
+                : "준비 완료하기"}
+          </button>
+        )}
+      {room.status !== "DRAFT_COMPLETED" &&
+        room.status !== "COMPLETED" &&
+        currentUserIsSpectator && (
+          <span className="inline-flex min-h-11 items-center justify-center rounded-lg bg-bg-tertiary px-5 py-2.5 text-sm font-medium text-text-muted">
+            관전 중
+          </span>
+        )}
       {/*
         자동 밸런스는 방장이 확정해야 대진표가 만들어진다. 확정 전에는
         링크를 눌러도 없는 대진표를 요청하게 되므로 감춘다.
@@ -1147,6 +1179,25 @@ export default function TournamentLobbyPage() {
             {afterDraftLabel}
           </Link>
         )}
+      {room.status === "COMPLETED" && isPubgRoom && (
+        <>
+          <Link
+            href={afterDraftHref}
+            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-bg-tertiary px-5 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:bg-bg-elevated"
+          >
+            결과 보기
+          </Link>
+          {canReplay && (
+            <button
+              onClick={handleReplay}
+              disabled={isReplaying}
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent-primary px-5 py-2.5 text-sm font-bold text-accent-on transition-colors hover:bg-accent-hover disabled:opacity-50"
+            >
+              {isReplaying ? "준비하는 중…" : "한 판 더"}
+            </button>
+          )}
+        </>
+      )}
       {/* 어드민 전용: 봇 추가 버튼 */}
       {currentUser?.role === "ADMIN" &&
         room.status === "WAITING" &&
@@ -1220,57 +1271,60 @@ export default function TournamentLobbyPage() {
   }`;
   const desktopActions = (
     <div data-tour="lobby-ready-action" className="flex flex-col gap-2">
-      {room.status !== "DRAFT_COMPLETED" && !currentUserIsSpectator && (
-        /* 준비 버튼은 상태를 그대로 보여주는 꽉 찬 버튼이다.
+      {room.status !== "DRAFT_COMPLETED" &&
+        room.status !== "COMPLETED" &&
+        !currentUserIsSpectator && (
+          /* 준비 버튼은 상태를 그대로 보여주는 꽉 찬 버튼이다.
            - 준비 전: 인디고 「준비 완료하기」
            - 준비 후: 초록 「✓ 준비 완료」 + 작은 「누르면 취소」. 마우스를 올리면
              사이트 위험색으로 바뀌며 「준비 취소」가 된다.
            옅은 색·회색 취소 버튼은 "잘 안 보인다", 원색은 "형광이라 눈 아프다"(2026-11-12).
            → 토큰 색을 60~65% 로 깔아 원색보다 한 톤 차분하게 (35%는 너무 어두웠다).
            로비 오른쪽 버튼은 전부 테두리 없이 채운 모양으로 맞춘다. */
-        <button
-          className={`group/ready inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-black transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
-            currentUserIsReady
-              ? "bg-accent-success/60 text-white hover:bg-accent-danger/65"
-              : "bg-accent-primary text-accent-on hover:bg-accent-hover"
-          }`}
-          disabled={needsManualTeamSelection}
-          title={
-            needsManualTeamSelection
-              ? "먼저 팀을 선택해주세요."
-              : currentUserIsReady
-                ? "누르면 준비가 취소됩니다"
-                : undefined
-          }
-          onClick={handleReadyToggle}
-        >
-          {needsManualTeamSelection ? (
-            "팀 선택 필요"
-          ) : currentUserIsReady ? (
-            <>
-              {/* 평소 */}
-              <span className="inline-flex items-center gap-2 group-hover/ready:hidden">
-                <Check className="h-5 w-5" strokeWidth={3} />
-                준비 완료
-                <span className="text-xs font-semibold text-white/75">
-                  · 누르면 취소
+          <button
+            className={`group/ready inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-black transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+              currentUserIsReady
+                ? "bg-accent-success/60 text-white hover:bg-accent-danger/65"
+                : "bg-accent-primary text-accent-on hover:bg-accent-hover"
+            }`}
+            disabled={needsManualTeamSelection}
+            title={
+              needsManualTeamSelection
+                ? "먼저 팀을 선택해주세요."
+                : currentUserIsReady
+                  ? "누르면 준비가 취소됩니다"
+                  : undefined
+            }
+            onClick={handleReadyToggle}
+          >
+            {needsManualTeamSelection ? (
+              "팀 선택 필요"
+            ) : currentUserIsReady ? (
+              <>
+                {/* 평소 */}
+                <span className="inline-flex items-center gap-2 group-hover/ready:hidden">
+                  <Check className="h-5 w-5" strokeWidth={3} />
+                  준비 완료
+                  <span className="text-xs font-semibold text-white/75">
+                    · 누르면 취소
+                  </span>
                 </span>
-              </span>
-              {/* 마우스를 올렸을 때 */}
-              <span className="hidden items-center gap-2 group-hover/ready:inline-flex">
-                <X className="h-5 w-5" strokeWidth={3} />
-                준비 취소
-              </span>
-            </>
-          ) : (
-            <>
-              <Check className="h-5 w-5" strokeWidth={3} />
-              준비 완료하기
-            </>
-          )}
-        </button>
-      )}
+                {/* 마우스를 올렸을 때 */}
+                <span className="hidden items-center gap-2 group-hover/ready:inline-flex">
+                  <X className="h-5 w-5" strokeWidth={3} />
+                  준비 취소
+                </span>
+              </>
+            ) : (
+              <>
+                <Check className="h-5 w-5" strokeWidth={3} />
+                준비 완료하기
+              </>
+            )}
+          </button>
+        )}
       {room.status !== "DRAFT_COMPLETED" &&
+        room.status !== "COMPLETED" &&
         currentUserIsSpectator &&
         !isCurrentUserHost && (
           <p className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-bg-tertiary/50 text-sm text-text-tertiary">
@@ -1286,6 +1340,30 @@ export default function TournamentLobbyPage() {
             {afterDraftLabel}
           </Link>
         )}
+      {room.status === "COMPLETED" && isPubgRoom && (
+        <div className="flex flex-col gap-2">
+          <p className="text-center text-sm text-text-secondary">
+            이 판은 확정됐어요. 결과는 기록·랭킹에 남았습니다.
+          </p>
+          <div className="flex gap-2">
+            <Link
+              href={afterDraftHref}
+              className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-bg-tertiary text-base font-bold text-text-primary transition-colors hover:bg-bg-elevated"
+            >
+              결과 보기
+            </Link>
+            {canReplay && (
+              <button
+                onClick={handleReplay}
+                disabled={isReplaying}
+                className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-accent-primary text-base font-black text-accent-on transition-colors hover:bg-accent-hover disabled:opacity-50"
+              >
+                {isReplaying ? "준비하는 중…" : "한 판 더"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {((isCurrentUserHost && room.status === "WAITING") ||
         (currentUser?.role === "ADMIN" &&
           room.status === "WAITING" &&
