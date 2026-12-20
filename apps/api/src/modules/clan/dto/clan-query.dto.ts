@@ -2,22 +2,22 @@ import {
   IsBoolean,
   IsInt,
   IsOptional,
-  IsEnum,
   IsString,
   Max,
   Min,
 } from "class-validator";
 import { GameTitle } from "@nexus/database";
+import { IsActiveGameTitle } from "../../../common/dto/active-game-title";
 
 export class ClanGameQueryDto {
   @IsOptional()
-  @IsEnum(GameTitle)
-  gameTitle: GameTitle = GameTitle.LOL;
+  @IsActiveGameTitle()
+  gameTitle: GameTitle = GameTitle.PUBG;
 }
 
 export class ListClansQueryDto {
   @IsOptional()
-  @IsEnum(GameTitle)
+  @IsActiveGameTitle()
   gameTitle?: GameTitle;
 
   @IsOptional()

@@ -206,9 +206,9 @@ describe("로비 팀 정원", () => {
   });
 
   it("게임·모드가 비어 있어도 터지지 않는다", () => {
-    // 게임 축이 생기기 전 데이터가 남아 있다.
-    expect(teamSizeForRoom({ maxParticipants: 10 })).toBe(5);
-    expect(teamCountForRoom({ maxParticipants: 10 })).toBe(2);
+    // 게임이 비면 기본 게임(배그) 기준 — 4인 스쿼드로 센다.
+    expect(teamSizeForRoom({ maxParticipants: 16 })).toBe(4);
+    expect(teamCountForRoom({ maxParticipants: 16 })).toBe(4);
   });
 });
 

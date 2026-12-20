@@ -121,7 +121,8 @@ describe("DiscordScheduleService.processScheduledRooms", () => {
 
   it("10분 전이면 음성채널을 만들고 공지를 갱신한 뒤 리마인드한다", async () => {
     const { service, prisma, botService, voiceService } = createHarness(
-      scheduledRoom({ scheduledAt: minutesFromNow(8) }),
+      // 게임이 비면 기본 게임(배그)으로 세므로 롤 방임을 적는다
+      scheduledRoom({ scheduledAt: minutesFromNow(8), gameTitle: "LOL" }),
     );
 
     await service.processScheduledRooms();
@@ -191,7 +192,7 @@ describe("DiscordScheduleService.processScheduledRooms", () => {
     expect(recipients).toEqual(["discord-1"]);
     expect(content).toContain("9월 1일 내전");
     expect(content).toContain(
-      "https://nexus.test/lol/tournaments/room-1/lobby",
+      "https://nexus.test/pubg/tournaments/room-1/lobby",
     );
     expect(content).toContain(
       "https://discord.com/channels/guild-1/lobby-voice",
@@ -267,7 +268,7 @@ describe("DiscordScheduleService.closeStaleRecruitments", () => {
     expect(content).toContain("/nexus schedule");
     // 방은 남는다 — 로비 링크를 함께 준다.
     expect(content).toContain(
-      "https://nexus.test/lol/tournaments/room-1/lobby",
+      "https://nexus.test/pubg/tournaments/room-1/lobby",
     );
   });
 

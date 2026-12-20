@@ -98,7 +98,7 @@ describe("공유 섹션 게임 범위", () => {
     ).not.toHaveLength(0);
     expect(
       await validate(
-        Object.assign(new UpdateStreamerGamesDto(), { games: ["LOL", "PUBG"] }),
+        Object.assign(new UpdateStreamerGamesDto(), { games: ["PUBG"] }),
       ),
     ).toHaveLength(0);
   });

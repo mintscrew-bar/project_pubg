@@ -12,13 +12,14 @@ import { Transform } from "class-transformer";
 import { GameTitle, UserRole } from "@nexus/database";
 import { stripAllHtml } from "@/common/utils/sanitize";
 import { KeepRaw } from "../../../common/keep-raw.decorator";
+import { IsActiveGameTitle } from "../../../common/dto/active-game-title";
 
 /**
  * 게시판 생성 DTO (관리자 전용)
  */
 export class CreateBoardDto {
   @IsOptional()
-  @IsEnum(GameTitle)
+  @IsActiveGameTitle()
   gameTitle?: GameTitle | null;
 
   /** 표시 이름 (필수, 플레인 텍스트) */

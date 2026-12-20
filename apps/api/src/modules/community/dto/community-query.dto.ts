@@ -1,5 +1,6 @@
 import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from "class-validator";
 import { GameTitle, PostCategory } from "@nexus/database";
+import { IsActiveGameTitle } from "../../../common/dto/active-game-title";
 
 /**
  * 게시글 목록 조회 쿼리 파라미터 DTO
@@ -7,7 +8,7 @@ import { GameTitle, PostCategory } from "@nexus/database";
  */
 export class ListPostsQueryDto {
   @IsOptional()
-  @IsEnum(GameTitle)
+  @IsActiveGameTitle()
   gameTitle?: GameTitle;
 
   @IsOptional()
@@ -59,7 +60,7 @@ export class ListPostsQueryDto {
  */
 export class LimitQueryDto {
   @IsOptional()
-  @IsEnum(GameTitle)
+  @IsActiveGameTitle()
   gameTitle?: GameTitle;
 
   @IsOptional()

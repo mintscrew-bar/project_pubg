@@ -149,11 +149,12 @@ describe("다전제 프리셋", () => {
 
   describe("teamCountForRoomSize", () => {
     it("5인 1팀", () => {
-      expect(teamCountForRoomSize(10)).toBe(2);
-      expect(teamCountForRoomSize(15)).toBe(3);
-      expect(teamCountForRoomSize(20)).toBe(4);
-      expect(teamCountForRoomSize(30)).toBe(6);
-      expect(teamCountForRoomSize(40)).toBe(8);
+      // 기본 게임이 배그라 롤 기준은 게임을 적어서 센다
+      expect(teamCountForRoomSize(10, "LOL")).toBe(2);
+      expect(teamCountForRoomSize(15, "LOL")).toBe(3);
+      expect(teamCountForRoomSize(20, "LOL")).toBe(4);
+      expect(teamCountForRoomSize(30, "LOL")).toBe(6);
+      expect(teamCountForRoomSize(40, "LOL")).toBe(8);
     });
   });
 });

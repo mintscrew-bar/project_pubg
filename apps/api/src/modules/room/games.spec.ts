@@ -53,10 +53,15 @@ describe("게임 정의", () => {
 });
 
 describe("teamCountForRoomSize", () => {
-  it("게임을 생략하면 롤 기준(5인 1팀)으로 센다", () => {
-    expect(teamCountForRoomSize(10)).toBe(2);
-    expect(teamCountForRoomSize(20)).toBe(4);
-    expect(teamCountForRoomSize(40)).toBe(8);
+  it("게임을 생략하면 기본 게임인 배그 기준(4인 1팀)으로 센다", () => {
+    expect(teamCountForRoomSize(16)).toBe(4);
+    expect(teamCountForRoomSize(32)).toBe(8);
+    expect(teamCountForRoomSize(64)).toBe(16);
+  });
+
+  it("롤은 5인 1팀으로 센다", () => {
+    expect(teamCountForRoomSize(10, "LOL")).toBe(2);
+    expect(teamCountForRoomSize(40, "LOL")).toBe(8);
   });
 
   it("배그는 4인 스쿼드로 센다", () => {
@@ -76,8 +81,11 @@ describe("isValidRoomSize", () => {
 
 describe("gameFromSlug", () => {
   it("URL 프리픽스로 게임을 찾는다", () => {
-    expect(gameFromSlug("lol")).toBe("LOL");
     expect(gameFromSlug("pubg")).toBe("PUBG");
+  });
+
+  it("꺼진 게임(롤)의 프리픽스는 모르는 값과 같다 — /lol 은 404", () => {
+    expect(gameFromSlug("lol")).toBeNull();
   });
 
   it("모르는 값이면 null — 라우팅에서 404로 떨어뜨릴 수 있어야 한다", () => {
@@ -90,8 +98,8 @@ describe("gameFromSlug", () => {
 describe("enabledGames", () => {
   it("노출하기로 한 게임만 나온다", () => {
     const titles = enabledGames().map((game) => game.title);
-    // 배그는 계정 등록·방 개설 틀이 들어간 뒤로 스위처에 노출한다.
-    expect(titles).toEqual(["LOL", "PUBG"]);
+    // 이 서비스는 배그 전용이다 — 롤은 꺼져 있다.
+    expect(titles).toEqual(["PUBG"]);
   });
 
   it("enabled=false 인 게임은 목록에서 빠진다", () => {

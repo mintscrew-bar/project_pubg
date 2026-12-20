@@ -125,6 +125,8 @@ describe("SnakeDraftService", () => {
       prisma.room.findUnique.mockResolvedValue({
         id: roomId,
         hostId,
+        // 10명 2팀은 롤 방 기준이다 — 게임이 비면 기본 게임(배그)으로 본다
+        gameTitle: "LOL",
         status: RoomStatus.WAITING,
         teamMode: TeamMode.SNAKE_DRAFT,
         participants: players,

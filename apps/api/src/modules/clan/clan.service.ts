@@ -270,7 +270,7 @@ export class ClanService {
     sort?: string; // 'latest' | 'members' | 'active'
   }) {
     const where: any = {
-      gameTitle: filters?.gameTitle ?? GameTitle.LOL,
+      gameTitle: filters?.gameTitle ?? GameTitle.PUBG,
     };
 
     if (filters?.search) {
@@ -1821,7 +1821,7 @@ export class ClanService {
     return membership !== null;
   }
 
-  async getUserClan(userId: string, gameTitle: GameTitle = GameTitle.LOL) {
+  async getUserClan(userId: string, gameTitle: GameTitle = GameTitle.PUBG) {
     const membership = await this.prisma.clanMember.findFirst({
       where: { userId, clan: { gameTitle } },
       include: {

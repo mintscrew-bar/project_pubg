@@ -22,9 +22,13 @@ describe("RoomService", () => {
   let redis: any;
   let notificationService: any;
 
+  // 새 방은 배그로만 열 수 있다(롤은 꺼져 있다). 킬내기 16명 경매 방을 기준으로 삼는다.
   const baseDto = {
     name: "테스트 방",
-    maxParticipants: 10,
+    gameTitle: "PUBG" as const,
+    pubgPlatform: "STEAM" as const,
+    pubgGameMode: "KILL_MATCH" as const,
+    maxParticipants: 16,
     teamMode: TeamMode.AUCTION,
   };
 
@@ -921,6 +925,8 @@ describe("RoomService", () => {
         .mockResolvedValueOnce({
           id: "room-1",
           hostId: "user-0",
+          // 5인 2팀은 롤 방 기준이다 — 게임이 비면 기본 게임(배그) 4인으로 센다
+          gameTitle: "LOL",
           maxParticipants: 10,
           status: RoomStatus.WAITING,
           teamMode: TeamMode.MANUAL_TEAM,

@@ -1,4 +1,5 @@
 import { MessageFlags } from "discord.js";
+import { RETIRED_GAME_NOTICE } from "./bot-command-format";
 import { DiscordBotService } from "./discord-bot.service";
 
 describe("DiscordBotService room notification", () => {
@@ -93,7 +94,7 @@ describe("DiscordBotService room notification", () => {
         }),
         expect.objectContaining({
           label: "룸 참가",
-          url: "https://labs-nexus.com/lol/tournaments/room-1/lobby",
+          url: "https://labs-nexus.com/pubg/tournaments/room-1/lobby",
         }),
       ]),
     );
@@ -542,7 +543,7 @@ describe("DiscordBotService 모집 공지 — 참가 버튼과 역할 멘션", (
 
       const reply = interaction.editReply.mock.calls[0][0];
       expect(reply).toContain("Room is full");
-      expect(reply).toContain("/lol/tournaments/room-1/lobby");
+      expect(reply).toContain("/pubg/tournaments/room-1/lobby");
     });
 
     it("배선 전이면 참가를 시도하지 않고 로비로 안내한다", async () => {
@@ -562,7 +563,7 @@ describe("DiscordBotService 모집 공지 — 참가 버튼과 역할 멘션", (
       await (service as any).handleJoinRoomButton(interaction);
 
       expect(interaction.editReply.mock.calls[0][0]).toContain(
-        "/lol/tournaments/room-1/lobby",
+        "/pubg/tournaments/room-1/lobby",
       );
     });
 
@@ -798,13 +799,22 @@ describe("DiscordBotService 배그 예약 개설", () => {
     expect(reply.mock.calls[0][0]).toContain("플랫폼");
   });
 
-  it("게임을 안 고르면 롤이고 배그 필드는 넘기지 않는다", async () => {
-    await schedule(makeInteraction({ time: "21:00", mode: "AUCTION" }));
+  it("게임을 안 고르면 배그 방으로 만든다", async () => {
+    await schedule(
+      makeInteraction({ time: "21:00", mode: "AUCTION", platform: "STEAM" }),
+    );
     const dto = createRoom.mock.calls[0][1];
-    expect(dto.gameTitle).toBe("LOL");
-    expect(dto.pubgGameMode).toBeUndefined();
-    expect(dto.pubgPlatform).toBeUndefined();
-    expect(dto.maxParticipants).toBe(10);
+    expect(dto.gameTitle).toBe("PUBG");
+    expect(dto.pubgPlatform).toBe("STEAM");
+  });
+
+  it("롤을 고른 옛 명령은 방을 만들지 않고 안내로 답한다", async () => {
+    // 이 서비스는 배그 전용이다 — 디스코드에 남은 옛 명령 정의로 LOL 이 올 수 있다.
+    await schedule(
+      makeInteraction({ time: "21:00", mode: "AUCTION", game: "LOL" }),
+    );
+    expect(createRoom).not.toHaveBeenCalled();
+    expect(reply.mock.calls[0][0]).toBe(RETIRED_GAME_NOTICE);
   });
 });
 

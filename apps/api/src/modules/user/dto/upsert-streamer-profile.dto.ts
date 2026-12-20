@@ -7,6 +7,7 @@ import {
   IsString,
   MaxLength,
 } from "class-validator";
+import { IsActiveGameTitle } from "../../../common/dto/active-game-title";
 
 export class UpsertStreamerProfileDto {
   @IsEnum(StreamerPlatform, { message: "유효한 방송 플랫폼을 선택해주세요." })
@@ -24,7 +25,7 @@ export class UpsertStreamerProfileDto {
   @IsOptional()
   @IsArray()
   @ArrayNotEmpty({ message: "방송 게임을 하나 이상 선택해주세요." })
-  @IsEnum(GameTitle, {
+  @IsActiveGameTitle({
     each: true,
     message: "유효한 방송 게임을 선택해주세요.",
   })
@@ -34,7 +35,7 @@ export class UpsertStreamerProfileDto {
 export class UpdateStreamerGamesDto {
   @IsArray()
   @ArrayNotEmpty({ message: "방송 게임을 하나 이상 선택해주세요." })
-  @IsEnum(GameTitle, {
+  @IsActiveGameTitle({
     each: true,
     message: "유효한 방송 게임을 선택해주세요.",
   })
@@ -45,6 +46,6 @@ export class StartStreamerOAuthDto {
   @IsOptional()
   @IsArray()
   @ArrayNotEmpty()
-  @IsEnum(GameTitle, { each: true })
+  @IsActiveGameTitle({ each: true })
   games?: GameTitle[];
 }

@@ -16,11 +16,12 @@ import {
   PubgPlatform,
   TeamMode,
 } from "@nexus/database";
+import { IsActiveGameTitle } from "../../../common/dto/active-game-title";
 
 /** 방 목록 조회 쿼리 DTO */
 export class ListRoomsQueryDto {
   @IsOptional()
-  @IsEnum(GameTitle)
+  @IsActiveGameTitle()
   gameTitle?: GameTitle;
 
   @IsOptional()

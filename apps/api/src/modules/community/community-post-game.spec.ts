@@ -100,8 +100,9 @@ describe("CreatePostDto gameTitle", () => {
     boardId: "board-1",
   };
 
-  it("LOL·PUBG 와 생략을 허용한다", async () => {
-    for (const gameTitle of ["LOL", "PUBG", undefined]) {
+  // 이 서비스는 배그 전용이다 — 롤 글은 받지 않는다 (active-game-title.spec 에서 확인)
+  it("PUBG 와 생략을 허용한다", async () => {
+    for (const gameTitle of ["PUBG", undefined]) {
       const errors = await validate(
         plainToInstance(CreatePostDto, { ...valid, gameTitle }),
       );

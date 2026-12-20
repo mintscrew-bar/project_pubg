@@ -269,7 +269,8 @@ export class UserController {
   ) {
     return this.userService.getHoverProfile(
       id,
-      game === "PUBG" ? GameTitle.PUBG : GameTitle.LOL,
+      // 게임을 안 적으면 배그다. 롤을 못 박은 요청만 롤 기록을 본다(롤 화면은 다음 단계에서 지운다)
+      game === "LOL" ? GameTitle.LOL : GameTitle.PUBG,
     );
   }
 

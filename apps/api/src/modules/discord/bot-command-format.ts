@@ -125,3 +125,19 @@ export function joinButtonLabel(roomName: string, max = 30): string {
   const short = name.length > max ? `${name.slice(0, max - 1)}…` : name;
   return `참가 · ${short}`;
 }
+
+/**
+ * 롤을 고른 명령에 돌려주는 안내.
+ *
+ * 이 서비스는 배그 전용이다(롤은 넥서스에 남았다). 명령 목록에서 롤을 빼도
+ * 디스코드가 옛 명령 정의를 한동안 들고 있어 `game: LOL` 이 들어올 수 있다.
+ */
+export const RETIRED_GAME_NOTICE =
+  "리그 오브 레전드는 여기서 다루지 않아요. 지금은 배그 내전만 열 수 있어요.";
+
+/** 롤을 골랐으면 안내문, 아니면 null */
+export function retiredGameNotice(
+  game: string | null | undefined,
+): string | null {
+  return game === "LOL" ? RETIRED_GAME_NOTICE : null;
+}

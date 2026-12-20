@@ -4,6 +4,7 @@ import { UserService } from "./user.service";
  * 경매 매물 카드가 쓰는 호버 프로필의 내전 평균 지표.
  * 킬관여율은 2026-11-02 매물 카드 여덟 번째 칸으로 추가했다.
  */
+// 롤 내전 평균 지표(KDA·킬관여율)를 보는 테스트라 게임을 롤로 적는다 — 기본 게임은 이제 배그다.
 describe("UserService.getHoverProfile — 내전 평균 지표", () => {
   const build = (killParticipationAvg: number | null) => {
     const prisma = {
@@ -58,7 +59,7 @@ describe("UserService.getHoverProfile — 내전 평균 지표", () => {
   it("킬관여율을 퍼센트 정수로 내려준다", async () => {
     const { service, prisma } = build(0.5634);
 
-    const profile = await service.getHoverProfile("user-1");
+    const profile = await service.getHoverProfile("user-1", "LOL");
 
     expect(profile.kda?.killParticipation).toBe(56);
     expect(
@@ -69,7 +70,7 @@ describe("UserService.getHoverProfile — 내전 평균 지표", () => {
   it("킬관여 값이 있는 판이 없으면 0 이 아니라 null 이다", async () => {
     const { service } = build(null);
 
-    const profile = await service.getHoverProfile("user-1");
+    const profile = await service.getHoverProfile("user-1", "LOL");
 
     expect(profile.kda?.killParticipation).toBeNull();
   });
@@ -77,7 +78,7 @@ describe("UserService.getHoverProfile — 내전 평균 지표", () => {
   it("방이 정리돼 팀이 지워진 판도 평균 지표에 넣는다(teamId 가 아니라 내전 여부로 거른다)", async () => {
     const { service, prisma } = build(0.5);
 
-    await service.getHoverProfile("user-1");
+    await service.getHoverProfile("user-1", "LOL");
 
     const where = prisma.matchParticipant.aggregate.mock.calls[0][0].where;
     expect(where.teamId).toBeUndefined();

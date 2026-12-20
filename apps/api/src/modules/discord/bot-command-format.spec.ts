@@ -8,6 +8,8 @@ import {
   joinButtonLabel,
   rankMark,
   type AttendanceResult,
+  RETIRED_GAME_NOTICE,
+  retiredGameNotice,
 } from "./bot-command-format";
 
 /** 출석 결과 기본값 — 7일마다 50 보너스 */
@@ -123,5 +125,14 @@ describe("bot-command-format", () => {
     const long = joinButtonLabel("가".repeat(50));
     expect(long.length).toBeLessThanOrEqual(80);
     expect(long.endsWith("…")).toBe(true);
+  });
+});
+
+describe("retiredGameNotice", () => {
+  it("롤을 고르면 안내문, 배그나 빈 값이면 null", () => {
+    expect(retiredGameNotice("LOL")).toBe(RETIRED_GAME_NOTICE);
+    expect(retiredGameNotice("PUBG")).toBeNull();
+    expect(retiredGameNotice(null)).toBeNull();
+    expect(retiredGameNotice(undefined)).toBeNull();
   });
 });

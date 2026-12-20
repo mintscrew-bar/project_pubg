@@ -84,6 +84,7 @@ import {
   formatScore,
   formatWinRate,
   joinButtonLabel,
+  retiredGameNotice,
 } from "./bot-command-format";
 
 // 티어 이모지 맵핑
@@ -1123,10 +1124,10 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
             .addStringOption((opt) =>
               opt
                 .setName("game")
-                .setDescription("어떤 게임 기록인지 (기본: 롤)")
+                .setDescription("어떤 게임 기록인지 (기본: 배그)")
                 .setRequired(false)
                 .addChoices(
-                  { name: "리그 오브 레전드", value: "LOL" },
+                  // 롤은 이 서비스에 없다 — 고를 수 있는 게임은 배그 하나다
                   { name: "배틀그라운드", value: "PUBG" },
                 ),
             )
@@ -1144,10 +1145,10 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
             .addStringOption((opt) =>
               opt
                 .setName("game")
-                .setDescription("어떤 게임 랭킹인지 (기본: 롤)")
+                .setDescription("어떤 게임 랭킹인지 (기본: 배그)")
                 .setRequired(false)
                 .addChoices(
-                  { name: "리그 오브 레전드", value: "LOL" },
+                  // 롤은 이 서비스에 없다 — 고를 수 있는 게임은 배그 하나다
                   { name: "배틀그라운드", value: "PUBG" },
                 ),
             ),
@@ -1243,10 +1244,10 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
             .addStringOption((opt) =>
               opt
                 .setName("game")
-                .setDescription("어떤 게임의 내전인지 (기본: 롤)")
+                .setDescription("어떤 게임의 내전인지 (기본: 배그)")
                 .setRequired(false)
                 .addChoices(
-                  { name: "리그 오브 레전드", value: "LOL" },
+                  // 롤은 이 서비스에 없다 — 고를 수 있는 게임은 배그 하나다
                   { name: "배틀그라운드", value: "PUBG" },
                 ),
             )
@@ -2650,9 +2651,12 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     await interaction.reply({ embeds: [embed] });
   }
 
-  /** 명령 옵션 `game` — 없으면 롤 */
+  /**
+   * 명령 옵션 `game` — 없으면 배그.
+   * 롤을 고른 옛 명령은 이 함수를 부르기 전에 `retiredGameNotice` 로 돌려보낸다.
+   */
   private gameOption(interaction: ChatInputCommandInteraction): GameTitle {
-    return interaction.options.getString("game") === "PUBG" ? "PUBG" : "LOL";
+    return interaction.options.getString("game") === "LOL" ? "LOL" : "PUBG";
   }
 
   /** 서비스가 주입되지 않은 환경(테스트 등)에서 명령이 조용히 죽지 않게 답한다 */
@@ -2708,6 +2712,13 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
    * 승률을 보여 줬다. 지금은 랭킹 점수·순위·승패·KDA·MVP·칭찬을 쓴다.
    */
   private async handleStatsCommand(interaction: ChatInputCommandInteraction) {
+    // 롤은 이 서비스에 없다 — 옛 옵션으로 와도 계정·순위를 읽지 않고 안내만 한다
+    const retired = retiredGameNotice(interaction.options.getString("game"));
+    if (retired) {
+      await interaction.reply({ content: retired, ephemeral: true });
+      return;
+    }
+
     const target = interaction.options.getUser("user") ?? interaction.user;
     const isSelf = target.id === interaction.user.id;
     const user = await this.findUserByDiscordId(target.id);
@@ -2847,6 +2858,13 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   private async handleLeaderboardCommand(
     interaction: ChatInputCommandInteraction,
   ) {
+    // 롤은 이 서비스에 없다 — 옛 옵션으로 와도 계정·순위를 읽지 않고 안내만 한다
+    const retired = retiredGameNotice(interaction.options.getString("game"));
+    if (retired) {
+      await interaction.reply({ content: retired, ephemeral: true });
+      return;
+    }
+
     const game = this.gameOption(interaction);
     const appUrl =
       this.configService.get("APP_URL") || "https://labs-nexus.com";
@@ -3387,7 +3405,13 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     }
 
     const teamMode = interaction.options.getString("mode", true);
-    const gameTitle = interaction.options.getString("game") ?? "LOL";
+    // 롤은 이 서비스에 없다 — 옛 옵션으로 와도 방을 만들지 않는다
+    const retired = retiredGameNotice(interaction.options.getString("game"));
+    if (retired) {
+      await interaction.editReply(retired);
+      return;
+    }
+    const gameTitle = interaction.options.getString("game") ?? "PUBG";
     const pubgGameMode = interaction.options.getString("pubgmode");
     const pubgPlatform = interaction.options.getString("platform");
 

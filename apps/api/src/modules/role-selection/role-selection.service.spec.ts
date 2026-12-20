@@ -252,9 +252,10 @@ describe("RoleSelectionGateway.advanceAfterTeams — 게임별 다음 단계", (
     expect(gateway.completeRoleSelection).toHaveBeenCalledWith("room-1");
   });
 
-  it("게임이 비어 있으면 기본 게임(롤)으로 본다", async () => {
+  it("게임이 비어 있으면 기본 게임(배그)으로 본다 — 역할 선택을 건너뛴다", async () => {
     const { gateway, service } = makeGateway(null as never);
     await gateway.advanceAfterTeams("room-1");
-    expect(service.startRoleSelection).toHaveBeenCalled();
+    expect(service.startRoleSelection).not.toHaveBeenCalled();
+    expect(gateway.completeRoleSelection).toHaveBeenCalledWith("room-1");
   });
 });

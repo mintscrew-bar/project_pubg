@@ -11,15 +11,17 @@ describe("explicitGameFromLocation", () => {
     ["/pubg", "PUBG"],
     ["/pubg/tournaments", "PUBG"],
     ["/pubg/tournaments/abc/lobby", "PUBG"],
-    ["/lol", "LOL"],
-    ["/lol/ranking", "LOL"],
+    // 롤은 꺼졌다 — 경로에 있어도 게임으로 보지 않는다
+    ["/lol", null],
+    ["/lol/ranking", null],
   ])("경로 첫 칸의 게임: %s → %s", (pathname, expected) => {
     expect(explicitGameFromLocation(pathname)).toBe(expected);
   });
 
   it("경로의 게임이 ?game= 보다 우선한다", () => {
     expect(explicitGameFromLocation("/pubg/profile", "lol")).toBe("PUBG");
-    expect(explicitGameFromLocation("/lol/profile", "pubg")).toBe("LOL");
+    // 꺼진 게임의 경로는 게임이 아니라서 쿼리로 넘어간다
+    expect(explicitGameFromLocation("/lol/profile", "pubg")).toBe("PUBG");
   });
 
   it.each([
@@ -28,7 +30,7 @@ describe("explicitGameFromLocation", () => {
     ["/streamers", "pubg", "PUBG"],
     ["/me", "pubg", "PUBG"],
     ["/users/abc", "pubg", "PUBG"],
-    ["/community/post-1", "lol", "LOL"],
+    ["/community/post-1", "lol", null],
   ])(
     "공용 섹션은 ?game= 으로: %s?game=%s → %s",
     (pathname, param, expected) => {
@@ -40,7 +42,7 @@ describe("explicitGameFromLocation", () => {
     expect(explicitGameFromLocation("/settings/game-accounts/pubg")).toBe(
       "PUBG",
     );
-    expect(explicitGameFromLocation("/settings/game-accounts/lol")).toBe("LOL");
+    expect(explicitGameFromLocation("/settings/game-accounts/lol")).toBeNull();
     // 게임이 안 붙은 관리 화면은 모른다
     expect(explicitGameFromLocation("/settings/game-accounts")).toBeNull();
     expect(explicitGameFromLocation("/settings/game-accounts/")).toBeNull();

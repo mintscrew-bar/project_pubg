@@ -21,6 +21,7 @@ import {
 } from "@nexus/database";
 import { stripAllHtml } from "@/common/utils/sanitize";
 import { KeepRaw } from "../../../common/keep-raw.decorator";
+import { IsActiveGameTitle } from "../../../common/dto/active-game-title";
 
 /**
  * 내전방 생성 DTO
@@ -49,11 +50,11 @@ export class CreateRoomDto {
   password?: string;
 
   /**
-   * 어떤 게임의 내전인지. 생략하면 롤이다.
+   * 어떤 게임의 내전인지. 생략하면 배그다 (이 서비스는 배그 전용이다).
    * 정원·팀 수·고를 수 있는 팀 편성 방식이 이 값에 따라 갈린다.
    */
   @IsOptional()
-  @IsEnum(GameTitle, { message: "지원하지 않는 게임입니다." })
+  @IsActiveGameTitle({ message: "지원하지 않는 게임입니다." })
   gameTitle?: GameTitle;
 
   /** 배그 방에서만 쓰인다. 이번 경기를 스팀에서 하는지 카카오에서 하는지. */

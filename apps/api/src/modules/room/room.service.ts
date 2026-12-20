@@ -248,7 +248,7 @@ export class RoomService {
     roomId: string,
     hostId: string,
     maxParticipants: number,
-    gameTitle: GameTitleValue = GameTitle.LOL,
+    gameTitle: GameTitleValue = GameTitle.PUBG,
     pubgGameMode: PubgGameMode | null = null,
   ) {
     // 킬내기는 정원과 무관하게 2팀이라 게임 기본 팀 인원으로 나누면 안 된다.
@@ -1026,7 +1026,8 @@ export class RoomService {
     }
 
     // 게임마다 팀 인원·계정 요구사항이 다르다.
-    const gameTitle = dto.gameTitle ?? GameTitle.LOL;
+    // 게임을 안 적은 요청은 배그로 본다 — 이 서비스에서 켜진 게임은 배그 하나다
+    const gameTitle = dto.gameTitle ?? GameTitle.PUBG;
     const game = getGame(gameTitle);
     const hostAsSpectator = dto.hostAsSpectator === true;
     // 플랫폼 접두사(`[스배]`)는 저장하지 않고 보여줄 때 붙인다.

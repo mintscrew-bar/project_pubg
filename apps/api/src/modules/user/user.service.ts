@@ -259,7 +259,7 @@ export class UserService {
    * `game` 은 보고 있는 화면의 게임이다. 배그 로비에서 이름 위에 올렸는데
    * 솔로랭크 티어와 라인이 뜨면 안 된다 — 해당 게임 데이터만 내보낸다.
    */
-  async getHoverProfile(userId: string, game: GameTitle = GameTitle.LOL) {
+  async getHoverProfile(userId: string, game: GameTitle = GameTitle.PUBG) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {

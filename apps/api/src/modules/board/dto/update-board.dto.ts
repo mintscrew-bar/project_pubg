@@ -11,6 +11,7 @@ import { Transform } from "class-transformer";
 import { GameTitle, UserRole } from "@nexus/database";
 import { stripAllHtml } from "@/common/utils/sanitize";
 import { KeepRaw } from "../../../common/keep-raw.decorator";
+import { IsActiveGameTitle } from "../../../common/dto/active-game-title";
 
 /**
  * 게시판 수정 DTO (관리자 전용) — 모든 필드 선택적.
@@ -18,7 +19,7 @@ import { KeepRaw } from "../../../common/keep-raw.decorator";
  */
 export class UpdateBoardDto {
   @IsOptional()
-  @IsEnum(GameTitle)
+  @IsActiveGameTitle()
   gameTitle?: GameTitle | null;
 
   @IsOptional()

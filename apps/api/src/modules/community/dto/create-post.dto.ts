@@ -13,6 +13,7 @@ import {
 import { Transform } from "class-transformer";
 import { GameTitle, PostCategory } from "@nexus/database";
 import { sanitizeHtml, stripAllHtml } from "@/common/utils/sanitize";
+import { IsActiveGameTitle } from "../../../common/dto/active-game-title";
 
 const CONTENT_FORMATS = ["MARKDOWN", "RICHTEXT"] as const;
 
@@ -52,7 +53,7 @@ export class CreatePostDto {
    * 화면이 이전 게임의 게시판 ID 로 글을 올리는 것을 막는 안전망이다.
    */
   @IsOptional()
-  @IsEnum(GameTitle)
+  @IsActiveGameTitle()
   gameTitle?: GameTitle;
 
   /** 소속 게시판 id (신규). boardId 또는 category 중 하나는 필수 */
