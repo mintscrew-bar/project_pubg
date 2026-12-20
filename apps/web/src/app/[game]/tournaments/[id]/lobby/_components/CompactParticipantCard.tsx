@@ -125,6 +125,9 @@ export function CompactParticipantCard({
             <span className="truncate text-[10px] text-text-tertiary">
               미검증
               {pubg.nexusTier ? ` · NEXUS ${pubg.nexusTier}` : ""}
+              {pubg.rankedAvgDamage != null
+                ? ` · 평딜 ${Math.round(pubg.rankedAvgDamage)}`
+                : ""}
             </span>
           )}
         </div>

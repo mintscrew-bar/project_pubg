@@ -1,4 +1,5 @@
 import {
+  MIN_RANKED_ROUNDS_FOR_DAMAGE,
   MIN_ROUNDS_FOR_BALANCE,
   PUBG_BALANCE_VERSION,
   calculateAutoBalanceScore,
@@ -99,5 +100,51 @@ describe("PUBG 편성 점수 자동 산정", () => {
     expect(calculateAutoBalanceScore({ officialTier: "Gold" }).version).toBe(
       PUBG_BALANCE_VERSION,
     );
+  });
+});
+
+describe("편성 점수 — 경쟁전 평딜", () => {
+  it("평딜만 있어도 점수가 나온다", () => {
+    const result = calculateAutoBalanceScore({
+      rankedAverageDamage: 300,
+      rankedRoundsPlayed: 40,
+    });
+    expect(result.score).toBe(60);
+    expect(result.basis).toEqual(["RANKED_DAMAGE"]);
+  });
+
+  it("경쟁전 판수가 적으면 평딜을 반영하지 않는다", () => {
+    const result = calculateAutoBalanceScore({
+      officialTier: "Gold",
+      rankedAverageDamage: 650,
+      rankedRoundsPlayed: MIN_RANKED_ROUNDS_FOR_DAMAGE - 1,
+    });
+    // 서너 판 잘 풀린 평딜로 최상위에 올라가면 안 된다.
+    expect(result.score).toBe(50);
+    expect(result.basis).toEqual(["OFFICIAL_RANK"]);
+  });
+
+  it("평딜 비중이 티어보다 크다 (50 대 20)", () => {
+    // 골드(50)인데 평딜 500(90) → (90*0.5 + 50*0.2) / 0.7 ≈ 79
+    const result = calculateAutoBalanceScore({
+      officialTier: "Gold",
+      rankedAverageDamage: 500,
+      rankedRoundsPlayed: 30,
+    });
+    expect(result.score).toBe(79);
+    expect(result.basis).toEqual(["RANKED_DAMAGE", "OFFICIAL_RANK"]);
+  });
+
+  it("평딜 눈금은 위로 갈수록 완만하고 100을 넘지 않는다", () => {
+    const score = (damage: number) =>
+      calculateAutoBalanceScore({
+        rankedAverageDamage: damage,
+        rankedRoundsPlayed: 30,
+      }).score;
+    expect(score(0)).toBe(0);
+    expect(score(150)).toBe(28);
+    expect(score(250)).toBe(50);
+    expect(score(600)).toBe(100);
+    expect(score(900)).toBe(100);
   });
 });

@@ -129,6 +129,9 @@ export function ParticipantCard({
                 미검증
                 {pubg.pubgTier ? ` · PUBG ${pubg.pubgTier}` : ""}
                 {pubg.nexusTier ? ` · NEXUS ${pubg.nexusTier}` : ""}
+                {pubg.rankedAvgDamage != null
+                  ? ` · 평딜 ${Math.round(pubg.rankedAvgDamage)}`
+                  : ""}
               </span>
             )}
             {(mainRole || subRole) && (

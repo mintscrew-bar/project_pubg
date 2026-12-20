@@ -339,6 +339,7 @@ export type {
 export {
   PUBG_BALANCE_VERSION,
   MIN_ROUNDS_FOR_BALANCE,
+  MIN_RANKED_ROUNDS_FOR_DAMAGE,
   calculateAutoBalanceScore,
 } from "./pubg-balance";
 

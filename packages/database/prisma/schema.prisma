@@ -394,6 +394,10 @@ model PubgAccount {
   verificationStatus      String            @default("UNVERIFIED")
   /// PUBG 공식 랭크 스냅샷 (NEXUS 편성 등급과 다른 값이다)
   pubgTier                String?
+  /// 이번 시즌 경쟁전 평균 딜량(판당). 랭크 스냅샷과 함께 갱신한다. 기록이 없으면 null.
+  rankedAvgDamage         Float?
+  /// 위 평균 딜량의 표본 — 이번 시즌 경쟁전 판수. 적으면 편성 점수에 반영하지 않는다.
+  rankedRoundsPlayed      Int?
   /// NEXUS 내부 편성 등급 (운영자 지정 또는 산정)
   nexusTier               String?
   /// 편성 등급이 어디서 나왔는지. "데이터 부족"과 "낮은 등급"은 다르다.

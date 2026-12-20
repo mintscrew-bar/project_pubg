@@ -336,6 +336,11 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
                           공식 {pubg.pubgTier}
                         </span>
                       )}
+                      {pubg.rankedAvgDamage != null && (
+                        <span className="whitespace-nowrap text-[11px] font-semibold text-text-secondary">
+                          평딜 {Math.round(pubg.rankedAvgDamage)}
+                        </span>
+                      )}
                       <span
                         className="text-sm font-black"
                         style={{ color: ACCENT }}

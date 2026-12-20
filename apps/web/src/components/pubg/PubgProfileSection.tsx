@@ -20,6 +20,8 @@ interface PubgAccountSummary {
   lastMatchShard: "STEAM" | "KAKAO" | null;
   isPrimary: boolean;
   pubgTier: string | null;
+  /** 이번 시즌 경쟁전 평딜. 기록이 없으면 null */
+  rankedAvgDamage?: number | null;
   nexusTier: string | null;
   nexusScore: number | null;
   /** 등급이 어디서 나왔는지. NONE 은 "판단할 자료가 없다"는 뜻이다. */
@@ -128,6 +130,12 @@ export function PubgProfileSection({
                     {/* 공식 랭크와 NEXUS 편성 등급은 다른 값이다. 라벨을 갈라 적는다. */}
                     {account.pubgTier && (
                       <Badge variant="secondary">공식 {account.pubgTier}</Badge>
+                    )}
+                    {/* 평딜 — 실제 킬내기에서 실력 기준으로 가장 많이 보는 숫자 */}
+                    {account.rankedAvgDamage != null && (
+                      <Badge variant="secondary">
+                        평딜 {Math.round(account.rankedAvgDamage)}
+                      </Badge>
                     )}
                     {account.nexusTier ? (
                       <Badge variant="primary">

@@ -1613,6 +1613,7 @@ export class RoomService {
                     isPrimary: true,
                     verificationStatus: true,
                     pubgTier: true,
+                    rankedAvgDamage: true,
                     nexusTier: true,
                     nexusScore: true,
                     combatScore: true,

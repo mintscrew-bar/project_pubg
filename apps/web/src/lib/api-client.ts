@@ -655,6 +655,7 @@ export const userApi = {
       playerName: string;
       lastMatchShard: "STEAM" | "KAKAO" | null;
       pubgTier: string | null;
+      rankedAvgDamage?: number | null;
       nexusTier: string | null;
       nexusScore: number | null;
       nexusTierSource: "NONE" | "SELF" | "ADMIN" | "AUTO";
@@ -1511,6 +1512,7 @@ export interface PubgPlayerSearchResult {
     playerName: string;
     platform: "STEAM" | "KAKAO" | null;
     pubgTier: string | null;
+    rankedAvgDamage?: number | null;
     nexusTier: string | null;
   } | null;
   /** 상대가 내전 전적을 공개하지 않는다 */

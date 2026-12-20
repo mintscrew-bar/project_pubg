@@ -46,6 +46,8 @@ export interface PubgRankedSnapshot {
   subTier: string | null;
   rankPoint: number | null;
   roundsPlayed: number;
+  /** 판당 평균 딜량. 예전에 캐시된 스냅샷에는 없을 수 있다. */
+  averageDamage?: number | null;
 }
 
 export interface PubgPlayerLookup {
@@ -225,6 +227,7 @@ export class PubgApiService {
               currentTier?: { tier?: string; subTier?: string };
               currentRankPoint?: number;
               roundsPlayed?: number;
+              damageDealt?: number;
             }
           >;
         };
@@ -254,6 +257,11 @@ export class PubgApiService {
       subTier: stats.currentTier?.subTier ?? null,
       rankPoint: stats.currentRankPoint ?? null,
       roundsPlayed: stats.roundsPlayed ?? 0,
+      // 평딜 = 시즌 누적 딜량 ÷ 판수. 실제 킬내기·스크림에서 실력 기준으로 가장 많이 쓴다.
+      averageDamage:
+        typeof stats.damageDealt === "number" && (stats.roundsPlayed ?? 0) > 0
+          ? Math.round(stats.damageDealt / stats.roundsPlayed!)
+          : null,
     };
     await this.redis.set(
       cacheKey,

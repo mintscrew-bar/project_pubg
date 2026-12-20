@@ -90,6 +90,7 @@ export class PubgSearchService {
             playerName: true,
             lastMatchShard: true,
             pubgTier: true,
+            rankedAvgDamage: true,
             nexusTier: true,
             isPrimary: true,
           },

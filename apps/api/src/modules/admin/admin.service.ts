@@ -1689,6 +1689,7 @@ export class AdminService {
             playerName: true,
             isPrimary: true,
             pubgTier: true,
+            rankedAvgDamage: true,
             nexusTier: true,
             verificationStatus: true,
           },

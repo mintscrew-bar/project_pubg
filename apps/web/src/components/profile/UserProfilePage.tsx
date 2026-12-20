@@ -101,6 +101,7 @@ interface ProfileUser {
     lastMatchShard: "STEAM" | "KAKAO" | null;
     isPrimary: boolean;
     pubgTier: string | null;
+    rankedAvgDamage?: number | null;
     nexusTier: string | null;
     nexusScore: number | null;
   }>;

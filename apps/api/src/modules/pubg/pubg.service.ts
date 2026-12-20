@@ -98,7 +98,7 @@ export class PubgService {
     const isFirst =
       (await this.prisma.pubgAccount.count({ where: { userId } })) === 0;
 
-    return this.prisma.pubgAccount.create({
+    const created = await this.prisma.pubgAccount.create({
       data: {
         userId,
         playerId: found.playerId,
@@ -110,6 +110,20 @@ export class PubgService {
         verificationStatus: "UNVERIFIED",
       },
     });
+
+    // 연동하자마자 공식 랭크·평딜을 읽어 편성 점수를 낸다. 전에는 본인이 「랭크 갱신」을
+    // 따로 눌러야 해서, 대부분이 점수 없이(=참가자 평균 취급) 방에 들어왔다.
+    // 조회가 실패해도 연동 자체는 성공으로 둔다 — 나중에 다시 갱신할 수 있다.
+    if (created.lastMatchShard) {
+      try {
+        return await this.refreshRankSnapshot(userId, created.id);
+      } catch (error) {
+        this.logger.warn(
+          `연동 직후 랭크 조회 실패 (account=${created.id}): ${(error as Error).message}`,
+        );
+      }
+    }
+    return created;
   }
 
   async deleteAccount(userId: string, accountId: string) {
@@ -196,7 +210,7 @@ export class PubgService {
 
     const snapshot = await this.pubgApi.getRankedStats(shard, account.playerId);
 
-    return this.prisma.pubgAccount.update({
+    await this.prisma.pubgAccount.update({
       where: { id: accountId },
       data: {
         // 티어 + 서브티어를 한 문자열로 둔다(예: "Diamond 3"). 모드까지 붙이면
@@ -204,15 +218,23 @@ export class PubgService {
         pubgTier: snapshot
           ? [snapshot.tier, snapshot.subTier].filter(Boolean).join(" ") || null
           : null,
+        // 평딜과 그 표본(판수). 예전 캐시에는 평딜이 없을 수 있어 그때는 비워 둔다.
+        rankedAvgDamage: snapshot?.averageDamage ?? null,
+        rankedRoundsPlayed: snapshot ? snapshot.roundsPlayed : null,
         lastSyncedAt: new Date(),
       },
+    });
+    // 랭크·평딜이 바뀌었으니 편성 점수도 다시 낸다. 손으로 넣은 점수는 덮지 않는다.
+    await this.recomputeBalanceScore(accountId);
+    return this.prisma.pubgAccount.findUniqueOrThrow({
+      where: { id: accountId },
     });
   }
 
   /**
    * 편성 점수 자동 산정.
    *
-   * 공식 랭크 · 내전 평균 순위 · 내전 평균 킬을 섞는다. 근거가 하나도 없으면
+   * 경쟁전 평딜 · 공식 랭크 · 내전 평균 순위 · 내전 평균 킬을 섞는다. 근거가 하나도 없으면
    * 점수를 내지 않는다 — 0점으로 떨어뜨리면 "데이터 부족"이 "실력 없음"이 된다.
    *
    * 본인이 직접 넣은 점수(SELF)나 운영자 보정(ADMIN)은 덮지 않는다.
@@ -228,6 +250,8 @@ export class PubgService {
         id: true,
         userId: true,
         pubgTier: true,
+        rankedAvgDamage: true,
+        rankedRoundsPlayed: true,
         nexusTierSource: true,
       },
     });
@@ -259,6 +283,8 @@ export class PubgService {
 
     const result = calculateAutoBalanceScore({
       officialTier: account.pubgTier,
+      rankedAverageDamage: account.rankedAvgDamage,
+      rankedRoundsPlayed: account.rankedRoundsPlayed ?? 0,
       averageScrimRank: history.summary.averageScrimRank,
       averageTeamCount,
       averageKillsPerRound,
