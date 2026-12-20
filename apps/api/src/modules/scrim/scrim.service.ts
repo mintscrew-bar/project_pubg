@@ -332,9 +332,13 @@ export class ScrimService implements OnModuleInit {
     if (!scrim) return null;
     // 방을 다시 쓰려고 대기실로 돌아왔으면 확정된 지난 스크림은 "기록"이다.
     // 그걸 현재 스크림으로 돌려주면 스크림 화면이 지난 결과에 머물러 새 판을 만들 수 없다.
+    // 대기실(WAITING)뿐 아니라 다시 편성을 마친 상태(DRAFT_COMPLETED)도 마찬가지다 —
+    // 같은 팀으로 이어가거나 새로 편성한 뒤에 지난 결과가 뜨면 새 판을 시작할 수 없다.
+    // 스크림이 확정되면 방도 같이 COMPLETED 가 되므로, 방이 COMPLETED 가 아니면 지난 판이다.
     if (
       scrim.status === ScrimStatus.COMPLETED &&
-      scrim.room?.status === RoomStatus.WAITING
+      scrim.room &&
+      scrim.room.status !== RoomStatus.COMPLETED
     ) {
       return null;
     }

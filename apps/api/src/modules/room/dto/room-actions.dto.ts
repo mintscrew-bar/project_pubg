@@ -61,3 +61,11 @@ export class SnakeDraftPickDto {
   @MaxLength(64, { message: "targetPlayerId 형식이 올바르지 않습니다." })
   targetPlayerId!: string;
 }
+
+/** POST :id/return-to-lobby — 「한 판 더」. keepTeams 면 팀을 풀지 않고 이어간다 */
+export class ReturnToLobbyDto {
+  @KeepRaw()
+  @IsOptional()
+  @IsBoolean({ message: "keepTeams는 true 또는 false여야 합니다." })
+  keepTeams?: boolean;
+}

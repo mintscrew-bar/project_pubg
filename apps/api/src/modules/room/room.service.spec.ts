@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import {
   ServiceUnavailableException,
   BadRequestException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { RoomService } from "./room.service";
@@ -643,6 +644,56 @@ describe("RoomService", () => {
       expect(prisma.matchSeries.deleteMany).toHaveBeenCalledWith({
         where: { roomId: "room-1" },
       });
+    });
+  });
+
+  describe("returnToLobby — 같은 팀으로 이어가기", () => {
+    const completedPubgRoom = (members: number[]) => ({
+      id: "room-1",
+      status: RoomStatus.COMPLETED,
+      teamMode: TeamMode.AUTO_BALANCE,
+      gameTitle: "PUBG",
+      pubgGameMode: "KILL_MATCH",
+      pubgSquadSize: 3,
+      hostId: "host-1",
+      maxParticipants: 6,
+      participants: [{ userId: "host-1" }, { userId: "user-a" }],
+      teams: members.map((count) => ({
+        captain: { authProviders: [] },
+        _count: { members: count },
+      })),
+    });
+
+    it("팀을 지우지 않고 편성 완료 상태로 돌린다", async () => {
+      prisma.room.findUnique.mockResolvedValueOnce(completedPubgRoom([3, 3]));
+      jest.spyOn(service, "getRoomById").mockResolvedValue({} as any);
+
+      await service.returnToLobby("host-1", "room-1", { keepTeams: true });
+
+      expect(prisma.team.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.roomParticipant.updateMany).toHaveBeenCalledWith({
+        where: { roomId: "room-1" },
+        data: { isReady: false },
+      });
+      expect(prisma.room.update).toHaveBeenCalledWith({
+        where: { id: "room-1" },
+        data: { status: RoomStatus.DRAFT_COMPLETED, completedAt: null },
+      });
+    });
+
+    it("방장이 아니면 거절한다", async () => {
+      prisma.room.findUnique.mockResolvedValueOnce(completedPubgRoom([3, 3]));
+      await expect(
+        service.returnToLobby("user-a", "room-1", { keepTeams: true }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it("팀원이 빠졌으면 새로 편성하라고 알린다", async () => {
+      prisma.room.findUnique.mockResolvedValueOnce(completedPubgRoom([3, 2]));
+      await expect(
+        service.returnToLobby("host-1", "room-1", { keepTeams: true }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.room.update).not.toHaveBeenCalled();
     });
   });
 

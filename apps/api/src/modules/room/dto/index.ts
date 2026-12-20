@@ -6,6 +6,7 @@ export { NudgeRoomDto } from "./nudge-room.dto";
 export { InviteRoomDto } from "./invite-room.dto";
 export {
   JoinRoomBodyDto,
+  ReturnToLobbyDto,
   SendRoomMessageDto,
   SetBroadcastFocusDto,
   SetBroadcastLiveDto,

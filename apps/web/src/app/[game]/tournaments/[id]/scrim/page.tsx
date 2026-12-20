@@ -343,12 +343,22 @@ export default function ScrimPage() {
   };
 
   /**
-   * 「한 판 더」 — 확정된 방을 대기실로 되돌린다. 이 판 기록은 그대로 남고,
-   * 팀이 풀려 모두 다시 준비해 새로 편성한다.
+   * 「한 판 더」 — 확정된 방을 다시 쓴다. 이 판 기록은 그대로 남는다.
+   *
+   * - 같은 팀으로: 팀을 풀지 않고 이 화면에서 곧바로 새 판 준비로 넘어간다.
+   * - 새로 편성: 대기실로 돌아가 모두 다시 준비하고 팀을 새로 짠다.
    */
-  const handleReplay = async () => {
+  const handleReplay = async (keepTeams: boolean) => {
     setBusy(true);
     try {
+      if (keepTeams) {
+        await roomApi.returnToLobby(roomId, { keepTeams: true });
+        addToast("같은 팀으로 새 판을 준비합니다.", "success");
+        // 지난 스크림은 기록으로 넘어가고 이 화면은 새 판 준비 화면이 된다
+        await load();
+        setBusy(false);
+        return;
+      }
       await roomApi.returnToLobby(roomId);
       // 로비 연결은 「완료」 상태를 들고 있어 버리고 로비 화면이 새로 연결하게 한다
       useLobbyStore.getState().disconnect({ skipLeave: true });
@@ -529,9 +539,19 @@ export default function ScrimPage() {
               </Link>
             )}
             {isHost && scrim.status === "COMPLETED" && (
-              <Button onClick={handleReplay} disabled={busy}>
-                한 판 더
-              </Button>
+              <>
+                {/* 킬내기는 같은 팀으로 연달아 하는 일이 많다 — 팀을 유지하는 쪽을 앞에 둔다 */}
+                <Button onClick={() => handleReplay(true)} disabled={busy}>
+                  같은 팀으로 한 판 더
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => handleReplay(false)}
+                  disabled={busy}
+                >
+                  새로 편성
+                </Button>
+              </>
             )}
             {isHost && scrim.status !== "COMPLETED" && (
               <>

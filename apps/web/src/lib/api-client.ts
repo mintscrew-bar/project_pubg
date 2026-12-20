@@ -1149,8 +1149,12 @@ export const roomApi = {
   },
 
   // 토너먼트 완료 후 로비 복귀 (COMPLETED -> WAITING 리셋)
-  returnToLobby: async (roomId: string) => {
-    const response = await apiClient.post(`/rooms/${roomId}/return-to-lobby`);
+  // keepTeams: 팀을 풀지 않고 같은 팀으로 다음 판을 준비한다(배그, 방장만)
+  returnToLobby: async (roomId: string, options?: { keepTeams?: boolean }) => {
+    const response = await apiClient.post(
+      `/rooms/${roomId}/return-to-lobby`,
+      options?.keepTeams ? { keepTeams: true } : undefined,
+    );
     return response.data;
   },
 

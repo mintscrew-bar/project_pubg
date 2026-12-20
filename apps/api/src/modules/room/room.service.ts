@@ -4210,13 +4210,27 @@ export class RoomService {
    * abortActiveSession과 달리 호스트가 아니어도 호출 가능하며,
    * 이미 WAITING으로 복귀된 경우에는 중복 호출도 성공으로 처리한다.
    */
-  async returnToLobby(requesterId: string, roomId: string) {
+  /**
+   * 「한 판 더」 — 확정된 방을 다시 쓴다.
+   *
+   * 기본은 팀을 풀고 대기실(WAITING)로 돌려 새로 편성한다.
+   * `keepTeams` 면 팀을 그대로 둔 채 편성 완료(DRAFT_COMPLETED)로 돌려, 같은 팀으로
+   * 곧바로 다음 판을 시작할 수 있게 한다 — 킬내기는 같은 팀으로 연달아 하는 일이 많다.
+   */
+  async returnToLobby(
+    requesterId: string,
+    roomId: string,
+    options: { keepTeams?: boolean } = {},
+  ) {
+    const keepTeams = options.keepTeams === true;
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
       include: {
         participants: true,
         teams: {
           include: {
+            // 같은 팀으로 이어갈 때 팀이 꽉 차 있는지 본다
+            _count: { select: { members: true } },
             captain: {
               include: {
                 authProviders: {
@@ -4251,11 +4265,71 @@ export class RoomService {
       };
     }
 
+    if (keepTeams) {
+      // 팀을 유지할지는 방장이 정한다. 팀을 푸는 기본 복귀는 누구나 할 수 있다.
+      if (room.hostId !== requesterId) {
+        throw new ForbiddenException(
+          "같은 팀으로 이어가기는 방장만 할 수 있습니다.",
+        );
+      }
+      // 대진표를 쓰는 게임은 팀만 남기면 대진이 비어 다음 단계로 못 간다.
+      if (room.gameTitle !== "PUBG") {
+        throw new BadRequestException(
+          "같은 팀으로 이어가기는 배그 방에서만 쓸 수 있습니다.",
+        );
+      }
+      // 방장이 두 번 누른 경우 — 이미 돌려놨으면 성공으로 본다(멱등).
+      if (room.status === RoomStatus.DRAFT_COMPLETED) {
+        return {
+          message: "Room already ready for a rematch",
+          room: await this.getRoomById(roomId),
+        };
+      }
+    }
+
     // COMPLETED 상태에서만 로비 복귀 허용
     if (room.status !== RoomStatus.COMPLETED) {
       throw new BadRequestException(
         `Room is not in COMPLETED state (current: ${room.status}). Use abort-to-lobby for active sessions.`,
       );
+    }
+
+    if (keepTeams) {
+      // 끝난 뒤 누가 나갔으면 팀이 비어 다음 판을 시작할 수 없다. 여기서 알려준다.
+      const teamSize = teamSizeForRoom(room);
+      const intact =
+        room.teams.length >= 2 &&
+        room.teams.every(
+          (team: (typeof room.teams)[number]) =>
+            team._count.members === teamSize,
+        );
+      if (!intact) {
+        throw new BadRequestException(
+          "나간 팀원이 있어 같은 팀으로 이어갈 수 없습니다. 「새로 편성」으로 진행해주세요.",
+        );
+      }
+
+      await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // 팀·주장은 그대로 두고 준비 상태만 푼다
+        await tx.roomParticipant.updateMany({
+          where: { roomId },
+          data: { isReady: false },
+        });
+        // 편성 완료 상태로 되돌린다 — 스크림 화면이 새 판 준비 화면을 띄운다.
+        // 지난 스크림은 확정된 채 기록으로 남는다.
+        await tx.room.update({
+          where: { id: roomId },
+          data: { status: RoomStatus.DRAFT_COMPLETED, completedAt: null },
+        });
+      });
+
+      this.logger.log(
+        `Room rematch with same teams: roomId=${roomId}, requestedBy=${requesterId}`,
+      );
+      return {
+        message: "Room is ready for a rematch with the same teams",
+        room: await this.getRoomById(roomId),
+      };
     }
 
     // Discord 팀장 역할 정리용

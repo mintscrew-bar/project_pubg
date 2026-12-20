@@ -27,6 +27,7 @@ import {
   SetBroadcastLiveDto,
   SnakeDraftPickDto,
   UpdateRoomDto,
+  ReturnToLobbyDto,
 } from "./dto";
 import { SnakeDraftService } from "./snake-draft.service";
 import { SnakeDraftGateway } from "./snake-draft.gateway";
@@ -290,8 +291,13 @@ export class RoomController {
   async returnToLobby(
     @CurrentUser("sub") userId: string,
     @Param("id") roomId: string,
+    // 본문 없이 부르는 예전 클라이언트(결과 화면 카운트다운)도 그대로 받는다
+    @Body() dto?: ReturnToLobbyDto,
   ) {
-    const result = await this.roomService.returnToLobby(userId, roomId);
+    const keepTeams = dto?.keepTeams === true;
+    const result = await this.roomService.returnToLobby(userId, roomId, {
+      keepTeams,
+    });
 
     // 인메모리 상태 정리 (이미 완료된 상태지만 방어적으로)
     this.snakeDraftService.clearDraftState(roomId);
@@ -304,6 +310,13 @@ export class RoomController {
     // room-updated 이벤트로 로비에 있는 모든 클라이언트에 갱신된 방 데이터 전송
     if (result.room) {
       this.roomGateway.notifyRoomUpdate(roomId, "room-updated", result.room);
+    }
+
+    // 같은 팀으로 이어가면 결과 화면에 있던 사람들이 그 자리에서 새 판 준비 화면으로 넘어간다
+    if (keepTeams) {
+      this.scrimGateway.broadcastScrimUpdate(roomId, "scrim-updated", {
+        roomId,
+      });
     }
 
     return result;
