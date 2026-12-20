@@ -740,8 +740,11 @@ export class RoomGateway
   @SubscribeMessage("select-team")
   async handleSelectTeam(
     @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody(wsPayload({ roomId: f.id(), teamId: f.idOpt() }))
-    data: { roomId: string; teamId: string | null },
+    // userId: 방장이 다른 참가자를 옮길 때만 싣는다
+    @MessageBody(
+      wsPayload({ roomId: f.id(), teamId: f.idOpt(), userId: f.idOpt() }),
+    )
+    data: { roomId: string; teamId: string | null; userId?: string | null },
   ) {
     const limited = await guardAction(
       this.redisService,
@@ -754,14 +757,17 @@ export class RoomGateway
       if (!client.userId) {
         return { error: "Unauthorized" };
       }
-      await this.roomService.selectManualTeam(
+      const moved = await this.roomService.selectManualTeam(
         client.userId,
         data.roomId,
         data.teamId,
+        data.userId,
       );
       this.server.to(data.roomId).emit("participant-team-changed", {
-        userId: client.userId,
+        userId: moved.userId,
         teamId: data.teamId,
+        // 방장이 옮겼으면 옮겨진 사람 화면에 알려준다(준비가 풀리므로)
+        movedBy: moved.userId !== client.userId ? client.userId : undefined,
       });
       return { success: true, teamId: data.teamId };
     } catch (error: any) {

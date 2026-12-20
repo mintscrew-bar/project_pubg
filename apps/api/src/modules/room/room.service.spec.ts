@@ -964,6 +964,57 @@ describe("RoomService", () => {
       });
     });
 
+    it("방장은 다른 참가자를 옮길 수 있다", async () => {
+      prisma.room.findUnique.mockResolvedValue({
+        id: "room-1",
+        teamMode: TeamMode.MANUAL_TEAM,
+        status: RoomStatus.WAITING,
+        hostId: "host-1",
+        gameTitle: "PUBG",
+        pubgGameMode: "KILL_MATCH",
+        pubgSquadSize: null,
+        teams: [{ id: "team-1" }],
+      });
+      prisma.roomParticipant.findFirst.mockResolvedValue({
+        id: "participant-2",
+        role: "PLAYER",
+        teamId: null,
+      });
+      prisma.roomParticipant.count.mockResolvedValue(1);
+
+      const moved = await service.selectManualTeam(
+        "host-1",
+        "room-1",
+        "team-1",
+        "user-2",
+      );
+
+      // 옮겨지는 사람 기준으로 찾아 바꾼다
+      expect(prisma.roomParticipant.findFirst).toHaveBeenCalledWith({
+        where: { roomId: "room-1", userId: "user-2" },
+      });
+      expect(prisma.roomParticipant.update).toHaveBeenCalledWith({
+        where: { id: "participant-2" },
+        data: { teamId: "team-1", isCaptain: false, isReady: false },
+      });
+      expect(moved).toEqual({ teamId: "team-1", userId: "user-2" });
+    });
+
+    it("방장이 아니면 남을 옮길 수 없다", async () => {
+      prisma.room.findUnique.mockResolvedValue({
+        id: "room-1",
+        teamMode: TeamMode.MANUAL_TEAM,
+        status: RoomStatus.WAITING,
+        hostId: "host-1",
+        teams: [{ id: "team-1" }],
+      });
+
+      await expect(
+        service.selectManualTeam("user-1", "room-1", "team-1", "user-2"),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.roomParticipant.update).not.toHaveBeenCalled();
+    });
+
     it("각 팀이 채워지면 팀 멤버를 확정하고 역할 선택 직전 상태로 전환한다", async () => {
       const participants = Array.from({ length: 10 }, (_, index) => ({
         id: `participant-${index}`,

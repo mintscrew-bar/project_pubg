@@ -2,7 +2,14 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import { Crown, UserMinus, UserPlus, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Crown,
+  UserMinus,
+  UserPlus,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { TierBadge } from "@/components/domain/TierBadge";
 import { PositionIcon } from "./icons";
 import { getRoleTier } from "@/lib/role-tier";
@@ -21,6 +28,9 @@ export function CompactParticipantCard({
   handleAddFriend,
   setKickTarget,
   cardRef: _,
+  // 방장의 팀원 옮기기 — 직접 팀 선택 대기실에서만 넘어온다
+  onMove,
+  isMoving = false,
 }: any) {
   const riot = p.riotAccount;
   const pubg = p.pubgAccount;
@@ -42,7 +52,12 @@ export function CompactParticipantCard({
   return (
     <div
       ref={compactRef}
-      className="group relative flex min-w-0 items-center gap-2 rounded-lg bg-bg-tertiary px-2.5 py-2 transition-colors hover:bg-bg-elevated"
+      className={`group relative flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 transition-colors ${
+        // 방장이 집은 참가자는 바탕색으로 짚어준다
+        isMoving
+          ? "bg-accent-primary/15"
+          : "bg-bg-tertiary hover:bg-bg-elevated"
+      }`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={scheduleHoverClose ?? (() => setHoveredPlayer(null))}
     >
@@ -139,6 +154,21 @@ export function CompactParticipantCard({
             title="친구 추가"
           >
             <UserPlus className="h-4 w-4" />
+          </button>
+        )}
+        {onMove && (
+          <button
+            type="button"
+            onClick={onMove}
+            aria-pressed={isMoving}
+            className={`rounded p-1.5 transition-all ${
+              isMoving
+                ? "bg-accent-primary/20 text-accent-primary"
+                : "text-text-secondary opacity-60 hover:bg-bg-elevated hover:text-text-primary group-hover:opacity-100"
+            }`}
+            title={isMoving ? "옮기기 취소" : "다른 팀으로 옮기기"}
+          >
+            <ArrowLeftRight className="h-4 w-4" />
           </button>
         )}
         {isCurrentUserHost && !isSelf && (

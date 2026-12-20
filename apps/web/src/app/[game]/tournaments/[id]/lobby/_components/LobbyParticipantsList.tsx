@@ -45,6 +45,7 @@ interface LobbyParticipantsListProps {
     teamId: string | null,
     onError?: (message: string) => void,
     onSuccess?: () => void,
+    targetUserId?: string,
   ) => void;
   addToast: (
     message: string,
@@ -103,6 +104,28 @@ export function LobbyParticipantsList({
   });
   const manualTeams = room.teamMode === "MANUAL_TEAM" ? (room.teams ?? []) : [];
   const isManualTeamMode = manualTeams.length > 0 && room.status === "WAITING";
+  // 방장이 옮기려고 집은 참가자. 집은 뒤 팀 카드(또는 대기석)를 눌러 내려놓는다 —
+  // 끌어다 놓기는 폰에서 쓰기 어려워 「집기 → 놓기」 두 번 누르기로 했다.
+  const [movingUserId, setMovingUserId] = useState<string | null>(null);
+  const movingPlayer =
+    isManualTeamMode && isCurrentUserHost && movingUserId
+      ? (players.find((player: any) => player.userId === movingUserId) ?? null)
+      : null;
+  const dropMovingPlayer = (teamId: string | null, teamName: string) => {
+    if (!movingPlayer) return;
+    selectTeam(
+      teamId,
+      (err) => addToast(err, "error"),
+      () => {
+        addToast(
+          `${movingPlayer.username}님을 ${teamName}(으)로 옮겼습니다.`,
+          "success",
+        );
+        setMovingUserId(null);
+      },
+      movingPlayer.userId,
+    );
+  };
   const waitingPlayers = isManualTeamMode
     ? players.filter((player: any) => !player.teamId)
     : players;
@@ -127,6 +150,18 @@ export function LobbyParticipantsList({
       handleAddFriend={handleAddFriend}
       setKickTarget={setKickTarget}
       cardRef={null}
+      // 방장만, 직접 팀 선택 대기실에서만 「옮기기」가 보인다 (본인은 팀 카드 버튼으로 옮긴다)
+      onMove={
+        isManualTeamMode &&
+        isCurrentUserHost &&
+        participant.userId !== currentUser?.id
+          ? () =>
+              setMovingUserId((current) =>
+                current === participant.userId ? null : participant.userId,
+              )
+          : undefined
+      }
+      isMoving={movingPlayer?.userId === participant.userId}
     />
   );
 
@@ -169,8 +204,34 @@ export function LobbyParticipantsList({
             <p className="text-xs text-text-tertiary">
               팀을 이동하면 준비가 해제됩니다. 선택한 팀 카드에서 「팀
               나가기」로 대기석으로 돌아올 수 있어요.
+              {isCurrentUserHost &&
+                " 방장은 참가자 옆 화살표를 눌러 다른 팀으로 옮길 수 있습니다."}
             </p>
           </div>
+          {/* 방장이 참가자를 집은 동안 — 어디에 놓을지 안내하고 대기석·취소를 둔다 */}
+          {movingPlayer && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-accent-primary/10 px-3 py-2">
+              <p className="min-w-0 flex-1 break-keep text-xs font-medium text-accent-primary">
+                {movingPlayer.username}님을 옮길 팀을 누르세요.
+              </p>
+              {movingPlayer.teamId && (
+                <button
+                  type="button"
+                  onClick={() => dropMovingPlayer(null, "대기석")}
+                  className="whitespace-nowrap rounded-md bg-bg-tertiary px-2 py-1 text-xs font-medium text-text-secondary hover:bg-bg-elevated"
+                >
+                  대기석으로
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setMovingUserId(null)}
+                className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-text-tertiary hover:text-text-primary"
+              >
+                취소
+              </button>
+            </div>
+          )}
           {/* 팀이 많아지면 2열로는 카드가 세로로 끝없이 늘어난다(배그 16팀). */}
           <div
             className={
@@ -226,54 +287,73 @@ export function LobbyParticipantsList({
                       )}
                     </div>
                   )}
-                  <button
-                    type="button"
-                    // 선택된 팀이면 '팀 나가기'로 동작 → 이동/나가기 동선을 카드 한 곳에 통일
-                    disabled={currentUserIsSpectator || (!selected && full)}
-                    onClick={() =>
-                      selected
-                        ? selectTeam(
-                            null,
-                            (err) => addToast(err, "error"),
-                            () =>
-                              willUnready
-                                ? addToast(
-                                    "대기석으로 이동해 준비가 해제됐습니다.",
-                                    "warning",
-                                  )
-                                : addToast("대기석으로 이동했습니다.", "info"),
-                          )
-                        : selectTeam(
-                            team.id,
-                            (err) => addToast(err, "error"),
-                            () =>
-                              willUnready
-                                ? addToast(
-                                    `${team.name}으로 이동해 준비가 해제됐습니다. 다시 준비해주세요.`,
-                                    "warning",
-                                  )
-                                : addToast(
-                                    `${team.name}을 선택했습니다. 준비 상태를 확인해주세요.`,
-                                    "success",
-                                  ),
-                          )
-                    }
-                    className={`w-full rounded-md px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                      selected
-                        ? "bg-accent-primary/15 text-accent-primary hover:bg-accent-primary/25"
-                        : "bg-bg-tertiary text-text-secondary hover:bg-bg-elevated"
-                    }`}
-                  >
-                    {selected
-                      ? willUnready
-                        ? "팀 나가기 · 준비 해제"
-                        : "팀 나가기"
-                      : full
-                        ? "가득 참"
-                        : willUnready
-                          ? "이동 · 준비 해제"
-                          : "이 팀으로 이동"}
-                  </button>
+                  {movingPlayer ? (
+                    // 방장이 참가자를 집은 상태 — 이 팀에 내려놓는다
+                    <button
+                      type="button"
+                      disabled={full || movingPlayer.teamId === team.id}
+                      onClick={() => dropMovingPlayer(team.id, team.name)}
+                      className="w-full rounded-md bg-accent-primary/15 px-2 py-1.5 text-xs font-medium text-accent-primary transition-colors hover:bg-accent-primary/25 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {movingPlayer.teamId === team.id
+                        ? "지금 이 팀"
+                        : full
+                          ? "가득 참"
+                          : "여기로 옮기기"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      // 선택된 팀이면 '팀 나가기'로 동작 → 이동/나가기 동선을 카드 한 곳에 통일
+                      disabled={currentUserIsSpectator || (!selected && full)}
+                      onClick={() =>
+                        selected
+                          ? selectTeam(
+                              null,
+                              (err) => addToast(err, "error"),
+                              () =>
+                                willUnready
+                                  ? addToast(
+                                      "대기석으로 이동해 준비가 해제됐습니다.",
+                                      "warning",
+                                    )
+                                  : addToast(
+                                      "대기석으로 이동했습니다.",
+                                      "info",
+                                    ),
+                            )
+                          : selectTeam(
+                              team.id,
+                              (err) => addToast(err, "error"),
+                              () =>
+                                willUnready
+                                  ? addToast(
+                                      `${team.name}으로 이동해 준비가 해제됐습니다. 다시 준비해주세요.`,
+                                      "warning",
+                                    )
+                                  : addToast(
+                                      `${team.name}을 선택했습니다. 준비 상태를 확인해주세요.`,
+                                      "success",
+                                    ),
+                            )
+                      }
+                      className={`w-full rounded-md px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                        selected
+                          ? "bg-accent-primary/15 text-accent-primary hover:bg-accent-primary/25"
+                          : "bg-bg-tertiary text-text-secondary hover:bg-bg-elevated"
+                      }`}
+                    >
+                      {selected
+                        ? willUnready
+                          ? "팀 나가기 · 준비 해제"
+                          : "팀 나가기"
+                        : full
+                          ? "가득 참"
+                          : willUnready
+                            ? "이동 · 준비 해제"
+                            : "이 팀으로 이동"}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -336,7 +416,14 @@ export function LobbyParticipantsList({
 
       {/* 플레이어 목록 또는 자유 팀 편성 대기석 */}
       {(!isCards || isManualTeamMode) && (
-        <div className="grid grid-cols-2 gap-1.5">
+        <div
+          className={
+            // 방장은 카드마다 버튼이 셋(친구·옮기기·강퇴)이라 폰 2열에서는 이름이 다 가려진다
+            isManualTeamMode && isCurrentUserHost
+              ? "grid grid-cols-1 gap-1.5 sm:grid-cols-2"
+              : "grid grid-cols-2 gap-1.5"
+          }
+        >
           {(expandedWaiting
             ? waitingPlayers
             : waitingPlayers.slice(0, WAITING_LIST_CHUNK)

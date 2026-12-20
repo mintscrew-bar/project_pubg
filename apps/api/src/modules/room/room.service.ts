@@ -2980,11 +2980,21 @@ export class RoomService {
     );
   }
 
+  /**
+   * 자유 팀 선택 — 팀을 고르거나(teamId) 대기석으로 나온다(null).
+   *
+   * `targetUserId` 를 주면 방장이 그 참가자를 옮긴다. 팀이 안 맞게 짜였을 때
+   * 방장이 직접 맞춰줄 수단이 없어서, 일일이 말로 부탁해 옮기게 해야 했다.
+   */
   async selectManualTeam(
     userId: string,
     roomId: string,
     teamId: string | null,
+    targetUserId?: string | null,
   ) {
+    // 실제로 옮겨지는 사람 — 방장이 남을 옮기는 경우에만 요청자와 다르다
+    const movedUserId = targetUserId || userId;
+    const movingOther = movedUserId !== userId;
     await this.runSerializableTx(async (tx) => {
       const room = await tx.room.findUnique({
         where: { id: roomId },
@@ -3002,11 +3012,21 @@ export class RoomService {
         );
       }
 
+      if (movingOther && room.hostId !== userId) {
+        throw new ForbiddenException(
+          "다른 참가자의 팀은 방장만 옮길 수 있습니다.",
+        );
+      }
+
       const participant = await tx.roomParticipant.findFirst({
-        where: { roomId, userId },
+        where: { roomId, userId: movedUserId },
       });
       if (!participant || participant.role !== "PLAYER") {
-        throw new BadRequestException("플레이어만 팀을 선택할 수 있습니다.");
+        throw new BadRequestException(
+          movingOther
+            ? "선수로 참가한 사람만 옮길 수 있습니다."
+            : "플레이어만 팀을 선택할 수 있습니다.",
+        );
       }
 
       if (teamId) {
@@ -3031,7 +3051,7 @@ export class RoomService {
       });
     });
 
-    return { teamId };
+    return { teamId, userId: movedUserId };
   }
 
   /**

@@ -195,11 +195,16 @@ interface LobbyStoreState {
   ) => Promise<void>;
   kickParticipant: (roomId: string, participantId: string) => Promise<void>;
   toggleSpectator: (onError?: (msg: string) => void) => void;
+  /** targetUserId: 방장이 다른 참가자를 옮길 때 그 참가자의 userId */
   selectTeam: (
     teamId: string | null,
     onError?: (msg: string) => void,
     onSuccess?: () => void,
+    targetUserId?: string,
   ) => void;
+  /** 방장이 참가자를 다른 팀으로 옮긴 마지막 기록. 옮겨진 본인의 로비 화면이 읽고 비운다. */
+  hostMoveNotice: { userId: string; teamId: string | null; at: number } | null;
+  clearHostMoveNotice: () => void;
   /**
    * 로비 소켓으로 이벤트를 보내고 서버 응답(ACK)을 기다린다.
    * 자동 밸런스 편성(주사위·되감기·자리 교체·확정)이 쓴다.
@@ -422,7 +427,11 @@ export const useLobbyStore = create<LobbyStoreState>((set, get) => ({
 
     socket.on(
       "participant-team-changed",
-      (data: { userId: string; teamId: string | null }) => {
+      (data: {
+        userId: string;
+        teamId: string | null;
+        movedBy?: string;
+      }) => {
         const currentRoom = get().room;
         if (currentRoom) {
           const updatedParticipants = currentRoom.participants.map((p) =>
@@ -431,6 +440,16 @@ export const useLobbyStore = create<LobbyStoreState>((set, get) => ({
               : p,
           );
           set({ room: { ...currentRoom, participants: updatedParticipants } });
+        }
+        // 방장이 누군가를 옮겼다 — 옮겨진 본인 화면이 읽어 안내를 띄운다(준비가 풀리므로)
+        if (data.movedBy) {
+          set({
+            hostMoveNotice: {
+              userId: data.userId,
+              teamId: data.teamId,
+              at: Date.now(),
+            },
+          });
         }
       },
     );
@@ -567,12 +586,17 @@ export const useLobbyStore = create<LobbyStoreState>((set, get) => ({
     }
   },
 
-  selectTeam: (teamId, onError, onSuccess) => {
+  hostMoveNotice: null,
+  clearHostMoveNotice: () => set({ hostMoveNotice: null }),
+
+  selectTeam: (teamId, onError, onSuccess, targetUserId) => {
     const { socket, room } = get();
     if (socket && room) {
       socket.emit(
         "select-team",
-        { roomId: room.id, teamId },
+        targetUserId
+          ? { roomId: room.id, teamId, userId: targetUserId }
+          : { roomId: room.id, teamId },
         (response: any) => {
           if (response && response.error && onError) {
             onError(response.error);

@@ -139,6 +139,27 @@ export default function TournamentLobbyPage() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isAuthLoading = useAuthStore((state) => state.isLoading);
   const { addToast } = useToast(); // useToast internally might already be optimized or use context
+
+  // 방장이 나를 다른 팀으로 옮기면 준비가 풀린다 — 모르고 기다리지 않게 알려준다.
+  const hostMoveNotice = useLobbyStore((state) => state.hostMoveNotice);
+  const clearHostMoveNotice = useLobbyStore(
+    (state) => state.clearHostMoveNotice,
+  );
+  const myUserId = useAuthStore((state) => state.user?.id);
+  useEffect(() => {
+    if (!hostMoveNotice) return;
+    if (hostMoveNotice.userId === myUserId) {
+      const teamName = hostMoveNotice.teamId
+        ? (room?.teams?.find((team) => team.id === hostMoveNotice.teamId)
+            ?.name ?? "다른 팀")
+        : "대기석";
+      addToast(
+        `방장이 ${teamName}(으)로 옮겼습니다. 다시 준비해주세요.`,
+        "warning",
+      );
+    }
+    clearHostMoveNotice();
+  }, [hostMoveNotice, myUserId, room?.teams, addToast, clearHostMoveNotice]);
   const { friends, fetchFriends } = useFriendStore(
     useShallow((state) => ({
       friends: state.friends,
