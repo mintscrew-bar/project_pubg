@@ -24,6 +24,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { StatCard, makeDelta, type AddToast } from "./shared";
+import { PubgClaimsCard } from "./PubgTierAdmin";
 import { GAMES, enabledGames, type GameTitle } from "@nexus/types";
 import { useQuery } from "@tanstack/react-query";
 
@@ -302,6 +303,9 @@ export function DashboardTab({
           처리할 것과 지금 숫자입니다. 기간별 추이는 「통계」 탭에서 봅니다.
         </p>
       </div>
+
+      {/* 배그 등급 신고 — 기다리는 것이 있을 때만 보인다 */}
+      <PubgClaimsCard />
 
       <section className="space-y-2">
         <div className="flex items-center justify-between">

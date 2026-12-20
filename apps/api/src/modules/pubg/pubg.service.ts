@@ -10,7 +10,12 @@ import { PrismaService } from "../prisma/prisma.service";
 import { RegisterPubgAccountDto, UpdatePubgScoreDto } from "./dto";
 import { PubgApiService, type PubgPlayerLookup } from "./pubg-api.service";
 import { calculateNexusScore, calculateNexusTier } from "./pubg-score.util";
-import { PUBG_BALANCE_VERSION, calculateAutoBalanceScore } from "@nexus/types";
+import {
+  PUBG_BALANCE_VERSION,
+  PUBG_CLAIM_REVIEW_GAP,
+  calculateAutoBalanceScore,
+  pubgTierGap,
+} from "@nexus/types";
 import { PubgHistoryService } from "./pubg-history.service";
 
 /** 매치가 없어 샤드를 못 정한 계정을 다시 탐색하기까지 두는 간격. */
@@ -98,7 +103,7 @@ export class PubgService {
     const isFirst =
       (await this.prisma.pubgAccount.count({ where: { userId } })) === 0;
 
-    return this.prisma.pubgAccount.create({
+    const created = await this.prisma.pubgAccount.create({
       data: {
         userId,
         playerId: found.playerId,
@@ -110,6 +115,22 @@ export class PubgService {
         verificationStatus: "UNVERIFIED",
       },
     });
+
+    // 등급은 자동 산정이 기본이다. 등록하자마자 공식 랭크를 가져와 한 번 매겨 둔다.
+    // 랭크가 없거나 PUBG API 예산이 떨어져도 등록 자체는 성공해야 하므로 실패는 삼킨다
+    // (그때는 "등급 산정 전"으로 남고, 계정 화면의 「자동 산정」으로 다시 매길 수 있다).
+    try {
+      await this.refreshRankSnapshot(userId, created.id);
+      const scored = await this.recomputeBalanceScore(created.id);
+      if (scored) return scored;
+    } catch (error) {
+      this.logger.warn(
+        `등록 직후 자동 산정 실패(${created.playerName}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+    return created;
   }
 
   async deleteAccount(userId: string, accountId: string) {
@@ -154,25 +175,183 @@ export class PubgService {
     accountId: string,
     dto: UpdatePubgScoreDto,
   ) {
-    await this.findOwned(userId, accountId);
+    const account = await this.findOwned(userId, accountId);
 
-    const nexusScore = calculateNexusScore(dto);
-    if (nexusScore === null) {
+    const claimedScore = calculateNexusScore(dto);
+    if (claimedScore === null) {
       throw new BadRequestException("편성 점수 항목을 모두 입력해주세요.");
     }
+    const claimedTier = calculateNexusTier(claimedScore);
 
-    return this.prisma.pubgAccount.update({
+    /**
+     * 본인 신고는 자동 산정과 견준다(사용자 결정 2026-12-21).
+     *
+     * 자동 산정 등급과 2단계 이상 벌어지면 운영자가 확인하기 전까지 반영하지 않는다 —
+     * 본인 신고만으로 등급이 정해지면 경매·자동 밸런스가 한 사람의 자기 평가에 휘둘린다.
+     * 견줄 자동 값이 없으면(공식 랭크도 내전 기록도 없음) 신고를 그대로 받는다.
+     */
+    const auto = await this.computeAutoScore(account.userId, account.pubgTier);
+    const gap = pubgTierGap(claimedTier, calculateNexusTier(auto.result.score));
+    const needsReview = gap !== null && gap >= PUBG_CLAIM_REVIEW_GAP;
+
+    if (needsReview) {
+      // 등급은 그대로 두고 신고만 적어 둔다. 다섯 항목 값은 운영자가 볼 근거라 함께 저장한다.
+      return this.prisma.pubgAccount.update({
+        where: { id: accountId },
+        data: {
+          ...dto,
+          claimedScore,
+          claimStatus: "PENDING",
+          claimedAt: new Date(),
+        },
+      });
+    }
+
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.pubgAccount.update({
+        where: { id: accountId },
+        data: {
+          ...dto,
+          nexusScore: claimedScore,
+          nexusTier: claimedTier,
+          // 본인이 넣은 값이다. 운영자 보정·자동 산정과 구분해야 나중에 덮어쓸지
+          // 판단할 수 있다.
+          nexusTierSource: PubgTierSource.SELF,
+          claimedScore,
+          claimStatus: "APPROVED",
+          claimedAt: new Date(),
+          scoreUpdatedAt: new Date(),
+        },
+      }),
+      ...(account.nexusTier !== claimedTier
+        ? [
+            this.prisma.pubgTierHistory.create({
+              data: {
+                accountId,
+                previousTier: account.nexusTier,
+                newTier: claimedTier,
+                previousScore: account.nexusScore,
+                newScore: claimedScore,
+                source: PubgTierSource.SELF,
+              },
+            }),
+          ]
+        : []),
+    ]);
+    return updated;
+  }
+
+  /**
+   * 본인 신고 확인(운영자).
+   *
+   * 승인하면 신고 점수가 등급이 되고, 반려하면 지금 등급을 그대로 둔다.
+   * 어느 쪽이든 누가 왜 그렇게 했는지 이력에 남긴다.
+   */
+  async resolveClaimByAdmin(
+    adminId: string,
+    accountId: string,
+    approve: boolean,
+    note?: string,
+  ) {
+    const account = await this.prisma.pubgAccount.findUnique({
       where: { id: accountId },
-      data: {
-        ...dto,
-        nexusScore,
-        nexusTier: calculateNexusTier(nexusScore),
-        // 본인이 넣은 값이다. 운영자 보정·자동 산정과 구분해야 나중에 덮어쓸지
-        // 판단할 수 있다.
-        nexusTierSource: PubgTierSource.SELF,
-        scoreUpdatedAt: new Date(),
+      select: {
+        id: true,
+        nexusTier: true,
+        nexusScore: true,
+        claimedScore: true,
+        claimStatus: true,
       },
     });
+    if (!account) throw new NotFoundException("PUBG 계정을 찾을 수 없습니다.");
+    if (account.claimStatus !== "PENDING" || account.claimedScore === null) {
+      throw new BadRequestException("확인을 기다리는 신고가 없습니다.");
+    }
+
+    const claimedTier = calculateNexusTier(account.claimedScore);
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.pubgAccount.update({
+        where: { id: accountId },
+        data: approve
+          ? {
+              nexusScore: account.claimedScore,
+              nexusTier: claimedTier,
+              // 운영자가 확인한 값이라 자동 산정이 다시 덮지 않는다.
+              nexusTierSource: PubgTierSource.ADMIN,
+              nexusTierNote: note ?? "본인 신고 승인",
+              claimStatus: "APPROVED",
+              scoreUpdatedAt: new Date(),
+            }
+          : { claimStatus: "REJECTED" },
+      }),
+      this.prisma.pubgTierHistory.create({
+        data: {
+          accountId,
+          previousTier: account.nexusTier,
+          newTier: approve ? claimedTier : account.nexusTier,
+          previousScore: account.nexusScore,
+          newScore: approve ? account.claimedScore : account.nexusScore,
+          source: PubgTierSource.ADMIN,
+          note:
+            note ??
+            (approve
+              ? "본인 신고 승인"
+              : `본인 신고 반려 (신고 ${account.claimedScore}점)`),
+          changedById: adminId,
+        },
+      }),
+    ]);
+    return updated;
+  }
+
+  /** 운영자 확인을 기다리는 본인 신고 목록 — 오래 기다린 순 */
+  async listPendingClaims() {
+    return this.prisma.pubgAccount.findMany({
+      where: { claimStatus: "PENDING" },
+      orderBy: { claimedAt: "asc" },
+      select: {
+        id: true,
+        playerName: true,
+        pubgTier: true,
+        nexusTier: true,
+        nexusScore: true,
+        claimedScore: true,
+        claimedAt: true,
+        combatScore: true,
+        iglScore: true,
+        teamplayScore: true,
+        consistencyScore: true,
+        experienceScore: true,
+        user: { select: { id: true, username: true, avatar: true } },
+      },
+    });
+  }
+
+  /**
+   * 자동 산정 값만 계산한다(저장하지 않는다).
+   * 재계산과 본인 신고 비교가 같은 근거·같은 산식을 쓰도록 한 곳에 둔다.
+   */
+  private async computeAutoScore(userId: string, officialTier: string | null) {
+    const history = await this.history.getUserHistory(userId, 50);
+    // 편성 점수는 배틀로얄 성적으로 낸다. 킬내기는 항상 2팀이라 순위가
+    // 사실상 승/패이고, 그걸 16팀 스크림의 순위와 같은 눈금에 올릴 수 없다.
+    const scrims = history.items.filter(
+      (item) => item.mode === "BATTLE_ROYALE",
+    );
+    const roundsPlayed = scrims.reduce((sum, item) => sum + item.rounds, 0);
+    const averageTeamCount =
+      scrims.length > 0
+        ? scrims.reduce((sum, item) => sum + item.totalTeams, 0) / scrims.length
+        : null;
+
+    const result = calculateAutoBalanceScore({
+      officialTier,
+      averageScrimRank: history.summary.averageScrimRank,
+      averageTeamCount,
+      averageKillsPerRound: history.summary.averageKillsPerRound,
+      roundsPlayed,
+    });
+    return { result, roundsPlayed };
   }
 
   /**
@@ -220,7 +399,7 @@ export class PubgService {
    */
   async recomputeBalanceScore(
     accountId: string,
-    options?: { force?: boolean },
+    options?: { force?: boolean; overrideSelf?: boolean },
   ) {
     const account = await this.prisma.pubgAccount.findUnique({
       where: { id: accountId },
@@ -233,30 +412,18 @@ export class PubgService {
     });
     if (!account) return null;
 
-    const isManual =
-      account.nexusTierSource === PubgTierSource.SELF ||
-      account.nexusTierSource === PubgTierSource.ADMIN;
-    if (isManual && !options?.force) return null;
+    // 운영자가 정한 값은 강제(force)일 때만 덮는다. 본인 신고 값은 본인이 「자동 산정」을
+    // 직접 눌렀을 때(overrideSelf)도 덮는다 — 그래야 신고를 거두고 자동으로 돌아갈 수 있다.
+    const blocked =
+      account.nexusTierSource === PubgTierSource.ADMIN ||
+      (account.nexusTierSource === PubgTierSource.SELF &&
+        !options?.overrideSelf);
+    if (blocked && !options?.force) return null;
 
-    const history = await this.history.getUserHistory(account.userId, 50);
-    // 편성 점수는 배틀로얄 성적으로 낸다. 킬내기는 항상 2팀이라 순위가
-    // 사실상 승/패이고, 그걸 16팀 스크림의 순위와 같은 눈금에 올릴 수 없다.
-    const scrims = history.items.filter(
-      (item) => item.mode === "BATTLE_ROYALE",
+    const { result, roundsPlayed } = await this.computeAutoScore(
+      account.userId,
+      account.pubgTier,
     );
-    const roundsPlayed = scrims.reduce((sum, item) => sum + item.rounds, 0);
-    const averageTeamCount =
-      scrims.length > 0
-        ? scrims.reduce((sum, item) => sum + item.totalTeams, 0) / scrims.length
-        : null;
-
-    const result = calculateAutoBalanceScore({
-      officialTier: account.pubgTier,
-      averageScrimRank: history.summary.averageScrimRank,
-      averageTeamCount,
-      averageKillsPerRound: history.summary.averageKillsPerRound,
-      roundsPlayed,
-    });
 
     const newTier = calculateNexusTier(result.score);
     const previous = await this.prisma.pubgAccount.findUnique({

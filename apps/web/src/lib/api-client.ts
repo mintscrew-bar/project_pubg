@@ -3420,6 +3420,35 @@ export interface AdminInternalMatchDetail extends Omit<
 }
 
 export const adminApi = {
+  /** 배그 등급 — 자동 산정과 2단계 이상 벌어져 확인을 기다리는 본인 신고 */
+  getPubgClaims: async () => {
+    const response = await apiClient.get("/admin/pubg/claims");
+    return response.data as {
+      id: string;
+      playerName: string;
+      pubgTier: string | null;
+      nexusTier: string | null;
+      nexusScore: number | null;
+      claimedScore: number | null;
+      claimedAt: string | null;
+      user: { id: string; username: string; avatar: string | null };
+    }[];
+  },
+  resolvePubgClaim: async (accountId: string, approve: boolean) => {
+    const response = await apiClient.patch(
+      `/admin/pubg/accounts/${accountId}/claim`,
+      { approve },
+    );
+    return response.data;
+  },
+  /** 배그 등급을 운영자가 직접 정한다("1"~"9", "10"=배린이) */
+  setPubgTier: async (accountId: string, tier: string, note?: string) => {
+    const response = await apiClient.patch(
+      `/admin/pubg/accounts/${accountId}/tier`,
+      { tier, note },
+    );
+    return response.data;
+  },
   // Stats
   // `gameTitle` 을 주면 게임을 가릴 수 있는 지표(방·클랜)만 좁혀진다.
   // 어느 지표가 좁혀졌는지는 응답의 `scopedByGame` 이 알려준다.

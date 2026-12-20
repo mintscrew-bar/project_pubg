@@ -6,7 +6,7 @@
  * 경매 페이지(page.tsx)와 레이아웃 미리보기(/dev/auction-layout)가 같은 컴포넌트를
  * 쓰도록 페이지 파일에서 분리했다. Next 페이지 파일은 default 외 export 를 둘 수 없다.
  */
-import { DEFAULT_GAME, GAMES } from "@nexus/types";
+import { DEFAULT_GAME, GAMES, pubgTierLabel } from "@nexus/types";
 import Image from "next/image";
 import React, { useRef, useState, useCallback } from "react";
 import {
@@ -204,9 +204,7 @@ export function PlayersList({
                         />
                       ) : (
                         <span className="rounded bg-bg-elevated px-1 text-[10px] font-bold text-text-secondary">
-                          {player.nexusTier
-                            ? `${player.nexusTier}티어`
-                            : "등급 산정 전"}
+                          {pubgTierLabel(player.nexusTier)}
                         </span>
                       )}
                       {player.mmr !== undefined && (

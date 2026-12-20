@@ -1,12 +1,26 @@
 "use client";
 
+import { pubgTierLabel } from "@nexus/types";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { Activity, ArrowRight, ThumbsUp, TrendingUp, Users } from "lucide-react";
-import { commendationTagLabel, type CommendationSummary } from "@/lib/commendation";
+import {
+  Activity,
+  ArrowRight,
+  ThumbsUp,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import {
+  commendationTagLabel,
+  type CommendationSummary,
+} from "@/lib/commendation";
 import { useQuery } from "@tanstack/react-query";
 import { userApi } from "@/lib/api-client";
-import { ChampionIcon, PositionIcon, POSITION_LABELS } from "@/app/[game]/tournaments/[id]/lobby/_components/icons";
+import {
+  ChampionIcon,
+  PositionIcon,
+  POSITION_LABELS,
+} from "@/app/[game]/tournaments/[id]/lobby/_components/icons";
 import { RoleTierBadges } from "@/components/domain/RoleTierBadges";
 import { RoleBalanceScores } from "@/components/domain/RoleBalanceScores";
 import { useCurrentGame } from "@/hooks/useCurrentGame";
@@ -32,15 +46,29 @@ interface PlayerHoverCardProps {
 const ACCENT = "#667EEA"; // 사이트 메인 accent (로고 인디고)
 
 const TIER_COLOR: Record<string, string> = {
-  CHALLENGER: "#F59E0B", GRANDMASTER: "#F43F5E", MASTER: "#A855F7",
-  DIAMOND: "#22D3EE", PLATINUM: "#2DD4BF", EMERALD: "#10B981",
-  GOLD: "#EAB308", SILVER: "#94A3B8", BRONZE: "#F97316", IRON: "#78716C",
+  CHALLENGER: "#F59E0B",
+  GRANDMASTER: "#F43F5E",
+  MASTER: "#A855F7",
+  DIAMOND: "#22D3EE",
+  PLATINUM: "#2DD4BF",
+  EMERALD: "#10B981",
+  GOLD: "#EAB308",
+  SILVER: "#94A3B8",
+  BRONZE: "#F97316",
+  IRON: "#78716C",
 };
 
 const TIER_KO: Record<string, string> = {
-  CHALLENGER: "챌린저", GRANDMASTER: "그랜드마스터", MASTER: "마스터",
-  DIAMOND: "다이아몬드", PLATINUM: "플래티넘", EMERALD: "에메랄드",
-  GOLD: "골드", SILVER: "실버", BRONZE: "브론즈", IRON: "아이언",
+  CHALLENGER: "챌린저",
+  GRANDMASTER: "그랜드마스터",
+  MASTER: "마스터",
+  DIAMOND: "다이아몬드",
+  PLATINUM: "플래티넘",
+  EMERALD: "에메랄드",
+  GOLD: "골드",
+  SILVER: "실버",
+  BRONZE: "브론즈",
+  IRON: "아이언",
 };
 
 function formatOne(value: number) {
@@ -66,10 +94,14 @@ function WinRateStatCard({ wins, losses }: { wins: number; losses: number }) {
           <TrendingUp className="h-3.5 w-3.5" />
           승률
         </div>
-        <span className="text-[10px] text-text-muted">{total > 0 ? `${total}게임` : "전적 없음"}</span>
+        <span className="text-[10px] text-text-muted">
+          {total > 0 ? `${total}게임` : "전적 없음"}
+        </span>
       </div>
 
-      <p className={`mt-3 text-center text-[30px] font-black leading-none tracking-[-0.01em] ${tone.text}`}>
+      <p
+        className={`mt-3 text-center text-[30px] font-black leading-none tracking-[-0.01em] ${tone.text}`}
+      >
         {total > 0 ? `${rate}%` : "-"}
       </p>
       <p className="mt-2 text-center text-[11px] font-bold leading-none text-text-secondary">
@@ -88,9 +120,16 @@ function WinRateStatCard({ wins, losses }: { wins: number; losses: number }) {
 function KdaStatCard({
   kda,
 }: {
-  kda: { kills: number; deaths: number; assists: number; games?: number } | null;
+  kda: {
+    kills: number;
+    deaths: number;
+    assists: number;
+    games?: number;
+  } | null;
 }) {
-  const ratio = kda ? (kda.kills + kda.assists) / Math.max(kda.deaths, 1) : null;
+  const ratio = kda
+    ? (kda.kills + kda.assists) / Math.max(kda.deaths, 1)
+    : null;
 
   return (
     <section className="flex min-h-[96px] flex-col rounded-xl border border-bg-tertiary bg-bg-secondary p-3">
@@ -111,8 +150,8 @@ function KdaStatCard({
         {kda ? (
           <>
             {formatOne(kda.kills)} /{" "}
-            <span className="text-accent-danger">{formatOne(kda.deaths)}</span> /{" "}
-            {formatOne(kda.assists)}
+            <span className="text-accent-danger">{formatOne(kda.deaths)}</span>{" "}
+            / {formatOne(kda.assists)}
           </>
         ) : (
           "기록 없음"
@@ -161,7 +200,9 @@ function ReputationStatCard({
         </div>
       ) : (
         <p className="text-sm font-semibold text-text-tertiary">
-          {total > 0 ? "태그 없이 받은 칭찬만 있습니다" : "아직 받은 칭찬이 없습니다"}
+          {total > 0
+            ? "태그 없이 받은 칭찬만 있습니다"
+            : "아직 받은 칭찬이 없습니다"}
         </p>
       )}
     </section>
@@ -185,7 +226,13 @@ function CardSkeleton() {
   );
 }
 
-export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnter, onMouseLeave }: PlayerHoverCardProps) {
+export function PlayerHoverCard({
+  userId,
+  anchorRect,
+  onOpenProfile,
+  onMouseEnter,
+  onMouseLeave,
+}: PlayerHoverCardProps) {
   // 보고 있는 화면의 게임 데이터만 받는다. 배그 로비에서 솔랭 티어가 뜨면 안 된다.
   const currentGame = useCurrentGame();
   const { data, isLoading } = useQuery({
@@ -206,20 +253,31 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
 
   const TOOLTIP_OFFSET = 8;
   const isMobileScreen = window.innerWidth < 640;
-  const TOOLTIP_W = isMobileScreen ? Math.min(300, window.innerWidth - 16) : 300;
+  const TOOLTIP_W = isMobileScreen
+    ? Math.min(300, window.innerWidth - 16)
+    : 300;
   const TOOLTIP_H = 468;
   const spaceOnRight = window.innerWidth - anchorRect.right;
-  const rawLeft = spaceOnRight >= TOOLTIP_W + TOOLTIP_OFFSET
-    ? anchorRect.right + TOOLTIP_OFFSET
-    : anchorRect.left - TOOLTIP_W - TOOLTIP_OFFSET;
-  const left = Math.max(8, Math.min(rawLeft, window.innerWidth - TOOLTIP_W - 8));
-  const top = Math.max(8, Math.min(anchorRect.top, window.innerHeight - TOOLTIP_H - 8));
+  const rawLeft =
+    spaceOnRight >= TOOLTIP_W + TOOLTIP_OFFSET
+      ? anchorRect.right + TOOLTIP_OFFSET
+      : anchorRect.left - TOOLTIP_W - TOOLTIP_OFFSET;
+  const left = Math.max(
+    8,
+    Math.min(rawLeft, window.innerWidth - TOOLTIP_W - 8),
+  );
+  const top = Math.max(
+    8,
+    Math.min(anchorRect.top, window.innerHeight - TOOLTIP_H - 8),
+  );
 
   const isActualBot = data ? /^testbot_\d+$/.test(data.username) : false;
   const riot = data?.riotAccount ?? null;
   const pubg = data?.pubgAccount ?? null;
 
-  const champions = [...(riot?.championPreferences ?? [])].sort((a, b) => a.order - b.order);
+  const champions = [...(riot?.championPreferences ?? [])].sort(
+    (a, b) => a.order - b.order,
+  );
   const mainRole = riot?.mainRole ?? null;
   const subRole = riot?.subRole ?? null;
 
@@ -238,14 +296,17 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
   }
 
   const hasChampions = champions.length > 0;
-  const isApexTier = riot?.tier && ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(riot.tier);
+  const isApexTier =
+    riot?.tier && ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(riot.tier);
   const hasTier = riot?.tier && riot.tier !== "UNRANKED";
 
   return createPortal(
     <div
       className="fixed z-[9999] max-h-[calc(100vh-16px)] overflow-y-auto rounded-[18px] border border-accent-primary/40 bg-bg-primary text-text-primary shadow-[0_32px_70px_rgba(0,0,0,0.30)] animate-fade-in dark:shadow-[0_32px_70px_rgba(0,0,0,0.82)]"
       style={{
-        left, top, width: TOOLTIP_W,
+        left,
+        top,
+        width: TOOLTIP_W,
       }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -256,7 +317,9 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
         <>
           {/* ── 헤더: 아바타 + 이름 + 티어 ── */}
           {/* 아바타 장식(왕관·고양이 귀 등)은 사진 위로 솟아서, 장착했으면 위 여백을 더 둔다 */}
-          <div className={`relative overflow-hidden px-4 pb-3 ${avatarFx ? "pt-7" : "pt-4"}`}>
+          <div
+            className={`relative overflow-hidden px-4 pb-3 ${avatarFx ? "pt-7" : "pt-4"}`}
+          >
             {/* 카드 장식 — 헤더 뒤에 깔고, 글자가 묻히지 않게 글자 쪽은 바탕색으로 눌러 둔다 */}
             {(cardFx || cardVideo) && (
               <>
@@ -273,15 +336,22 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
               </>
             )}
             <div className="relative z-10 flex items-start gap-3">
-
               {/* 아바타 — 원형 + 티어 링, 장착한 아바타 장식을 둘레에 */}
               <AvatarDecoration code={avatarFx} size={64}>
                 <div
                   className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-full bg-bg-tertiary"
-                  style={{ border: `2px solid ${hasTier ? ACCENT + "88" : "rgb(var(--color-bg-elevated))"}` }}
+                  style={{
+                    border: `2px solid ${hasTier ? ACCENT + "88" : "rgb(var(--color-bg-elevated))"}`,
+                  }}
                 >
                   {data.avatar ? (
-                    <Image src={data.avatar} alt={data.username} fill className="object-cover" unoptimized />
+                    <Image
+                      src={data.avatar}
+                      alt={data.username}
+                      fill
+                      className="object-cover"
+                      unoptimized
+                    />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-bg-tertiary">
                       <Users className="h-8 w-8 text-text-tertiary" />
@@ -294,7 +364,14 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
               <div className="min-w-0 flex-1 pt-0.5">
                 {/* 디스코드 닉네임 (메인) + 클랜 태그 */}
                 <div className="flex items-center gap-1.5">
-                  <p className="truncate text-sm font-black leading-tight text-text-primary"><UserName styleCode={loadouts[userId]?.NAME_STYLE ?? null} tint={loadouts[userId]?.nameTint}>{data.username}</UserName></p>
+                  <p className="truncate text-sm font-black leading-tight text-text-primary">
+                    <UserName
+                      styleCode={loadouts[userId]?.NAME_STYLE ?? null}
+                      tint={loadouts[userId]?.nameTint}
+                    >
+                      {data.username}
+                    </UserName>
+                  </p>
                   {(data.streamerProfiles ?? []).length > 0 && (
                     <span className="shrink-0 rounded-md bg-yellow-400/15 px-1.5 py-0.5 text-[10px] font-black leading-none text-yellow-700 dark:text-yellow-300">
                       streamer
@@ -313,7 +390,8 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
                 {/* 롤 닉네임 (서브) */}
                 {riot && (
                   <p className="mt-0.5 text-[11px] text-text-tertiary">
-                    {riot.gameName}<span className="text-text-muted"> #{riot.tagLine}</span>
+                    {riot.gameName}
+                    <span className="text-text-muted"> #{riot.tagLine}</span>
                   </p>
                 )}
 
@@ -340,9 +418,7 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
                         className="text-sm font-black"
                         style={{ color: ACCENT }}
                       >
-                        {pubg.nexusTier
-                          ? `NEXUS ${pubg.nexusTier}티어`
-                          : "등급 산정 전"}
+                        {pubgTierLabel(pubg.nexusTier)}
                       </span>
                     </div>
                   </>
@@ -351,12 +427,17 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
                 {/* 현재 티어 */}
                 {hasTier && (
                   <div className="mt-1.5 flex items-center gap-1.5">
-                    <span className="text-sm font-black" style={{ color: TIER_COLOR[riot!.tier] ?? ACCENT }}>
+                    <span
+                      className="text-sm font-black"
+                      style={{ color: TIER_COLOR[riot!.tier] ?? ACCENT }}
+                    >
                       {TIER_KO[riot!.tier] ?? riot!.tier}
                       {!isApexTier && riot?.rank ? ` ${riot.rank}` : ""}
                     </span>
                     {riot?.lp != null && (
-                      <span className="text-xs font-bold text-text-secondary">{riot.lp} LP</span>
+                      <span className="text-xs font-bold text-text-secondary">
+                        {riot.lp} LP
+                      </span>
                     )}
                   </div>
                 )}
@@ -366,8 +447,18 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
                     <span className="text-[10px] text-text-muted">최고</span>
                     <span className="text-[11px] font-semibold text-text-secondary">
                       {TIER_KO[riot.peakTier] ?? riot.peakTier}
-                      {riot.peakRank && !["MASTER","GRANDMASTER","CHALLENGER"].includes(riot.peakTier) ? ` ${riot.peakRank}` : ""}
-                      {riot.peakLp != null && ["MASTER","GRANDMASTER","CHALLENGER"].includes(riot.peakTier) ? ` ${riot.peakLp}LP` : ""}
+                      {riot.peakRank &&
+                      !["MASTER", "GRANDMASTER", "CHALLENGER"].includes(
+                        riot.peakTier,
+                      )
+                        ? ` ${riot.peakRank}`
+                        : ""}
+                      {riot.peakLp != null &&
+                      ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(
+                        riot.peakTier,
+                      )
+                        ? ` ${riot.peakLp}LP`
+                        : ""}
                     </span>
                   </div>
                 )}
@@ -381,16 +472,31 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
               <div className="flex items-center gap-2">
                 {mainRole && (
                   <div className="flex items-center gap-1.5 rounded-lg border border-bg-tertiary bg-bg-secondary px-2.5 py-1.5">
-                    <PositionIcon position={mainRole} className="!h-4 !w-4 !invert-0 dark:!invert" />
-                    <span className="text-xs font-bold text-text-primary">{POSITION_LABELS[mainRole] || mainRole}</span>
-                    <span className="rounded bg-bg-tertiary px-1 text-[9px] font-black text-text-muted">주</span>
+                    <PositionIcon
+                      position={mainRole}
+                      className="!h-4 !w-4 !invert-0 dark:!invert"
+                    />
+                    <span className="text-xs font-bold text-text-primary">
+                      {POSITION_LABELS[mainRole] || mainRole}
+                    </span>
+                    <span className="rounded bg-bg-tertiary px-1 text-[9px] font-black text-text-muted">
+                      주
+                    </span>
                   </div>
                 )}
                 {subRole && (
                   <div className="flex items-center gap-1.5 rounded-lg border border-bg-tertiary bg-bg-secondary px-2.5 py-1.5">
-                    <PositionIcon position={subRole} className="!h-4 !w-4 !invert-0 dark:!invert" opacity={0.6} />
-                    <span className="text-xs font-semibold text-text-secondary">{POSITION_LABELS[subRole] || subRole}</span>
-                    <span className="rounded bg-bg-tertiary px-1 text-[9px] font-black text-text-muted">부</span>
+                    <PositionIcon
+                      position={subRole}
+                      className="!h-4 !w-4 !invert-0 dark:!invert"
+                      opacity={0.6}
+                    />
+                    <span className="text-xs font-semibold text-text-secondary">
+                      {POSITION_LABELS[subRole] || subRole}
+                    </span>
+                    <span className="rounded bg-bg-tertiary px-1 text-[9px] font-black text-text-muted">
+                      부
+                    </span>
                   </div>
                 )}
               </div>
@@ -402,7 +508,10 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
             {/* ── 승률 / KDA ── */}
             {!isActualBot && (
               <div className="grid grid-cols-2 gap-2">
-                <WinRateStatCard wins={data.stats.wins} losses={data.stats.losses} />
+                <WinRateStatCard
+                  wins={data.stats.wins}
+                  losses={data.stats.losses}
+                />
                 <KdaStatCard kda={data.kda} />
               </div>
             )}
@@ -410,18 +519,26 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
             {/* ── 선호 챔피언 ── */}
             {hasChampions && (
               <div className="rounded-xl border border-bg-tertiary bg-bg-secondary px-3 py-3">
-                <p className="mb-2 text-[10px] font-medium text-text-muted">선호 챔피언</p>
+                <p className="mb-2 text-[10px] font-medium text-text-muted">
+                  선호 챔피언
+                </p>
                 <div className="space-y-2">
                   {rolesToShow.map((role) => {
                     const champs = champsByRole[role] ?? [];
                     if (!champs.length) return null;
-                    const label = role === mainRole ? "주" : role === subRole ? "부" : null;
+                    const label =
+                      role === mainRole ? "주" : role === subRole ? "부" : null;
                     return (
                       <div key={role} className="flex items-center gap-2">
                         <div className="flex w-12 shrink-0 items-center gap-1">
-                          <PositionIcon position={role} className="!h-3.5 !w-3.5 !invert-0 opacity-70 dark:!invert" />
+                          <PositionIcon
+                            position={role}
+                            className="!h-3.5 !w-3.5 !invert-0 opacity-70 dark:!invert"
+                          />
                           {label && (
-                            <span className="text-[9px] font-black text-text-tertiary">{label}</span>
+                            <span className="text-[9px] font-black text-text-tertiary">
+                              {label}
+                            </span>
                           )}
                         </div>
                         <div className="flex items-center gap-1">
@@ -438,11 +555,15 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
 
             {/* ── 평판(받은 칭찬) ── */}
             {!isActualBot && (
-              <ReputationStatCard commendations={data.reputation.commendations} />
+              <ReputationStatCard
+                commendations={data.reputation.commendations}
+              />
             )}
 
             {!riot && (
-              <p className="text-xs italic text-text-tertiary">등록된 라이엇 계정이 없습니다</p>
+              <p className="text-xs italic text-text-tertiary">
+                등록된 라이엇 계정이 없습니다
+              </p>
             )}
 
             {/* ── 프로필 보기 버튼 ── */}
@@ -451,7 +572,9 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
                 type="button"
                 onClick={() => onOpenProfile(userId)}
                 className="group flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-black text-white transition-all hover:brightness-110"
-                style={{ background: `linear-gradient(135deg, ${ACCENT}CC, ${ACCENT}88)` }}
+                style={{
+                  background: `linear-gradient(135deg, ${ACCENT}CC, ${ACCENT}88)`,
+                }}
               >
                 프로필 보기
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -461,6 +584,6 @@ export function PlayerHoverCard({ userId, anchorRect, onOpenProfile, onMouseEnte
         </>
       ) : null}
     </div>,
-    document.body
+    document.body,
   );
 }

@@ -410,6 +410,12 @@ model PubgAccount {
   consistencyScore        Int?
   experienceScore         Int?
   nexusScore              Int?
+  /// 본인이 신고한 점수. 자동 산정 등급과 2단계 이상 벌어지면 운영자가 확인하기 전까지
+  /// `nexusScore` 에 반영하지 않고 여기에만 둔다.
+  claimedScore            Int?
+  /// 본인 신고의 처리 상태 — PENDING(확인 대기) · APPROVED · REJECTED. 신고가 없으면 null.
+  claimStatus             String?
+  claimedAt               DateTime?
   scoreUpdatedAt          DateTime?
   lastSyncedAt            DateTime?
   createdAt               DateTime          @default(now())

@@ -1,3 +1,4 @@
+import { PUBG_TIERS } from "@nexus/types";
 import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
 
 /**
@@ -7,8 +8,8 @@ import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
  * 사유를 남기게 해서 "누가 왜 올렸는지"가 기록에 남는다.
  */
 export class SetPubgTierDto {
-  /** 1티어가 가장 높다. 자동 산정과 같은 눈금을 쓴다. */
-  @IsIn(["1", "2", "3", "4", "5"])
+  /** 1티어가 가장 높고 "10"이 배린이다. 자동 산정과 같은 눈금을 쓴다. */
+  @IsIn([...PUBG_TIERS])
   tier: string;
 
   @IsOptional()

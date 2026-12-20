@@ -1,5 +1,6 @@
 "use client";
 
+import { pubgTierLabel } from "@nexus/types";
 import { useRef } from "react";
 import Image from "next/image";
 import {
@@ -128,7 +129,7 @@ export function ParticipantCard({
                 {/* PUBG API 에 소유권 인증이 없다. 항상 미검증이며 그렇게 표시한다. */}
                 미검증
                 {pubg.pubgTier ? ` · PUBG ${pubg.pubgTier}` : ""}
-                {pubg.nexusTier ? ` · NEXUS ${pubg.nexusTier}` : ""}
+                {pubg.nexusTier ? ` · ${pubgTierLabel(pubg.nexusTier)}` : ""}
               </span>
             )}
             {(mainRole || subRole) && (

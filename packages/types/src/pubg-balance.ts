@@ -7,12 +7,18 @@
  */
 
 /** 산식 버전. 바뀌면 저장된 점수를 다시 계산해야 한다. */
-export const PUBG_BALANCE_VERSION = 1;
+export const PUBG_BALANCE_VERSION = 2;
 
 /** 이만큼 라운드를 치러야 내전 성적을 점수에 반영한다. */
 export const MIN_ROUNDS_FOR_BALANCE = 6;
 
-/** 공식 랭크 티어 → 0~100 환산. 서브티어는 무시한다(모드마다 편차가 크다). */
+/**
+ * 공식 랭크 티어 → 0~100 환산(그 티어의 가장 낮은 서브티어 기준).
+ *
+ * 버전 1은 서브티어를 버렸다. 등급이 5단계일 때는 그래도 됐지만 10단계에서는
+ * "골드 5"와 "골드 1"이 같은 점수면 한 등급에 사람이 몰린다. 버전 2부터 서브티어로
+ * 다음 티어까지의 간격을 나눠 올린다.
+ */
 const TIER_SCORE: Record<string, number> = {
   Bronze: 20,
   Silver: 35,
@@ -50,8 +56,15 @@ export interface PubgBalanceResult {
 function officialRankScore(tier?: string | null): number | null {
   if (!tier) return null;
   // "Diamond 3" 처럼 서브티어가 붙어 저장된다.
-  const base = tier.trim().split(/\s+/)[0];
-  return TIER_SCORE[base] ?? null;
+  const [base, sub] = tier.trim().split(/\s+/);
+  const floor = TIER_SCORE[base];
+  if (floor === undefined) return null;
+  // 서브티어는 5(가장 낮음)~1(가장 높음). 마스터 이상은 서브티어가 없다.
+  const subTier = Number(sub);
+  if (!Number.isInteger(subTier) || subTier < 1 || subTier > 5) return floor;
+  const order = Object.keys(TIER_SCORE);
+  const next = TIER_SCORE[order[order.indexOf(base) + 1]] ?? 100;
+  return Math.round(floor + ((next - floor) * (5 - subTier)) / 5);
 }
 
 /**
@@ -92,7 +105,11 @@ export function calculateAutoBalanceScore(
 ): PubgBalanceResult {
   const enoughRounds = (input.roundsPlayed ?? 0) >= MIN_ROUNDS_FOR_BALANCE;
 
-  const parts: { weight: number; value: number; basis: PubgBalanceResult["basis"][number] }[] = [];
+  const parts: {
+    weight: number;
+    value: number;
+    basis: PubgBalanceResult["basis"][number];
+  }[] = [];
 
   const official = officialRankScore(input.officialTier);
   if (official !== null) {

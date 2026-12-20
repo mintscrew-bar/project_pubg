@@ -1,5 +1,6 @@
 "use client";
 
+import { pubgTierLabel } from "@nexus/types";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search, Lock } from "lucide-react";
@@ -149,7 +150,7 @@ export function PubgPlayerSearch({
                   </span>
                   {result.pubgAccount?.nexusTier && (
                     <Badge variant="primary">
-                      NEXUS {result.pubgAccount.nexusTier}티어
+                      {pubgTierLabel(result.pubgAccount.nexusTier)}
                     </Badge>
                   )}
                   {result.historyHidden && (

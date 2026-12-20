@@ -44,13 +44,19 @@ describe("NEXUS 편성 점수", () => {
   });
 
   it("등급 경계", () => {
-    expect(calculateNexusTier(85)).toBe("1");
+    // 1~9티어 + 배린이("10"). 경계: 92/84/76/68/60/50/40/30/20
+    expect(calculateNexusTier(92)).toBe("1");
+    expect(calculateNexusTier(91)).toBe("2");
     expect(calculateNexusTier(84)).toBe("2");
-    expect(calculateNexusTier(70)).toBe("2");
-    expect(calculateNexusTier(69)).toBe("3");
-    expect(calculateNexusTier(55)).toBe("3");
-    expect(calculateNexusTier(40)).toBe("4");
-    expect(calculateNexusTier(39)).toBe("5");
+    expect(calculateNexusTier(83)).toBe("3");
+    expect(calculateNexusTier(68)).toBe("4");
+    expect(calculateNexusTier(60)).toBe("5");
+    expect(calculateNexusTier(50)).toBe("6");
+    expect(calculateNexusTier(40)).toBe("7");
+    expect(calculateNexusTier(30)).toBe("8");
+    expect(calculateNexusTier(20)).toBe("9");
+    expect(calculateNexusTier(19)).toBe("10");
+    expect(calculateNexusTier(0)).toBe("10");
   });
 
   it("점수가 없으면 등급도 없다 — 5티어가 아니다", () => {

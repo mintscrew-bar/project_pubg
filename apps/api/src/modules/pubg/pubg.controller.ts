@@ -147,7 +147,10 @@ export class PubgController {
     if (!accounts.some((account) => account.id === accountId)) {
       throw new NotFoundException("PUBG 계정을 찾을 수 없습니다.");
     }
-    return this.pubgService.recomputeBalanceScore(accountId);
+    // 본인이 직접 누른 것이므로 본인 신고 값은 자동 값으로 되돌린다(운영자 보정은 그대로).
+    return this.pubgService.recomputeBalanceScore(accountId, {
+      overrideSelf: true,
+    });
   }
 
   /**

@@ -324,6 +324,16 @@ export {
 } from "./pubg-balance";
 
 export type { PubgBalanceInput, PubgBalanceResult } from "./pubg-balance";
+export {
+  PUBG_CLAIM_REVIEW_GAP,
+  PUBG_NEWBIE_TIER,
+  PUBG_TIER_CUTOFFS,
+  PUBG_TIERS,
+  pubgTierFromScore,
+  pubgTierGap,
+  pubgTierLabel,
+} from "./pubg-tier";
+export type { PubgTier } from "./pubg-tier";
 
 export {
   afterTeamsPath,

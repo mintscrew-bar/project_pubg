@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui";
 import { MEDAL_LABEL } from "@/components/cosmetics/catalog";
 import { ACTION_LABEL } from "../system/AuditLogsTab";
 import type { AdminUserDetail } from "./user-types";
+import { PubgTierSelect } from "../PubgTierAdmin";
 
 /**
  * 관리자 유저 상세의 추가 정보(2026-12-11) — 상세 창을 열 때 GET /admin/users/:id/detail 로 불러온다.
@@ -128,10 +129,15 @@ export function LinkedSections({ detail }: { detail: AdminUserDetail }) {
                     <span className="ml-2 text-accent-primary">주 계정</span>
                   )}
                 </span>
-                <span className="text-text-muted">
-                  {[a.nexusTier ?? a.pubgTier, a.verificationStatus]
+                <span className="flex items-center gap-2 text-text-muted">
+                  {[
+                    a.pubgTier ? `공식 ${a.pubgTier}` : null,
+                    a.verificationStatus,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
+                  {/* 자동 산정이 틀렸을 때 운영자가 등급을 직접 고친다 */}
+                  <PubgTierSelect accountId={a.id} tier={a.nexusTier} />
                 </span>
               </div>
             ))}

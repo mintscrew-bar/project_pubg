@@ -1,5 +1,6 @@
 "use client";
 
+import { pubgTierLabel } from "@nexus/types";
 import type { NameTint } from "@nexus/types";
 import { useRef } from "react";
 import Image from "next/image";
@@ -400,6 +401,15 @@ export function PortraitParticipantCard({
           {pubgPlatform && (
             <span className="truncate font-bold" title="배그 접속 플랫폼">
               {pubgPlatform}
+            </span>
+          )}
+          {/* 배그 편성 등급 — 팀을 짤 때 가장 먼저 보는 값 */}
+          {pubg && (
+            <span
+              className="flex-none whitespace-nowrap font-bold text-accent-primary"
+              title="편성 등급"
+            >
+              {pubgTierLabel(pubg.nexusTier)}
             </span>
           )}
           {mainRole && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { pubgTierLabel } from "@nexus/types";
 import { useRef } from "react";
 import Image from "next/image";
 import { Crown, UserMinus, UserPlus, Volume2, VolumeX } from "lucide-react";
@@ -109,7 +110,7 @@ export function CompactParticipantCard({
           {pubg && (
             <span className="truncate text-[10px] text-text-tertiary">
               미검증
-              {pubg.nexusTier ? ` · NEXUS ${pubg.nexusTier}` : ""}
+              {pubg.nexusTier ? ` · ${pubgTierLabel(pubg.nexusTier)}` : ""}
             </span>
           )}
         </div>

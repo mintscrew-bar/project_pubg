@@ -1,3 +1,5 @@
+import { pubgTierFromScore } from "@nexus/types";
+
 /**
  * NEXUS 편성 점수 — 공식 PUBG 랭크와 다른 내부 값이다.
  *
@@ -35,14 +37,10 @@ export function calculateNexusScore(input: PubgScoreInput): number | null {
 }
 
 /**
- * 편성 등급. 1티어가 가장 높다.
- * 점수가 없으면 등급도 없다 — "데이터 부족"과 "5티어"를 구분해야 한다.
+ * 편성 등급. 1티어가 가장 높고 9티어 아래가 배린이("10")다.
+ * 점수가 없으면 등급도 없다 — "데이터 부족"과 "배린이"를 구분해야 한다.
+ * 눈금은 웹과 함께 쓰도록 `@nexus/types` 에 있다.
  */
 export function calculateNexusTier(score: number | null): string | null {
-  if (score === null) return null;
-  if (score >= 85) return "1";
-  if (score >= 70) return "2";
-  if (score >= 55) return "3";
-  if (score >= 40) return "4";
-  return "5";
+  return pubgTierFromScore(score);
 }

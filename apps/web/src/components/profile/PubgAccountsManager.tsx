@@ -8,6 +8,7 @@
  * 그 화면의 등록 카드·계정 목록·평가 창을 그대로 옮겨 왔다. 동작은 예전과 같다.
  */
 
+import { pubgTierFromScore, pubgTierLabel } from "@nexus/types";
 import { useState } from "react";
 
 import { pubgApi, type PubgPlayerLookupResult } from "@/lib/api-client";
@@ -64,16 +65,8 @@ export function PubgAccountsManager() {
       scores.consistencyScore * 0.1 +
       scores.experienceScore * 0.1,
   );
-  const previewTier =
-    previewScore >= 85
-      ? "1"
-      : previewScore >= 70
-        ? "2"
-        : previewScore >= 55
-          ? "3"
-          : previewScore >= 40
-            ? "4"
-            : "5";
+  // 서버와 같은 눈금(1~9티어 + 배린이)을 쓴다.
+  const previewTier = pubgTierFromScore(previewScore);
 
   // 처리 뒤 목록 새로고침 — 예전 이름 그대로 둔다
   const loadAccounts = async () => {
@@ -110,8 +103,10 @@ export function PubgAccountsManager() {
       });
       setPlayerName("");
       setLookup(null);
+      // 등급은 서버가 등록 직후 자동으로 매긴다. 예전처럼 점수 입력 창을 바로 띄우지 않는다 —
+      // 본인 신고는 자동 값이 맞지 않을 때만 쓰는 선택 사항이다.
+      void registeredAccount;
       await loadAccounts();
-      openScoreModal(registeredAccount);
     } catch (err: any) {
       setError(
         err?.response?.data?.message || "PUBG 계정 등록에 실패했습니다.",
@@ -158,7 +153,7 @@ export function PubgAccountsManager() {
       const updated = await pubgApi.recomputeBalance(id);
       if (!updated) {
         setError(
-          "직접 입력한 점수가 있어 자동 산정을 건너뛰었습니다. 점수를 비우면 자동으로 매겨집니다.",
+          "운영자가 확인한 등급이라 자동 산정으로 바꾸지 않았습니다. 조정이 필요하면 문의해주세요.",
         );
       }
       await loadAccounts();
@@ -342,8 +337,30 @@ export function PubgAccountsManager() {
                     <p className="mt-1 text-xs font-semibold text-accent-primary">
                       {account.nexusScore == null
                         ? "평가 전"
-                        : `NEXUS ${account.nexusScore}점 · ${account.nexusTier}티어`}
+                        : `${pubgTierLabel(account.nexusTier)} · ${account.nexusScore}점${
+                            account.nexusTierSource === "AUTO"
+                              ? " (자동 산정)"
+                              : account.nexusTierSource === "SELF"
+                                ? " (본인 신고)"
+                                : account.nexusTierSource === "ADMIN"
+                                  ? " (운영자 확인)"
+                                  : ""
+                          }`}
                     </p>
+                    {/* 자동 산정과 2단계 이상 벌어진 신고는 운영자 확인을 기다린다 */}
+                    {account.claimStatus === "PENDING" && (
+                      <p className="mt-1 break-keep text-xs text-accent-warning">
+                        신고한 등급(
+                        {pubgTierLabel(pubgTierFromScore(account.claimedScore))}
+                        )이 자동 산정과 차이가 커서 운영자 확인을 기다리고
+                        있습니다.
+                      </p>
+                    )}
+                    {account.claimStatus === "REJECTED" && (
+                      <p className="mt-1 break-keep text-xs text-text-tertiary">
+                        신고한 등급은 반영되지 않았습니다.
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     {!account.isPrimary && (
@@ -376,7 +393,7 @@ export function PubgAccountsManager() {
                       onClick={() => openScoreModal(account)}
                       className="text-xs font-semibold text-accent-primary hover:underline"
                     >
-                      직접 입력
+                      등급 신고
                     </button>
                     <button
                       type="button"
@@ -396,7 +413,7 @@ export function PubgAccountsManager() {
       <Modal
         isOpen={!!scoreAccount}
         onClose={() => setScoreAccount(null)}
-        title="PUBG NEXUS 평가"
+        title="등급 신고"
         size="md"
       >
         <form onSubmit={saveScore} className="space-y-5">
@@ -405,7 +422,9 @@ export function PubgAccountsManager() {
               {scoreAccount?.playerName}
             </p>
             <p className="mt-1 text-xs text-text-tertiary">
-              공식 PUBG 랭크가 아닌 내전 팀 구성용 참고 점수입니다.
+              등급은 공식 랭크와 내전 성적으로 자동 산정됩니다. 자동 값이 맞지
+              않을 때만 신고해주세요. 자동 산정과 2단계 이상 차이 나면 운영자
+              확인 뒤에 반영됩니다.
             </p>
           </div>
           <div className="grid gap-4">
@@ -451,14 +470,14 @@ export function PubgAccountsManager() {
             <div className="flex items-end justify-between">
               <div>
                 <p className="text-xs font-bold text-text-tertiary">
-                  예상 NEXUS 점수
+                  신고 점수
                 </p>
                 <p className="mt-1 text-3xl font-black text-text-primary">
                   {previewScore}
                   <span className="ml-1 text-sm">점</span>
                 </p>
               </div>
-              <Badge variant="primary">{previewTier}티어</Badge>
+              <Badge variant="primary">{pubgTierLabel(previewTier)}</Badge>
             </div>
             <p className="mt-2 text-xs text-text-tertiary">
               전투력 35% · 오더 25% · 팀 기여 20% · 안정성 10% · 경험 10%

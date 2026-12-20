@@ -1,5 +1,6 @@
 "use client";
 
+import { pubgTierLabel } from "@nexus/types";
 import { useEffect, useState } from "react";
 import { Gamepad2 } from "lucide-react";
 import { PUBG_PLATFORM_LABELS } from "@nexus/types";
@@ -131,7 +132,7 @@ export function PubgProfileSection({
                     )}
                     {account.nexusTier ? (
                       <Badge variant="primary">
-                        NEXUS {account.nexusTier}티어
+                        {pubgTierLabel(account.nexusTier)}
                       </Badge>
                     ) : (
                       // 등급 없음과 최하위 등급은 다르다. 그대로 적는다.

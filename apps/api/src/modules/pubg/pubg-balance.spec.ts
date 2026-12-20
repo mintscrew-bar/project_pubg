@@ -13,8 +13,16 @@ describe("PUBG 편성 점수 자동 산정", () => {
   });
 
   it("공식 랭크만 있어도 점수가 나온다", () => {
+    // 서브티어로 다음 티어(마스터 88)까지의 간격을 나눈다: 74 + 14 × 2/5 = 79.6 → 80
     const result = calculateAutoBalanceScore({ officialTier: "Diamond 3" });
-    expect(result.score).toBe(74);
+    expect(result.score).toBe(80);
+    // 같은 티어의 가장 낮은 서브티어는 바닥 점수, 서브티어가 없으면(마스터) 그대로
+    expect(calculateAutoBalanceScore({ officialTier: "Diamond 5" }).score).toBe(
+      74,
+    );
+    expect(calculateAutoBalanceScore({ officialTier: "Master" }).score).toBe(
+      88,
+    );
     expect(result.basis).toEqual(["OFFICIAL_RANK"]);
   });
 
