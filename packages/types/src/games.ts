@@ -13,10 +13,7 @@ export const GAME_TITLES: readonly GameTitle[] = ["LOL", "PUBG"] as const;
 
 /** 팀 편성 방식. Prisma의 `TeamMode` enum과 값이 일치해야 한다. */
 export type GameTeamMode =
-  | "AUCTION"
-  | "SNAKE_DRAFT"
-  | "AUTO_BALANCE"
-  | "MANUAL_TEAM";
+  "AUCTION" | "SNAKE_DRAFT" | "AUTO_BALANCE" | "MANUAL_TEAM";
 
 /** 경기가 끝난 뒤 승부를 가리는 방식 */
 /**
@@ -24,11 +21,7 @@ export type GameTeamMode =
  * 게임이 늘어도 화면 목록은 같아서, 다른 점은 "이 게임에서 여는가"뿐이다.
  */
 export type GameSection =
-  | "tournaments"
-  | "matches"
-  | "ranking"
-  | "guide"
-  | "profile";
+  "tournaments" | "matches" | "ranking" | "guide" | "profile";
 
 export type GameResultShape =
   /** 팀 대 팀 승패 → 대진표 */
@@ -97,8 +90,8 @@ const PUBG: GameDefinition = {
   teamSize: 4,
   // 모드별 정원은 `pubg.ts` 의 모드 정의가 정한다. 여기는 배그 전체에서
   // 나올 수 있는 값의 합집합이다 — 킬내기 8~16, 배틀로얄 32~100.
-  // 전부 4의 배수다. 인게임 스쿼드가 4인이라 나머지가 남으면 안 된다.
-  roomSizes: [8, 12, 16, 32, 40, 48, 64, 80, 100],
+  // 킬내기는 팀 인원(2·3·4)을 고를 수 있어 4·6·9명도 나온다.
+  roomSizes: [4, 6, 8, 9, 12, 16, 32, 40, 48, 64, 80, 100],
   hasPositions: false,
   // 자동 밸런스는 라인별 점수가 아니라 NEXUS 편성 점수로 돈다(뱀 순서 분배).
   teamModes: ["AUCTION", "SNAKE_DRAFT", "AUTO_BALANCE", "MANUAL_TEAM"],
@@ -123,7 +116,9 @@ export function getGame(title: GameTitle): GameDefinition {
 }
 
 /** URL 프리픽스(`lol`, `pubg`)로 게임을 찾는다. 모르는 값이면 null. */
-export function gameFromSlug(slug: string | undefined | null): GameTitle | null {
+export function gameFromSlug(
+  slug: string | undefined | null,
+): GameTitle | null {
   if (!slug) return null;
   const found = GAME_TITLES.find((title) => GAMES[title].slug === slug);
   return found ?? null;
@@ -155,7 +150,9 @@ export function explicitGameFromLocation(
 
 /** 실제로 방을 만들 수 있는 게임만 */
 export function enabledGames(): GameDefinition[] {
-  return GAME_TITLES.map((title) => GAMES[title]).filter((game) => game.enabled);
+  return GAME_TITLES.map((title) => GAMES[title]).filter(
+    (game) => game.enabled,
+  );
 }
 
 /** 방 정원 → 팀 수 */
@@ -198,9 +195,6 @@ export function minDraftParticipants(game: GameTitle = DEFAULT_GAME): number {
 }
 
 /** 이 게임에서 해당 화면을 열었는지 */
-export function isSectionReady(
-  game: GameTitle,
-  section: GameSection,
-): boolean {
+export function isSectionReady(game: GameTitle, section: GameSection): boolean {
   return !GAMES[game].comingSoonSections.includes(section);
 }

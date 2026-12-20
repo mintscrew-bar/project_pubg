@@ -75,6 +75,8 @@ export interface AuctionState {
   skipTeamIds?: string[];
   skipVotesRequired?: number;
   bidIncrement: number;
+  // 팀당 인원 — 킬내기 방은 방장이 고른 인원(듀오 2·3인·스쿼드 4). 화면의 빈 칸 수에 쓴다.
+  teamSize?: number;
   botCaptainIds: string[]; // captain userIds whose usernames match testbot_*
 }
 
@@ -510,7 +512,11 @@ export class AuctionService implements OnModuleInit {
       );
     }
     const numTeams = teamCountForRoster(
-      { gameTitle: room.gameTitle, pubgGameMode: room.pubgGameMode },
+      {
+        gameTitle: room.gameTitle,
+        pubgGameMode: room.pubgGameMode,
+        pubgSquadSize: room.pubgSquadSize,
+      },
       room.participants.length,
     );
 
@@ -592,7 +598,11 @@ export class AuctionService implements OnModuleInit {
     room: any,
   ) {
     const numTeams = teamCountForRoster(
-      { gameTitle: room.gameTitle, pubgGameMode: room.pubgGameMode },
+      {
+        gameTitle: room.gameTitle,
+        pubgGameMode: room.pubgGameMode,
+        pubgSquadSize: room.pubgSquadSize,
+      },
       room.participants.length,
     );
 
@@ -632,6 +642,7 @@ export class AuctionService implements OnModuleInit {
       skipTeamIds: [],
       skipVotesRequired: teams.length,
       bidIncrement: room.minBidIncrement || DEFAULT_BID_INCREMENT,
+      teamSize: teamSizeForRoom(room),
       botCaptainIds,
     };
 
@@ -883,6 +894,7 @@ export class AuctionService implements OnModuleInit {
       skipTeamIds: [],
       skipVotesRequired: teams.length,
       bidIncrement: room.minBidIncrement || DEFAULT_BID_INCREMENT,
+      teamSize: teamSizeForRoom(room),
       botCaptainIds,
     };
 
@@ -924,7 +936,11 @@ export class AuctionService implements OnModuleInit {
       throw new ForbiddenException("Only host can select captains");
 
     const numTeams = teamCountForRoster(
-      { gameTitle: room.gameTitle, pubgGameMode: room.pubgGameMode },
+      {
+        gameTitle: room.gameTitle,
+        pubgGameMode: room.pubgGameMode,
+        pubgSquadSize: room.pubgSquadSize,
+      },
       room.participants.length,
     );
     if (userIds.length !== numTeams) {
@@ -963,6 +979,7 @@ export class AuctionService implements OnModuleInit {
       skipTeamIds: [],
       skipVotesRequired: teams.length,
       bidIncrement: room.minBidIncrement || DEFAULT_BID_INCREMENT,
+      teamSize: teamSizeForRoom(room),
       botCaptainIds,
     };
 
@@ -2056,10 +2073,16 @@ export class AuctionService implements OnModuleInit {
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
       // 팀 정원이 게임별로 갈리므로 게임도 함께 읽는다.
-      select: { minBidIncrement: true, gameTitle: true, maxParticipants: true },
+      select: {
+        minBidIncrement: true,
+        gameTitle: true,
+        pubgGameMode: true,
+        pubgSquadSize: true,
+        maxParticipants: true,
+      },
     });
     const bidIncrement = room?.minBidIncrement || DEFAULT_BID_INCREMENT;
-    const maxTeamSize = teamSizeForRoom(room ?? {});
+    const maxTeamSize = teamSizeForRoom(room ?? { pubgSquadSize: null });
 
     const teams = await this.prisma.team.findMany({
       where: { roomId, captainId: { in: state.botCaptainIds } },

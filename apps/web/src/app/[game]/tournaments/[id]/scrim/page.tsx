@@ -669,7 +669,7 @@ export default function ScrimPage() {
                     : // 이미 기록된 매치가 있으면 "첫 매치를 기다린다"는 말은 틀리다.
                       scrim.rounds.length > 0
                       ? " · 다음 매치 기록을 기다리는 중"
-                      : " · 4명이 같은 스쿼드로 뛴 매치를 자동 기록합니다")}
+                      : " · 팀원 전원이 같은 스쿼드로 뛴 매치를 자동 기록합니다")}
               </p>
               {(collectorEnabled === false || scrim.collectionError) && (
                 <p className="text-xs text-accent-warning">

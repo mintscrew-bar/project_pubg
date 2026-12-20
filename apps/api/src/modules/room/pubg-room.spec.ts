@@ -1,4 +1,5 @@
 import {
+  killMatchRoomSizes,
   DEFAULT_PUBG_GAME_MODE,
   allPubgGameModes,
   getGame,
@@ -7,16 +8,30 @@ import {
   defaultPointRuleForMode,
   defaultPresetKeyForMode,
   getPubgGameMode,
-  isSplitSquadTeam,
+  isSplitSquadTeam as _isSplitSquadTeam,
   isValidPubgRoomSize,
   pubgGameModes,
   pubgRoomTitle,
   stripPubgTitlePrefix,
-  teamCountForRoom,
+  teamCountForRoom as _teamCountForRoom,
   teamCountForRoomSize,
-  teamCountForRoster,
-  teamSizeForRoom,
+  teamCountForRoster as _teamCountForRoster,
+  teamSizeForRoom as _teamSizeForRoom,
 } from "@nexus/types";
+
+// 팀 인원(pubgSquadSize)은 실제 호출부가 빠뜨리지 못하게 필수 키다. 이 파일의
+// 예전 테스트는 대부분 팀 인원을 정하지 않은 방(=null, 스쿼드 4명)을 다루므로
+// 생략하면 null 로 채워 주는 얇은 포장만 둔다.
+type Shape = Parameters<typeof _teamSizeForRoom>[0];
+type LooseShape = Omit<Shape, "pubgSquadSize"> & {
+  pubgSquadSize?: number | null;
+};
+const fill = (room: LooseShape): Shape => ({ pubgSquadSize: null, ...room });
+const teamSizeForRoom = (room: LooseShape) => _teamSizeForRoom(fill(room));
+const teamCountForRoom = (room: LooseShape) => _teamCountForRoom(fill(room));
+const teamCountForRoster = (room: LooseShape, count: number) =>
+  _teamCountForRoster(fill(room), count);
+const isSplitSquadTeam = (room: LooseShape) => _isSplitSquadTeam(fill(room));
 
 describe("배그 경기 모드", () => {
   it("킬내기는 팀마다 4인 스쿼드", () => {
@@ -171,6 +186,33 @@ describe("로비 팀 정원", () => {
     expect(teamSizeForRoom(killMatch(8))).toBe(4);
     expect(teamSizeForRoom(killMatch(12))).toBe(4);
     expect(teamSizeForRoom(killMatch(16))).toBe(4);
+  });
+
+  it("킬내기는 방장이 고른 팀 인원을 따른다 (듀오·3인·스쿼드)", () => {
+    const sized = (pubgSquadSize: number | null, maxParticipants: number) => ({
+      ...killMatch(maxParticipants),
+      pubgSquadSize,
+    });
+    expect(teamSizeForRoom(sized(2, 4))).toBe(2);
+    expect(teamSizeForRoom(sized(3, 9))).toBe(3);
+    expect(teamCountForRoom(sized(3, 9))).toBe(3);
+    expect(teamCountForRoom(sized(2, 8))).toBe(4);
+    // 값이 없거나 이상하면 스쿼드(4명)로 본다 — 예전 방은 전부 null 이다.
+    expect(teamSizeForRoom(sized(null, 8))).toBe(4);
+    expect(teamSizeForRoom(sized(7, 8))).toBe(4);
+  });
+
+  it("킬내기 정원은 팀 인원 × 2~4팀", () => {
+    expect(killMatchRoomSizes(2)).toEqual([4, 6, 8]);
+    expect(killMatchRoomSizes(3)).toEqual([6, 9, 12]);
+    expect(killMatchRoomSizes(4)).toEqual([8, 12, 16]);
+    // 3대3(6명)은 3인 방에서만 열린다.
+    expect(isValidPubgRoomSize(6, "KILL_MATCH", 3)).toBe(true);
+    expect(isValidPubgRoomSize(6, "KILL_MATCH", 4)).toBe(false);
+    expect(isValidPubgRoomSize(9, "KILL_MATCH", 3)).toBe(true);
+    expect(isValidPubgRoomSize(8, "KILL_MATCH", 3)).toBe(false);
+    // 배틀로얄은 팀 인원 설정과 무관하다.
+    expect(isValidPubgRoomSize(8, "BATTLE_ROYALE", 2)).toBe(false);
   });
 
   it("배틀로얄은 정원과 무관하게 4인 스쿼드", () => {

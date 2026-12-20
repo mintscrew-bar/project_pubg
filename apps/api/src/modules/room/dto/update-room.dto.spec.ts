@@ -65,7 +65,10 @@ describe("UpdateRoomDto", () => {
     ["이름이 비어 있음", { name: "" }],
     ["팀 모드가 열거값이 아님", { teamMode: "RANDOM" }],
     ["정원이 문자열 '10' (암묵 변환 방지)", { maxParticipants: "10" }],
-    ["정원 5", { maxParticipants: 5 }],
+    // 듀오 2팀(4명)이 가장 작은 방이라 하한은 4다.
+    ["정원 3", { maxParticipants: 3 }],
+    ["팀 인원 1", { pubgSquadSize: 1 }],
+    ["팀 인원 5", { pubgSquadSize: 5 }],
     ["정원 101", { maxParticipants: 101 }],
     ["allowSpectators 가 문자열 'false'", { allowSpectators: "false" }],
     ["경매 포인트 범위 밖", { startingPoints: 50 }],

@@ -93,11 +93,12 @@ export function LobbyParticipantsList({
       else next.add(teamId);
       return next;
     });
-  // 팀 정원은 게임마다 다르다 — 롤 5인, 배그는 모드와 관계없이 4인 스쿼드
+  // 팀 정원은 게임마다 다르다 — 롤 5인, 배그는 기본 4인 스쿼드(킬내기는 방장이 2~4인 선택)
   // (킬내기 2~4스쿼드, 배틀로얄 8~25스쿼드).
   const teamSize = teamSizeForRoom({
     gameTitle: room.gameTitle,
     pubgGameMode: room.pubgGameMode,
+    pubgSquadSize: room.pubgSquadSize,
     maxParticipants: room.maxParticipants,
   });
   const manualTeams = room.teamMode === "MANUAL_TEAM" ? (room.teams ?? []) : [];

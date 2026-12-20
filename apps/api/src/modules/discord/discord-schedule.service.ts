@@ -72,6 +72,7 @@ export class DiscordScheduleService {
         gameTitle: true,
         // 팀 음성채널 수·정원이 모드에 따라 달라진다(킬내기는 2팀)
         pubgGameMode: true,
+        pubgSquadSize: true,
         // 카테고리 이름에 붙일 스배/카배 태그
         pubgPlatform: true,
         maxParticipants: true,
@@ -268,6 +269,7 @@ export class DiscordScheduleService {
     // 팀 음성채널 수·정원이 게임·모드마다 다르다(롤 5인 / 배그 4인 / 킬내기는 2팀)
     gameTitle: GameTitle;
     pubgGameMode: PubgGameMode | null;
+    pubgSquadSize: number | null;
     pubgPlatform: PubgPlatform | null;
   }): Promise<void> {
     await this.prisma.room.update({
@@ -282,6 +284,7 @@ export class DiscordScheduleService {
         const shape = {
           gameTitle: room.gameTitle,
           pubgGameMode: room.pubgGameMode,
+          pubgSquadSize: room.pubgSquadSize,
           maxParticipants: room.maxParticipants,
         };
         const channels = await this.voiceService.createRoomChannels(

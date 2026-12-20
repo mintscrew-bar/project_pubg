@@ -223,18 +223,20 @@ export class KillMatchCollectorService {
       if (
         started >= scrim.startsAt &&
         started < scrim.cutoffAt &&
-        /^squad(?:-fpp)?$/.test(detail.gameMode)
+        // 듀오 팀은 듀오 큐로도 돈다. 3인·4인 팀은 스쿼드 큐뿐이다.
+        /^(?:squad|duo)(?:-fpp)?$/.test(detail.gameMode)
       ) {
         const rule = isValidPointRule(scrim.pointRule)
           ? scrim.pointRule
           : defaultPointRuleForMode("KILL_MATCH");
         for (const teamId of new Set(state.roster.map((p) => p.teamId))) {
           const members = state.roster.filter((p) => p.teamId === teamId);
-          // 네 계정이 모두 같은 인게임 스쿼드에 있어야 한다. 외부인의 킬을 더하지 않는다.
+          // 팀원 전원이, 팀원끼리만 같은 인게임 팀에 있어야 한다 (듀오 2 · 3인 3 · 스쿼드 4).
+          // 자동 매칭으로 외부인이 섞인 매치는 인원이 달라 걸러진다 — 외부인의 킬을 더하지 않는다.
           const team = detail.teams.find(
             (t) =>
-              t.playerIds.length === 4 &&
-              members.length === 4 &&
+              members.length >= 2 &&
+              t.playerIds.length === members.length &&
               members.every((p) => t.playerIds.includes(p.playerId)),
           );
           if (!team || team.placement < 1) continue;

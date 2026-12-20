@@ -52,6 +52,8 @@ interface RoomCreationData {
   battleRoyaleRounds?: number;
   killMatchDurationMinutes?: number;
   /** 킬내기 목표 점수. null 이면 시간제. */
+  /** 킬내기 팀 인원(2·3·4). 없으면 4인 스쿼드. */
+  pubgSquadSize?: number | null;
   killMatchTargetScore?: number | null;
   gameTitle?: "LOL" | "PUBG";
   /** 배그 방에서만 — 스팀(스배) / 카카오(카배) */

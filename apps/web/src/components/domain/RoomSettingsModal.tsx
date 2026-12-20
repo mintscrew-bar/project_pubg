@@ -36,6 +36,10 @@ import {
   DEFAULT_PUBG_GAME_MODE,
   DEFAULT_SERIES_PRESET,
   isValidPubgRoomSize,
+  KILL_MATCH_SQUAD_SIZES,
+  KILL_MATCH_SQUAD_SIZE_LABELS,
+  type KillMatchSquadSize,
+  normalizeKillMatchSquadSize,
   BATTLE_ROYALE_ROUNDS,
   KILL_MATCH_DURATION_MINUTES,
   KILL_MATCH_TARGET_PRESETS,
@@ -73,6 +77,7 @@ interface RoomSettingsModalProps {
     bracketFormat?: string;
     seriesPreset?: string | null;
     killMatchDurationMinutes?: number;
+    pubgSquadSize?: number | null;
     killMatchTargetScore?: number | null;
     battleRoyaleRounds?: number;
     /** 방이 속한 게임. 팀 인원·정원 선택지가 여기서 갈린다. */
@@ -156,18 +161,22 @@ function RoomSettingsModalInner({
   // 정원 선택지만은 모드를 하나 골라야 만들 수 있다. `roomSizeOptions("PUBG")`
   // 는 모드 전체의 합집합이라 그대로 쓰면 배틀로얄 방에 킬내기 정원
   // (6·8·14·16)이 섞여 나오고, 고르면 서버가 되돌려보낸다.
+  // 킬내기 팀 인원(듀오·3인·스쿼드). 정원 선택지와 팀 수 계산이 이 값을 따라간다.
+  const [squadSize, setSquadSize] = useState<KillMatchSquadSize>(
+    normalizeKillMatchSquadSize(room.pubgSquadSize),
+  );
   const playerOptions = useMemo(() => {
     if (gameTitle !== "PUBG") return roomSizeOptions(gameTitle);
     const mode = pubgGameMode ?? DEFAULT_PUBG_GAME_MODE;
-    if (mode === "KILL_MATCH") return killMatchSizeOptions();
+    if (mode === "KILL_MATCH") return killMatchSizeOptions(squadSize);
     return roomSizeOptions(gameTitle).filter((option) =>
       isValidPubgRoomSize(option.value, mode),
     );
-  }, [gameTitle, pubgGameMode]);
+  }, [gameTitle, pubgGameMode, squadSize]);
   // 매 렌더 새 객체가 되면 effect deps 에 못 넣는다. 값 두 개로 들고 다닌다.
   const teamShape = useMemo(
-    () => ({ gameTitle, pubgGameMode }),
-    [gameTitle, pubgGameMode],
+    () => ({ gameTitle, pubgGameMode, pubgSquadSize: squadSize }),
+    [gameTitle, pubgGameMode, squadSize],
   );
 
   // Basic settings
@@ -318,6 +327,7 @@ function RoomSettingsModalInner({
       String(
         room.killMatchDurationMinutes ?? KILL_MATCH_DURATION_MINUTES.default,
       ) ||
+    squadSize !== normalizeKillMatchSquadSize(room.pubgSquadSize) ||
     killMatchTargetScore !== (room.killMatchTargetScore ?? 0) ||
     battleRoyaleRounds !==
       String(room.battleRoyaleRounds ?? BATTLE_ROYALE_ROUNDS.default);
@@ -343,6 +353,16 @@ function RoomSettingsModalInner({
         teamCountForRoom({ ...teamShape, maxParticipants: value }),
       ),
     );
+  };
+
+  // 팀 인원을 바꾸면 팀 수는 그대로 두고 정원만 새 인원에 맞춘다 (4대4 → 3대3).
+  const handleSquadSizeChange = (size: KillMatchSquadSize) => {
+    const teams = Math.min(
+      4,
+      Math.max(2, Math.round(maxParticipants / squadSize)),
+    );
+    setSquadSize(size);
+    setMaxParticipants(teams * size);
   };
 
   const handleSave = async () => {
@@ -374,7 +394,10 @@ function RoomSettingsModalInner({
         killMatchDurationMinutes: Number(killMatchDurationMinutes),
         // 킬내기 방만 보낸다. 0 은 "목표 없음"이라 null 로 지운다.
         ...(isKillMatchRoom
-          ? { killMatchTargetScore: killMatchTargetScore || null }
+          ? {
+              killMatchTargetScore: killMatchTargetScore || null,
+              pubgSquadSize: squadSize,
+            }
           : {}),
         battleRoyaleRounds: Number(battleRoyaleRounds),
         minBidIncrement,
@@ -443,6 +466,35 @@ function RoomSettingsModalInner({
             </div>
           </div>
 
+          {/* 킬내기 팀 인원 — 듀오·3인·스쿼드. 고르면 아래 정원 선택지가 따라 바뀐다. */}
+          {gameTitle === "PUBG" && isKillMatchRoom && (
+            <div>
+              <p className="mb-2 text-sm font-semibold text-text-primary">
+                팀 인원
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {KILL_MATCH_SQUAD_SIZES.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    aria-pressed={squadSize === size}
+                    onClick={() => handleSquadSizeChange(size)}
+                    className={`whitespace-nowrap rounded-lg border-2 px-2 py-2 text-sm font-semibold transition-all ${
+                      squadSize === size
+                        ? "border-accent-primary bg-accent-primary/10 text-text-primary"
+                        : "border-bg-tertiary text-text-secondary hover:border-bg-elevated"
+                    }`}
+                  >
+                    {KILL_MATCH_SQUAD_SIZE_LABELS[size]}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 break-keep text-xs text-text-tertiary">
+                모인 인원에 맞춰 고르세요. 듀오·3인 팀은 인게임에서 자동 매칭을
+                끄고 팀원끼리만 들어간 매치만 기록됩니다.
+              </p>
+            </div>
+          )}
           {/* 참가 인원 */}
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">

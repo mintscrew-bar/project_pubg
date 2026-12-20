@@ -45,6 +45,11 @@ import {
   formatKillMatchDuration,
   getPubgGameMode,
   isValidPubgRoomSize,
+  KILL_MATCH_SQUAD_SIZES,
+  KILL_MATCH_SQUAD_SIZE_LABELS,
+  type KillMatchSquadSize,
+  DEFAULT_KILL_MATCH_SQUAD_SIZE,
+  pubgRoomSizes,
   pubgGameModes,
   type PubgGameMode,
   type PubgPlatform,
@@ -138,12 +143,15 @@ export function RoomCreationForm({
   // 팀 구성 설명은 게임마다 다르다. 방을 만들 게임 기준으로 고른다 —
   // 이 폼은 경로가 아니라 고른 게임을 따라간다.
   const TEAM_MODES = buildTeamModes(teamModeGuides(gameTitle));
-  // 모드마다 참가 정원 선택지는 다르지만 배그 팀 인원은 항상 4명이다.
+  // 킬내기 팀 인원(듀오·3인·스쿼드). 정원 선택지가 이 값을 따라간다.
+  const [squadSize, setSquadSize] = useState<KillMatchSquadSize>(
+    DEFAULT_KILL_MATCH_SQUAD_SIZE,
+  );
   const playerOptions =
     gameTitle !== "PUBG"
       ? roomSizeOptions(gameTitle)
       : pubgGameMode === "KILL_MATCH"
-        ? killMatchSizeOptions()
+        ? killMatchSizeOptions(squadSize)
         : roomSizeOptions(gameTitle).filter((option) =>
             isValidPubgRoomSize(option.value, pubgGameMode),
           );
@@ -226,6 +234,13 @@ export function RoomCreationForm({
     setSeriesPreset(normalizeSeriesPreset(seriesPreset, nextTeams));
   };
 
+  // 팀 인원을 바꾸면 팀 수는 그대로 두고 정원만 새 인원에 맞춘다 (4대4 → 3대3).
+  const handleSquadSizeChange = (size: KillMatchSquadSize) => {
+    const teams = Math.max(2, Math.round(maxParticipants / squadSize));
+    setSquadSize(size);
+    setMaxParticipants(Math.min(4, teams) * size);
+  };
+
   /**
    * 경기 모드가 바뀌면 정원 선택지가 통째로 달라진다
    * (킬내기는 8·12·16명, 배틀로얄은 32명부터).
@@ -241,7 +256,7 @@ export function RoomCreationForm({
 
   const handlePubgModeChange = (mode: PubgGameMode) => {
     setPubgGameMode(mode);
-    const sizes = getPubgGameMode(mode).roomSizes;
+    const sizes = pubgRoomSizes(mode, squadSize);
     if (!sizes.includes(maxParticipants)) {
       handleParticipantChange(sizes[0] ?? 16);
     }
@@ -281,6 +296,10 @@ export function RoomCreationForm({
       pubgGameMode: gameTitle === "PUBG" ? pubgGameMode : undefined,
       killMatchDurationMinutes,
       // 0(목표 없음)은 보내지 않는다 — 서버 기본값이 시간제다.
+      // 킬내기만 팀 인원을 보낸다
+      ...(gameTitle === "PUBG" && pubgGameMode === "KILL_MATCH"
+        ? { pubgSquadSize: squadSize }
+        : {}),
       killMatchTargetScore:
         gameTitle === "PUBG" &&
         pubgGameMode === "KILL_MATCH" &&
@@ -539,6 +558,35 @@ export function RoomCreationForm({
             )}
           </div>
 
+          {/* 킬내기 팀 인원 — 듀오·3인·스쿼드. 고르면 아래 정원 선택지가 따라 바뀐다. */}
+          {gameTitle === "PUBG" && pubgGameMode === "KILL_MATCH" && (
+            <div>
+              <p className="mb-2 text-sm font-semibold text-text-primary">
+                팀 인원
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {KILL_MATCH_SQUAD_SIZES.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    aria-pressed={squadSize === size}
+                    onClick={() => handleSquadSizeChange(size)}
+                    className={`whitespace-nowrap rounded-lg border-2 px-2 py-2 text-sm font-semibold transition-all ${
+                      squadSize === size
+                        ? "border-accent-primary bg-accent-primary/10 text-text-primary"
+                        : "border-bg-tertiary text-text-secondary hover:border-bg-elevated"
+                    }`}
+                  >
+                    {KILL_MATCH_SQUAD_SIZE_LABELS[size]}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 break-keep text-xs text-text-tertiary">
+                모인 인원에 맞춰 고르세요. 듀오·3인 팀은 인게임에서 자동 매칭을
+                끄고 팀원끼리만 들어간 매치만 기록됩니다.
+              </p>
+            </div>
+          )}
           {/* 참가 인원 */}
           <div data-tour="room-create-size">
             <label className="block text-text-primary text-sm font-semibold mb-3">

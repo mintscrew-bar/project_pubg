@@ -111,6 +111,42 @@ describe("시간제 킬내기 자동 집계", () => {
     await service.tick();
     expect(db.scrimRound.create).not.toHaveBeenCalled();
   });
+  it("3인 팀은 셋이서만 뛴 매치를 집계한다", async () => {
+    const { service, db, scrim } = fixture(startsAt.toISOString(), [
+      "a",
+      "b",
+      "c",
+    ]);
+    scrim.collectorState.roster = scrim.collectorState.roster.slice(0, 3);
+    await service.tick();
+    expect(db.scrimRound.create).toHaveBeenCalled();
+  });
+  it("3인 팀에 자동 매칭으로 한 명이 끼면 집계하지 않는다", async () => {
+    const { service, db, scrim } = fixture(startsAt.toISOString(), [
+      "a",
+      "b",
+      "c",
+      "outsider",
+    ]);
+    scrim.collectorState.roster = scrim.collectorState.roster.slice(0, 3);
+    await service.tick();
+    expect(db.scrimRound.create).not.toHaveBeenCalled();
+  });
+  it("듀오 팀은 듀오 큐 매치도 집계한다", async () => {
+    const { service, db, api, scrim } = fixture(startsAt.toISOString(), [
+      "a",
+      "b",
+    ]);
+    scrim.collectorState.roster = scrim.collectorState.roster.slice(0, 2);
+    api.getMatch.mockResolvedValue({
+      matchId: "match",
+      createdAt: startsAt.toISOString(),
+      gameMode: "duo",
+      teams: [{ playerIds: ["a", "b"], placement: 3, kills: 4, deaths: 2 }],
+    });
+    await service.tick();
+    expect(db.scrimRound.create).toHaveBeenCalled();
+  });
   it("다른 참가자 목록에서 같은 경기 발견 시 중복 생성하지 않는다", async () => {
     const { service, db } = fixture(startsAt.toISOString());
     db.scrimRound.findUnique.mockResolvedValue({ id: "existing" });
@@ -432,13 +468,11 @@ describe("100명 25팀 3판 누적", () => {
         }),
       },
       scrim: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: "s",
-            status: "IN_PROGRESS",
-            totalRounds: 3,
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: "s",
+          status: "IN_PROGRESS",
+          totalRounds: 3,
+        }),
       },
       scrimRound: { findUnique: jest.fn().mockResolvedValue({ id: "round" }) },
       $transaction: jest.fn(),
@@ -464,13 +498,11 @@ describe("100명 25팀 3판 누적", () => {
         }),
       },
       scrim: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: "s",
-            status: "IN_PROGRESS",
-            totalRounds: 3,
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: "s",
+          status: "IN_PROGRESS",
+          totalRounds: 3,
+        }),
       },
       scrimRound: { count: jest.fn().mockResolvedValue(2) },
       $transaction: jest.fn(),

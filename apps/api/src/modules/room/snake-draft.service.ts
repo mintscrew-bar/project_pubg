@@ -24,7 +24,6 @@ import {
   DEFAULT_GAME,
   buildLadderDraw,
   getGame,
-  minDraftParticipants,
   resolveLadderOrder,
   teamCountForRoster,
   teamSizeForRoom,
@@ -461,8 +460,8 @@ export class SnakeDraftService implements OnModuleInit {
       throw new BadRequestException("Room is not in snake draft mode");
     }
 
-    // 팀 인원은 게임별로 다르다(롤 5인, 배그 4인). 2팀이 안 나오면 드래프트를 못 연다.
-    const minPlayers = minDraftParticipants(room.gameTitle);
+    // 팀 인원은 게임·방 설정마다 다르다(롤 5인, 배그 킬내기 2~4인). 2팀이 안 나오면 드래프트를 못 연다.
+    const minPlayers = teamSizeForRoom(room) * 2;
     if (room.participants.length < minPlayers) {
       throw new BadRequestException(
         startBlocked(
@@ -486,7 +485,11 @@ export class SnakeDraftService implements OnModuleInit {
       );
     }
     const numTeams = teamCountForRoster(
-      { gameTitle: room.gameTitle, pubgGameMode: room.pubgGameMode },
+      {
+        gameTitle: room.gameTitle,
+        pubgGameMode: room.pubgGameMode,
+        pubgSquadSize: room.pubgSquadSize,
+      },
       room.participants.length,
     );
 
@@ -677,6 +680,7 @@ export class SnakeDraftService implements OnModuleInit {
       teamSizeForRoom({
         gameTitle: room.gameTitle,
         pubgGameMode: room.pubgGameMode,
+        pubgSquadSize: room.pubgSquadSize,
         maxParticipants: room.maxParticipants,
       }),
     );

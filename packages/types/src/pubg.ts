@@ -85,7 +85,7 @@ const MODE_DEFINITIONS: Record<PubgGameMode, PubgGameModeDefinition> = {
     mode: "KILL_MATCH",
     label: "킬내기",
     description:
-      "4인 스쿼드로 제한시간 동안 플레이합니다. 시간 안에 시작한 경기의 킬 +1 · 사망 −3 · 치킨 +8을 누적합니다.",
+      "스쿼드(듀오·3인도 가능)로 제한시간 동안 플레이합니다. 시간 안에 시작한 경기의 킬 +1 · 사망 −3 · 치킨 +8을 누적합니다.",
     // 4인 스쿼드 2~4팀.
     roomSizes: [8, 12, 16],
     resultShape: "POINT_LEADERBOARD",
@@ -192,12 +192,54 @@ export function isSelectablePubgGameMode(mode: PubgGameMode): boolean {
   return MODE_DEFINITIONS[mode].selectable;
 }
 
-/** 이 모드에서 고를 수 있는 정원인지 */
+/**
+ * 킬내기 팀 인원 선택지 — 듀오(2) · 3인 · 스쿼드(4).
+ *
+ * 실제 킬내기는 모인 인원에 맞춰 2대2·3대3·4대4로 연다. 4인 고정이면
+ * 6명이 모였을 때 방을 열 방법이 없었다. 인게임에서 3인·2인 팀은
+ * 스쿼드 큐를 자동 매칭 없이 돌거나 듀오 큐를 돈다.
+ * 배틀로얄 내전은 커스텀 매치 스쿼드 단위라 4인 그대로다.
+ */
+export const KILL_MATCH_SQUAD_SIZES = [2, 3, 4] as const;
+export type KillMatchSquadSize = (typeof KILL_MATCH_SQUAD_SIZES)[number];
+export const DEFAULT_KILL_MATCH_SQUAD_SIZE: KillMatchSquadSize = 4;
+/** 킬내기 팀 수 범위. 5팀부터는 배틀로얄 내전이 맞는 형식이다. */
+export const KILL_MATCH_TEAM_COUNTS = [2, 3, 4] as const;
+export const KILL_MATCH_SQUAD_SIZE_LABELS: Record<KillMatchSquadSize, string> =
+  { 2: "듀오 (2명)", 3: "3인", 4: "스쿼드 (4명)" };
+
+/** 저장된 값을 팀 인원으로 정규화한다. 비었거나 범위 밖이면 4인. */
+export function normalizeKillMatchSquadSize(
+  value?: number | null,
+): KillMatchSquadSize {
+  return (KILL_MATCH_SQUAD_SIZES as readonly number[]).includes(value ?? 0)
+    ? (value as KillMatchSquadSize)
+    : DEFAULT_KILL_MATCH_SQUAD_SIZE;
+}
+
+/** 이 팀 인원으로 고를 수 있는 킬내기 정원 (2~4팀) */
+export function killMatchRoomSizes(squadSize?: number | null): number[] {
+  const size = normalizeKillMatchSquadSize(squadSize);
+  return KILL_MATCH_TEAM_COUNTS.map((teams) => teams * size);
+}
+
+/** 이 모드(와 팀 인원)에서 고를 수 있는 정원 목록 */
+export function pubgRoomSizes(
+  mode: PubgGameMode,
+  squadSize?: number | null,
+): readonly number[] {
+  return mode === "KILL_MATCH"
+    ? killMatchRoomSizes(squadSize)
+    : MODE_DEFINITIONS[mode].roomSizes;
+}
+
+/** 이 모드에서 고를 수 있는 정원인지. 킬내기는 팀 인원에 따라 정원표가 달라진다. */
 export function isValidPubgRoomSize(
   maxParticipants: number,
   mode: PubgGameMode,
+  squadSize?: number | null,
 ): boolean {
-  return MODE_DEFINITIONS[mode].roomSizes.includes(maxParticipants);
+  return pubgRoomSizes(mode, squadSize).includes(maxParticipants);
 }
 
 /**
@@ -229,15 +271,25 @@ export interface RoomTeamShape {
   /** 없으면 기본 게임으로 본다 — 게임 축이 생기기 전 데이터가 남아 있다. */
   gameTitle?: GameTitle | null;
   pubgGameMode?: PubgGameMode | null;
+  /**
+   * 킬내기 팀 인원(2·3·4). 없으면 4인 스쿼드.
+   *
+   * 일부러 필수 키다(값은 비어도 된다). 선택 키로 두면 방을 `select` 로 읽으면서
+   * 이 칸을 빠뜨려도 타입이 통과해, 3인 방이 조용히 4인으로 계산된다.
+   */
+  pubgSquadSize: number | null | undefined;
   maxParticipants?: number | null;
 }
 
 /**
  * 이 방의 한 팀 인원.
  *
- * 배그는 모드와 관계없이 4인 스쿼드다.
+ * 배그는 4인 스쿼드가 기본이고, 킬내기만 방장이 2·3·4명 중에 고른다.
  */
 export function teamSizeForRoom(room: RoomTeamShape): number {
+  // 킬내기만 팀 인원을 고를 수 있다(듀오·3인·스쿼드).
+  if (room.gameTitle === "PUBG" && room.pubgGameMode === "KILL_MATCH")
+    return normalizeKillMatchSquadSize(room.pubgSquadSize);
   return GAMES[room.gameTitle ?? DEFAULT_GAME].teamSize;
 }
 
@@ -248,10 +300,7 @@ export function teamSizeForRoom(room: RoomTeamShape): number {
  * 묻는 자리에서 쓴다.
  */
 export function teamCountForRoom(room: RoomTeamShape): number {
-  return Math.floor(
-    (room.maxParticipants ?? 0) /
-      GAMES[room.gameTitle ?? DEFAULT_GAME].teamSize,
-  );
+  return Math.floor((room.maxParticipants ?? 0) / teamSizeForRoom(room));
 }
 
 /**
@@ -265,12 +314,7 @@ export function teamCountForRoster(
   room: RoomTeamShape,
   participantCount: number,
 ): number {
-  return Math.max(
-    2,
-    Math.floor(
-      participantCount / GAMES[room.gameTitle ?? DEFAULT_GAME].teamSize,
-    ),
-  );
+  return Math.max(2, Math.floor(participantCount / teamSizeForRoom(room)));
 }
 
 /**

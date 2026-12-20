@@ -1,4 +1,9 @@
-import { GAMES, getPubgGameMode, type GameTitle } from "@nexus/types";
+import {
+  GAMES,
+  killMatchRoomSizes,
+  normalizeKillMatchSquadSize,
+  type GameTitle,
+} from "@nexus/types";
 
 /** 방 정원 선택지 한 칸 */
 export interface RoomSizeOption {
@@ -83,15 +88,24 @@ function generatedOptions(game: GameTitle): RoomSizeOption[] {
 /**
  * 킬내기 정원 선택지.
  *
- * 4인 스쿼드 단위로 팀 수를 늘린다.
+ * 방장이 고른 팀 인원(듀오 2 · 3인 · 스쿼드 4) 단위로 팀 수(2~4팀)를 늘린다.
+ * 3인이면 6·9·12명, 듀오면 4·6·8명이 나온다.
  */
-export function killMatchSizeOptions(): RoomSizeOption[] {
-  return getPubgGameMode("KILL_MATCH").roomSizes.map((value) => {
+export function killMatchSizeOptions(
+  squadSize?: number | null,
+): RoomSizeOption[] {
+  const size = normalizeKillMatchSquadSize(squadSize);
+  return killMatchRoomSizes(size).map((value) => {
+    const teams = value / size;
     return {
       value,
       label: `${value}명`,
-      description: `${value / 4}팀 · 4인 스쿼드`,
-      teams: value / 4,
+      // 2팀이면 "3 대 3" 처럼 읽히는 게 가장 익숙하다
+      description:
+        teams === 2
+          ? `${size} 대 ${size}`
+          : `${teams}팀 · ${size === 4 ? "스쿼드" : size === 2 ? "듀오" : "3인"}`,
+      teams,
       format: "시간제 · 킬 · 사망 · 치킨 누적",
       supportsDE: false,
     };

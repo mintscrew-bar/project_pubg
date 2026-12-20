@@ -675,7 +675,7 @@ export default function AuctionRoomPage() {
               teams={sortedTeamsForLayout}
               currentUserId={user?.id}
               auctionState={auctionState}
-              teamSize={GAMES[game].teamSize}
+              teamSize={auctionState?.teamSize ?? GAMES[game].teamSize}
             />
           }
           chat={
@@ -705,7 +705,7 @@ export default function AuctionRoomPage() {
               className="flex-1"
               onVoteItemSkip={requestFold}
               isVotingItemSkip={isVotingItemSkip}
-              teamSize={GAMES[game].teamSize}
+              teamSize={auctionState?.teamSize ?? GAMES[game].teamSize}
             />
           }
         />
@@ -722,7 +722,7 @@ export default function AuctionRoomPage() {
               disabled={!isConnected}
               bidHistory={bidHistory}
               hideBidPanel
-              teamSize={GAMES[game].teamSize}
+              teamSize={auctionState?.teamSize ?? GAMES[game].teamSize}
             />
           )}
           {mobileTab === "players" && (
@@ -819,7 +819,10 @@ function MobileBidPanel({
   const memberCount = myTeam.members?.length ?? 0;
   // 팀 정원은 게임마다 다르다(롤 5인 · 배그 4인 스쿼드).
   // 5로 박아 두면 배그 팀이 있지도 않은 다섯 번째 자리 몫까지 예산을 남긴다.
-  const slotsNeeded = Math.max(0, GAMES[game].teamSize - memberCount);
+  const slotsNeeded = Math.max(
+    0,
+    (auctionState?.teamSize ?? GAMES[game].teamSize) - memberCount,
+  );
   const reserveAmount = Math.max(0, (slotsNeeded - 1) * bidIncrement);
   const budget = myTeam.remainingGold ?? myTeam.remainingBudget ?? 0;
   const availableBudget = Math.max(0, budget - reserveAmount);

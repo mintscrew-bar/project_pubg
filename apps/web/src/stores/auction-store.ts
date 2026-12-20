@@ -42,6 +42,8 @@ interface AuctionState {
   skipTeamIds: string[];
   skipVotesRequired: number;
   bidIncrement: number;
+  // 팀당 인원(서버가 방 설정에서 계산). 예전 상태에는 없을 수 있다.
+  teamSize?: number;
   status: 'WAITING' | 'IN_PROGRESS' | 'COMPLETED';
 }
 
@@ -157,6 +159,7 @@ function normalizeAuctionState(rawState: any, players: Player[]): AuctionState |
     skipTeamIds: Array.isArray(rawState.skipTeamIds) ? rawState.skipTeamIds : [],
     skipVotesRequired: typeof rawState.skipVotesRequired === 'number' ? rawState.skipVotesRequired : 0,
     bidIncrement: typeof rawState.bidIncrement === 'number' ? rawState.bidIncrement : 50,
+    teamSize: typeof rawState.teamSize === 'number' ? rawState.teamSize : undefined,
     status: rawState.status ?? 'IN_PROGRESS',
   };
 }

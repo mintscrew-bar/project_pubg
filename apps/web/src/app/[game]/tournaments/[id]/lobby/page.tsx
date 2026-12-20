@@ -13,7 +13,9 @@ import {
   getPubgGameMode,
   getRoomStagePath,
   getTeamModeStagePath,
-  minDraftParticipants,
+  teamSizeForRoom,
+  KILL_MATCH_SQUAD_SIZE_LABELS,
+  normalizeKillMatchSquadSize,
   pubgRoomTitle,
   type GameTitle,
 } from "@nexus/types";
@@ -671,10 +673,21 @@ export default function TournamentLobbyPage() {
   // 보내서, 롤 문구를 그대로 쓰면 킬내기 로비에 「싱글 엘리미네이션」이 떴다.
   // 배그는 경기 모드와 진행시간·판 수를 보여준다.
   const isPubgRoom = room.gameTitle === "PUBG";
+  // 팀당 인원 — 킬내기 방은 방장이 고른 인원(듀오 2·3인·스쿼드 4), 그 밖은 게임 기본값.
+  const roomTeamSize = teamSizeForRoom({
+    gameTitle: room.gameTitle,
+    pubgGameMode: room.pubgGameMode,
+    pubgSquadSize: room.pubgSquadSize,
+  });
   const pubgModeLabel =
     isPubgRoom && room.pubgGameMode
       ? room.pubgGameMode === "KILL_MATCH"
-        ? `${getPubgGameMode("KILL_MATCH").label} · ${formatKillMatchDuration(
+        ? `${getPubgGameMode("KILL_MATCH").label} · ${
+            // 팀 인원도 함께 — "킬내기 · 3인 · 1시간"
+            KILL_MATCH_SQUAD_SIZE_LABELS[
+              normalizeKillMatchSquadSize(room.pubgSquadSize)
+            ].replace(/ \(.*\)$/, "")
+          } · ${formatKillMatchDuration(
             room.killMatchDurationMinutes ??
               KILL_MATCH_DURATION_MINUTES.default,
           )}${
@@ -752,13 +765,13 @@ export default function TournamentLobbyPage() {
       room.teams!.every(
         (team: any) =>
           players.filter((player: any) => player.teamId === team.id).length ===
-          roomGame.teamSize,
+          roomTeamSize,
       ));
   const minStartPlayers =
     room.teamMode === "AUCTION"
       ? 4
       : room.teamMode === "SNAKE_DRAFT"
-        ? minDraftParticipants(roomGame.title)
+        ? roomTeamSize * 2
         : 2;
   const hasMinimumPlayers = totalPlayers >= minStartPlayers;
   const canStart =
@@ -780,7 +793,7 @@ export default function TournamentLobbyPage() {
       : !allPlayersAssigned
         ? "모든 플레이어가 팀을 선택해야 합니다."
         : !manualTeamsFilled
-          ? `각 팀에 ${roomGame.teamSize}명씩 배정해야 합니다.`
+          ? `각 팀에 ${roomTeamSize}명씩 배정해야 합니다.`
           : !allPlayersReady
             ? "모든 플레이어가 준비해야 합니다."
             : hasDiscordVoice && !allInVoice
@@ -806,13 +819,13 @@ export default function TournamentLobbyPage() {
             id: "teams",
             label: "팀 선택",
             value: allPlayersAssigned
-              ? `팀당 ${roomGame.teamSize}명 확인`
+              ? `팀당 ${roomTeamSize}명 확인`
               : "미선택 참가자 있음",
             complete: allPlayersAssigned && manualTeamsFilled,
             detail: !allPlayersAssigned
               ? "모든 참가자가 원하는 팀을 먼저 선택해야 합니다."
               : !manualTeamsFilled
-                ? `각 팀을 ${roomGame.teamSize}명씩 채워주세요.`
+                ? `각 팀을 ${roomTeamSize}명씩 채워주세요.`
                 : "모든 팀의 인원이 맞습니다.",
           },
         ]

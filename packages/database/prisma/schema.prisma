@@ -515,6 +515,8 @@ model ChampionPreference {
 model Room {
   killMatchDurationMinutes Int     @default(60)
   /// 킬내기 목표 점수. 먼저 넘긴 팀이 이긴다. null 이면 시간제(시간 끝날 때 총점).
+  /// 킬내기 팀 인원(2·3·4). 비어 있으면 4인 스쿼드.
+  pubgSquadSize Int?
   killMatchTargetScore     Int?
   battleRoyaleRounds       Int     @default(3)
   /// 이 방의 모집 공지를 연동된 다른 서버에도 보낼지.

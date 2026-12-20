@@ -23,6 +23,7 @@ import {
   type ScrimLeaderboardRow,
   KILL_MATCH_DURATION_MINUTES,
   formatKillMatchDuration,
+  teamSizeForRoom,
 } from "@nexus/types";
 import { Inject, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
@@ -169,12 +170,14 @@ export class ScrimService implements OnModuleInit {
       where: { roomId },
       include: { _count: { select: { members: true } } },
     });
+    // 팀 인원은 방마다 다르다 — 킬내기는 듀오·3인·스쿼드 중 방장이 고른 값.
+    const teamSize = teamSizeForRoom(room);
     if (
-      teamSizes.length * 4 !== room.maxParticipants ||
-      teamSizes.some((team) => team._count.members !== 4)
+      teamSizes.length * teamSize !== room.maxParticipants ||
+      teamSizes.some((team) => team._count.members !== teamSize)
     ) {
       throw new BadRequestException(
-        "방 정원에 맞게 모든 팀을 4명씩 채운 뒤 시작해주세요.",
+        `방 정원에 맞게 모든 팀을 ${teamSize}명씩 채운 뒤 시작해주세요.`,
       );
     }
 
@@ -211,9 +214,12 @@ export class ScrimService implements OnModuleInit {
           },
         },
       });
-      if (teams.length < 2 || teams.some((team) => team.members.length !== 4)) {
+      if (
+        teams.length < 2 ||
+        teams.some((team) => team.members.length !== teamSize)
+      ) {
         throw new BadRequestException(
-          "모든 팀을 4인 스쿼드로 편성한 뒤 시작해주세요.",
+          `모든 팀을 ${teamSize}명으로 편성한 뒤 시작해주세요.`,
         );
       }
       const roster: KillMatchCollectionState["roster"] = [];

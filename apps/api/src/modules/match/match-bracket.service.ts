@@ -74,6 +74,7 @@ export class MatchBracketService {
         // 팀 인원·역할 선택 유무가 게임과 모드마다 다르다
         gameTitle: true,
         pubgGameMode: true,
+        pubgSquadSize: true,
         maxParticipants: true,
         bracketFormat: true,
         seriesPreset: true,
@@ -167,6 +168,7 @@ export class MatchBracketService {
     const expectedTeamSize = teamSizeForRoom({
       gameTitle: room.gameTitle ?? GameTitle.LOL,
       pubgGameMode: room.pubgGameMode,
+      pubgSquadSize: room.pubgSquadSize,
       maxParticipants: room.maxParticipants,
     });
     for (const team of room.teams) {

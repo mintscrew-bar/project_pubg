@@ -236,6 +236,7 @@ export {
 } from "./stats-utils";
 
 export type { ConfidenceLevel } from "./stats-utils";
+export type { KillMatchSquadSize } from "./pubg";
 
 export { getDoubleElimFeeders, FEEDER_SOURCE_LABEL } from "./bracket-topology";
 
@@ -293,6 +294,13 @@ export {
   pubgRoomTitle,
   stripPubgTitlePrefix,
   teamSizeForRoom,
+  KILL_MATCH_SQUAD_SIZES,
+  DEFAULT_KILL_MATCH_SQUAD_SIZE,
+  KILL_MATCH_TEAM_COUNTS,
+  KILL_MATCH_SQUAD_SIZE_LABELS,
+  normalizeKillMatchSquadSize,
+  killMatchRoomSizes,
+  pubgRoomSizes,
   teamCountForRoom,
   teamCountForRoster,
   isSplitSquadTeam,

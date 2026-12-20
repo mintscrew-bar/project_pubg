@@ -269,6 +269,7 @@ export class ScrimCollectorService {
     const splitSquad = isSplitSquadTeam({
       gameTitle: "PUBG",
       pubgGameMode: room.pubgGameMode,
+      pubgSquadSize: room.pubgSquadSize,
       maxParticipants: room.maxParticipants,
     });
 

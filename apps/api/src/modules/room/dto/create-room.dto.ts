@@ -77,11 +77,18 @@ export class CreateRoomDto {
   @IsEnum(PubgGameMode)
   pubgGameMode?: PubgGameMode;
 
+  /** 킬내기 팀 인원(2·3·4). 안 보내면 4인 스쿼드. 값 검증은 서비스가 한다. */
+  @IsOptional()
+  @IsInt()
+  @Min(2)
+  @Max(4)
+  pubgSquadSize?: number;
+
   @IsInt()
   // 게임·모드마다 정원이 다르다. 실제 검증은 정원표(`isValidRoomSize` /
   // `isValidPubgRoomSize`)가 하고 여기서는 범위만 막는다.
-  // 가장 작은 방은 배그 킬내기 2스쿼드(8명), 가장 큰 방은 배틀로얄 100명이다.
-  @Min(8, { message: "최소 8명 이상이어야 합니다." })
+  // 가장 작은 방은 배그 킬내기 듀오 2팀(4명), 가장 큰 방은 배틀로얄 100명이다.
+  @Min(4, { message: "최소 4명 이상이어야 합니다." })
   // 인게임 커스텀 매치 정원 한계가 100명이다. 실제 검증은 게임·모드별
   // 정원표가 하고, 여기서는 상한만 막는다.
   @Max(100, { message: "정원이 너무 많습니다." })

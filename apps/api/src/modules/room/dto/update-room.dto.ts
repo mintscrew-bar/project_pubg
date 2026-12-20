@@ -51,7 +51,7 @@ export class UpdateRoomDto {
   @IsOptional()
   @IsInt()
   // 실제 정원표 검증은 서비스가 게임·모드별로 한다. 여기서는 범위만 막는다.
-  @Min(6, { message: "최소 6명 이상이어야 합니다." })
+  @Min(4, { message: "최소 4명 이상이어야 합니다." })
   @Max(100, { message: "정원이 너무 많습니다." })
   maxParticipants?: number;
 
@@ -82,6 +82,14 @@ export class UpdateRoomDto {
   @Min(KILL_MATCH_DURATION_MINUTES.min)
   @Max(KILL_MATCH_DURATION_MINUTES.max)
   killMatchDurationMinutes?: number;
+
+  /** 킬내기 팀 인원(2·3·4). 정원표가 따라 바뀐다. */
+  @KeepRaw()
+  @IsOptional()
+  @IsInt()
+  @Min(2)
+  @Max(4)
+  pubgSquadSize?: number;
 
   /** 킬내기 목표 점수. null 을 보내면 목표 없음(시간제)으로 되돌린다. */
   @KeepRaw()

@@ -89,6 +89,8 @@ export interface Room {
   // 다전제 프리셋 (@nexus/types의 SeriesPreset 키)
   seriesPreset?: string | null;
   killMatchDurationMinutes?: number;
+  /** 킬내기 팀 인원(2·3·4). 없으면 4인 스쿼드. */
+  pubgSquadSize?: number | null;
   /** 킬내기 목표 점수. null 이면 시간제. */
   killMatchTargetScore?: number | null;
   battleRoyaleRounds?: number;
@@ -131,6 +133,8 @@ export interface RoomSettingsDto {
   // 다전제 프리셋
   seriesPreset?: string;
   killMatchDurationMinutes?: number;
+  /** 킬내기 팀 인원(2·3·4). 없으면 4인 스쿼드. */
+  pubgSquadSize?: number | null;
   /** 킬내기 목표 점수. null 이면 시간제. */
   killMatchTargetScore?: number | null;
   battleRoyaleRounds?: number;

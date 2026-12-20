@@ -32,6 +32,9 @@ import {
   teamSizeForRoom,
   squadCountForRoom,
   isValidRoomSize,
+  KILL_MATCH_SQUAD_SIZES,
+  normalizeKillMatchSquadSize,
+  pubgRoomSizes,
   getGame,
   getPubgGameMode,
   isSelectablePubgGameMode,
@@ -66,6 +69,7 @@ const MAX_SCHEDULE_DAYS_AHEAD = 14;
 export interface CreateRoomDto {
   killMatchDurationMinutes?: number;
   killMatchTargetScore?: number | null;
+  pubgSquadSize?: number;
   battleRoyaleRounds?: number;
   name: string;
   password?: string;
@@ -246,13 +250,16 @@ export class RoomService {
     roomId: string,
     hostId: string,
     maxParticipants: number,
-    gameTitle: GameTitleValue = GameTitle.LOL,
-    pubgGameMode: PubgGameMode | null = null,
+    gameTitle: GameTitleValue,
+    pubgGameMode: PubgGameMode | null,
+    // 기본값을 두지 않는다 — 빠뜨리면 3인 9명 방에 팀이 2개만 생긴다.
+    pubgSquadSize: number | null,
   ) {
     // 킬내기는 정원과 무관하게 2팀이라 게임 기본 팀 인원으로 나누면 안 된다.
     const numTeams = teamCountForRoom({
       gameTitle,
       pubgGameMode,
+      pubgSquadSize,
       maxParticipants,
     });
     for (let index = 0; index < numTeams; index++) {
@@ -1110,6 +1117,7 @@ export class RoomService {
     // 배그는 어느 플랫폼에서 하는지와 어떤 경기를 하는지가 방마다 확정돼야 한다.
     // 스배 방에 카배 사람이 들어와도 같이 못 하고, 킬내기와 배틀로얄은 정원부터 다르다.
     let pubgGameMode: PubgGameMode | null = null;
+    let pubgSquadSize: number | null = null;
     if (gameTitle === GameTitle.PUBG) {
       if (!dto.pubgPlatform) {
         throw new BadRequestException(
@@ -1125,9 +1133,23 @@ export class RoomService {
           `${modeDef.label}는 지금 열 수 없는 경기 모드입니다.`,
         );
       }
-      if (!isValidPubgRoomSize(dto.maxParticipants, mode)) {
+      // 킬내기만 팀 인원(듀오·3인·스쿼드)을 고른다. 정원표가 팀 인원에 따라 달라진다.
+      if (mode === "KILL_MATCH") {
+        if (
+          dto.pubgSquadSize !== undefined &&
+          !(KILL_MATCH_SQUAD_SIZES as readonly number[]).includes(
+            dto.pubgSquadSize,
+          )
+        ) {
+          throw new BadRequestException(
+            `팀 인원은 ${KILL_MATCH_SQUAD_SIZES.join(", ")}명 중에서 골라주세요.`,
+          );
+        }
+        pubgSquadSize = normalizeKillMatchSquadSize(dto.pubgSquadSize);
+      }
+      if (!isValidPubgRoomSize(dto.maxParticipants, mode, pubgSquadSize)) {
         throw new BadRequestException(
-          `${modeDef.label} 정원은 ${modeDef.roomSizes.join(", ")}명 중에서 골라주세요.`,
+          `${modeDef.label} 정원은 ${pubgRoomSizes(mode, pubgSquadSize).join(", ")}명 중에서 골라주세요.`,
         );
       }
       if (!modeDef.teamModes.includes(dto.teamMode as never)) {
@@ -1223,6 +1245,7 @@ export class RoomService {
               dto.killMatchDurationMinutes ??
               KILL_MATCH_DURATION_MINUTES.default,
             // 목표 점수는 킬내기에만 뜻이 있다. 다른 모드에 남겨 두면 나중에 모드를 바꿨을 때 섞인다.
+            pubgSquadSize,
             killMatchTargetScore:
               gameTitle === GameTitle.PUBG && pubgGameMode === "KILL_MATCH"
                 ? (dto.killMatchTargetScore ?? null)
@@ -1243,6 +1266,7 @@ export class RoomService {
               teamCountForRoom({
                 gameTitle,
                 pubgGameMode,
+                pubgSquadSize,
                 maxParticipants: dto.maxParticipants,
               }),
             ),
@@ -1287,6 +1311,7 @@ export class RoomService {
             dto.maxParticipants,
             gameTitle,
             pubgGameMode,
+            pubgSquadSize,
           );
         }
 
@@ -1307,6 +1332,7 @@ export class RoomService {
         const numTeams = teamCountForRoom({
           gameTitle,
           pubgGameMode,
+          pubgSquadSize,
           maxParticipants: dto.maxParticipants,
         });
 
@@ -1321,12 +1347,14 @@ export class RoomService {
             teamSize: teamSizeForRoom({
               gameTitle,
               pubgGameMode,
+              pubgSquadSize,
               maxParticipants: dto.maxParticipants,
             }),
             // 깐부킬내기는 한 팀이 인게임 4인 스쿼드 둘로 갈라져 들어간다.
             squadsPerTeam: squadCountForRoom({
               gameTitle,
               pubgGameMode,
+              pubgSquadSize,
               maxParticipants: dto.maxParticipants,
             }),
             maxParticipants: dto.maxParticipants,
@@ -2664,6 +2692,36 @@ export class RoomService {
       data.name = updates.name;
     }
 
+    // 킬내기 팀 인원(듀오·3인·스쿼드). 정원표가 따라 바뀌므로 정원 검증보다 먼저 정한다.
+    const isKillMatchRoom =
+      room.gameTitle === GameTitle.PUBG && room.pubgGameMode === "KILL_MATCH";
+    let nextSquadSize: number | null = room.pubgSquadSize;
+    if (updates.pubgSquadSize !== undefined && isKillMatchRoom) {
+      if (
+        !(KILL_MATCH_SQUAD_SIZES as readonly number[]).includes(
+          updates.pubgSquadSize,
+        )
+      ) {
+        throw new BadRequestException(
+          `팀 인원은 ${KILL_MATCH_SQUAD_SIZES.join(", ")}명 중에서 골라주세요.`,
+        );
+      }
+      nextSquadSize = updates.pubgSquadSize;
+      data.pubgSquadSize = nextSquadSize;
+      // 팀 인원만 바꾸고 정원을 안 보냈다면 지금 정원이 새 팀 인원과 맞아야 한다.
+      if (
+        !updates.maxParticipants &&
+        !isValidPubgRoomSize(room.maxParticipants, "KILL_MATCH", nextSquadSize)
+      ) {
+        throw new BadRequestException(
+          `팀 인원 ${nextSquadSize}명이면 정원은 ${pubgRoomSizes("KILL_MATCH", nextSquadSize).join(", ")}명 중에서 골라주세요.`,
+        );
+      }
+    }
+    const squadSizeChanged =
+      normalizeKillMatchSquadSize(nextSquadSize) !==
+      normalizeKillMatchSquadSize(room.pubgSquadSize);
+
     if (updates.maxParticipants) {
       // 정원표는 게임·모드마다 다르다. 롤 값을 박아 두면 배그 방은 정원을
       // 아예 못 바꾼다 — 40만 통과하는데 그 40은 킬내기 정원표에 없는 값이다.
@@ -2673,9 +2731,11 @@ export class RoomService {
         const mode = (room.pubgGameMode ??
           DEFAULT_PUBG_GAME_MODE) as PubgGameMode;
         const modeDef = getPubgGameMode(mode);
-        if (!isValidPubgRoomSize(updates.maxParticipants, mode)) {
+        if (
+          !isValidPubgRoomSize(updates.maxParticipants, mode, nextSquadSize)
+        ) {
           throw new BadRequestException(
-            `${modeDef.label} 정원은 ${modeDef.roomSizes.join(", ")}명 중에서 골라주세요.`,
+            `${modeDef.label} 정원은 ${pubgRoomSizes(mode, nextSquadSize).join(", ")}명 중에서 골라주세요.`,
           );
         }
       } else if (!isValidRoomSize(updates.maxParticipants, roomGame)) {
@@ -2741,13 +2801,15 @@ export class RoomService {
     const nextMaxParticipants = updates.maxParticipants ?? room.maxParticipants;
     if (
       updates.seriesPreset !== undefined ||
-      updates.maxParticipants !== undefined
+      updates.maxParticipants !== undefined ||
+      squadSizeChanged
     ) {
       data.seriesPreset = normalizeSeriesPreset(
         updates.seriesPreset ?? room.seriesPreset,
         teamCountForRoom({
           gameTitle: room.gameTitle,
           pubgGameMode: room.pubgGameMode,
+          pubgSquadSize: nextSquadSize,
           maxParticipants: nextMaxParticipants,
         }),
       );
@@ -2764,7 +2826,9 @@ export class RoomService {
         nextTeamMode === TeamMode.MANUAL_TEAM) &&
       ((updates.teamMode !== undefined && updates.teamMode !== room.teamMode) ||
         (updates.maxParticipants !== undefined &&
-          updates.maxParticipants !== room.maxParticipants));
+          updates.maxParticipants !== room.maxParticipants) ||
+        // 팀 인원이 바뀌면 팀 수·팀 정원이 달라져 슬롯을 다시 만든다
+        squadSizeChanged);
 
     if (manualSetupChanged) {
       await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -2777,6 +2841,7 @@ export class RoomService {
             updates.maxParticipants ?? room.maxParticipants,
             room.gameTitle,
             room.pubgGameMode,
+            nextSquadSize,
           );
         }
       });
@@ -2785,11 +2850,12 @@ export class RoomService {
     // Discord 봇 채널 동기화
     if (this.discordVoiceService) {
       // 인원 변경 → 팀 채널 수 조정
-      if (updates.maxParticipants) {
+      if (updates.maxParticipants || squadSizeChanged) {
         const nextShape = {
           gameTitle: room.gameTitle,
           pubgGameMode: room.pubgGameMode,
-          maxParticipants: updates.maxParticipants,
+          pubgSquadSize: nextSquadSize,
+          maxParticipants: nextMaxParticipants,
         };
         const newNumTeams = teamCountForRoom(nextShape);
         this.discordVoiceService
@@ -3086,6 +3152,7 @@ export class RoomService {
     const teamCount = teamCountForRoom({
       gameTitle: room.gameTitle,
       pubgGameMode: room.pubgGameMode,
+      pubgSquadSize: room.pubgSquadSize,
       maxParticipants: room.maxParticipants,
     });
 
@@ -3115,6 +3182,7 @@ export class RoomService {
       teamSize: teamSizeForRoom({
         gameTitle: room.gameTitle,
         pubgGameMode: room.pubgGameMode,
+        pubgSquadSize: room.pubgSquadSize,
       }),
       pins,
       previous: previous.length > 0 ? previous : undefined,
@@ -3253,6 +3321,7 @@ export class RoomService {
     const configuredTeamCount = teamCountForRoom({
       gameTitle: room.gameTitle,
       pubgGameMode: room.pubgGameMode,
+      pubgSquadSize: room.pubgSquadSize,
       maxParticipants: room.maxParticipants,
     });
     const teamCount = configuredTeamCount;
@@ -3996,6 +4065,7 @@ export class RoomService {
           room.maxParticipants,
           room.gameTitle,
           room.pubgGameMode,
+          room.pubgSquadSize,
         );
       }
 
@@ -4243,6 +4313,7 @@ export class RoomService {
           room.maxParticipants,
           room.gameTitle,
           room.pubgGameMode,
+          room.pubgSquadSize,
         );
       }
 
@@ -4386,6 +4457,7 @@ export class RoomService {
           room.maxParticipants,
           room.gameTitle,
           room.pubgGameMode,
+          room.pubgSquadSize,
         );
       }
 
