@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ScrimProgressChart } from "./_components/ScrimProgressChart";
 import {
+  KillMatchGameSheet,
   KillMatchRaceTrack,
   isRowResult,
 } from "./_components/KillMatchRaceTrack";
@@ -448,6 +449,11 @@ export default function ScrimPage() {
     (round) => round.status === "IN_PROGRESS",
   );
   const nextPending = scrim.rounds.find((round) => round.status === "PENDING");
+  // 시간제 킬내기는 매치 로그를 시트로 보여주고, 고른 매치만 아래에서 수정한다
+  const sheetMode = isKillMatch && isTimed && !scrim.ready;
+  const editingTarget = sheetMode
+    ? (scrim.rounds.find((round) => round.roundNumber === editingRound) ?? null)
+    : null;
   const roundStatus = isTimed
     ? completedRounds > 0
       ? {
@@ -548,7 +554,7 @@ export default function ScrimPage() {
                     }
                   >
                     <Flag className="mr-1.5 h-4 w-4" />
-                    {isKillMatch ? "킬내기 확정" : "스크림 확정"}
+                    {isKillMatch ? "결과 확정" : "스크림 확정"}
                   </Button>
                 )}
                 <HoldToEndButton
@@ -614,7 +620,7 @@ export default function ScrimPage() {
           />
         ) : null}
 
-        {!scrim.ready && roundStatus && (
+        {!scrim.ready && !isTimed && roundStatus && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-primary/25 bg-accent-primary/[0.07] px-4 py-3">
             <p className="text-sm font-semibold text-text-primary">
               {roundStatus.message}
@@ -633,8 +639,67 @@ export default function ScrimPage() {
           </div>
         )}
 
+        {/*
+          시간제 킬내기 상태 배너. 예전엔 위쪽 한 줄 안내와 아래쪽 상태 카드가
+          같은 말을 두 번 했다. 하나로 합쳐 맨 위에 둔다 (테두리 없이, 각지게).
+        */}
+        {!scrim.ready && scrim.cutoffAt && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-accent-primary/[0.1] px-3 py-3 sm:px-4">
+            <div className="min-w-0 space-y-0.5">
+              <p className="break-keep text-sm font-bold text-text-primary">
+                {scrim.status === "COMPLETED"
+                  ? scrim.goal
+                    ? `${scrim.goal.teamName} 승리 · 목표 ${scrim.targetScore}점 달성`
+                    : "결과 확정"
+                  : scrim.goal
+                    ? `${scrim.goal.teamName} 목표 ${scrim.targetScore}점 달성 · 방장이 확정하면 끝납니다`
+                    : now < Date.parse(scrim.cutoffAt)
+                      ? `남은 시간 ${Math.ceil((Date.parse(scrim.cutoffAt) - now) / 60_000)}분 · ${completedRounds}매치 기록됨`
+                      : "진행시간 종료 · 마지막 매치 결과 수집 중"}
+              </p>
+              <p className="break-keep text-xs text-text-secondary">
+                {scrim.goal
+                  ? `${new Date(scrim.cutoffAt).toLocaleTimeString("ko-KR")}에 끝난 매치에서 목표를 넘겼습니다. 그 뒤에 끝난 매치는 점수에 넣지 않습니다.`
+                  : `${new Date(scrim.cutoffAt).toLocaleTimeString("ko-KR")} 전에 시작한 매치까지 포함합니다.`}
+                {/* 확정 뒤에는 수집 안내가 필요 없다 */}
+                {scrim.status !== "COMPLETED" &&
+                  (scrim.lastCollectedAt
+                    ? ` · 마지막 조회 ${new Date(scrim.lastCollectedAt).toLocaleTimeString("ko-KR")}`
+                    : // 이미 기록된 매치가 있으면 "첫 매치를 기다린다"는 말은 틀리다.
+                      scrim.rounds.length > 0
+                      ? " · 다음 매치 기록을 기다리는 중"
+                      : " · 4명이 같은 스쿼드로 뛴 매치를 자동 기록합니다")}
+              </p>
+              {(collectorEnabled === false || scrim.collectionError) && (
+                <p className="text-xs text-accent-warning">
+                  {scrim.collectionError ??
+                    "자동 수집 연결을 사용할 수 없습니다. 운영자에게 문의해주세요."}
+                </p>
+              )}
+            </div>
+            {canExtend && (
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="whitespace-nowrap text-xs text-text-secondary">
+                  시간 연장
+                </span>
+                {KILL_MATCH_EXTEND_PRESETS.map((minutes) => (
+                  <Button
+                    key={minutes}
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => handleExtend(minutes)}
+                  >
+                    +{minutes}분
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {!scrim.ready && <FinalResultSummary scrim={scrim} />}
-        {!scrim.ready && <ScrimStatStrip scrim={scrim} />}
+        {!scrim.ready && <ScrimStatStrip scrim={scrim} sharp={isKillMatch} />}
         {/* 킬내기는 팀마다 다른 판을 돌아 라운드 축이 없다. 꺾은선 대신
             "목표까지 누가 얼마나 왔나"를 보여주는 트랙을 표보다 먼저 둔다. */}
         {!scrim.ready && isKillMatch && (
@@ -644,9 +709,11 @@ export default function ScrimPage() {
             targetScore={scrim.targetScore ?? null}
             goal={scrim.goal ?? null}
             finished={scrim.status === "COMPLETED"}
+            teams={teams}
           />
         )}
-        {!scrim.ready && (
+        {/* 킬내기는 스코어보드·팀 스탯이 같은 숫자를 보여줘 리더보드 표를 따로 두지 않는다 */}
+        {!scrim.ready && !isKillMatch && (
           <Leaderboard
             scrim={scrim}
             lastRoundIndex={lastRoundIndex}
@@ -662,82 +729,50 @@ export default function ScrimPage() {
             leaderboard={scrim.leaderboard}
           />
         )}
-        {scrim.cutoffAt && (
-          <Card>
-            <CardContent className="space-y-2 pt-5">
-              <p className="text-lg font-bold">
-                {scrim.status === "COMPLETED"
-                  ? "집계 확정"
-                  : scrim.goal
-                    ? `목표 달성 · ${scrim.goal.teamName}`
-                    : now < Date.parse(scrim.cutoffAt)
-                      ? `남은 시간 ${Math.ceil((Date.parse(scrim.cutoffAt) - now) / 60_000)}분`
-                      : "진행시간 종료 · 마지막 경기 결과 수집 중"}
-              </p>
-              <p className="text-sm text-text-secondary">
-                {scrim.goal
-                  ? `${new Date(scrim.cutoffAt).toLocaleTimeString("ko-KR")}에 끝난 판에서 목표를 넘겼습니다. 그 뒤에 끝난 판은 점수에 넣지 않습니다.`
-                  : `종료 기준: ${new Date(scrim.cutoffAt).toLocaleString("ko-KR")} 이전에 시작한 경기. 이후 끝나도 포함합니다.`}
-              </p>
-              {canExtend && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-sm text-text-secondary">시간 연장</span>
-                  {KILL_MATCH_EXTEND_PRESETS.map((minutes) => (
-                    <Button
-                      key={minutes}
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => handleExtend(minutes)}
-                    >
-                      +{minutes}분
-                    </Button>
-                  ))}
-                </div>
-              )}
-              {/* 확정 뒤에는 수집 안내가 필요 없다. 아직 진행 중일 때만 보여준다. */}
-              {scrim.status !== "COMPLETED" && (
-                <>
-                  <p className="text-sm text-text-secondary">
-                    4명이 같은 스쿼드로 플레이한 경기를 자동 기록합니다. 마지막
-                    경기까지 반영된 뒤 방장이 확정해주세요.
-                  </p>
-                  <p className="text-sm text-text-secondary">
-                    {scrim.lastCollectedAt
-                      ? `마지막 조회: ${new Date(scrim.lastCollectedAt).toLocaleTimeString("ko-KR")}`
-                      : // 이미 기록된 판이 있으면 "첫 경기를 기다린다"는 말은 틀리다.
-                        scrim.rounds.length > 0
-                        ? "다음 경기 기록을 기다리고 있습니다."
-                        : "첫 경기 기록을 기다리고 있습니다."}
-                  </p>
-                </>
-              )}
-              {(collectorEnabled === false || scrim.collectionError) && (
-                <p className="text-accent-warning">
-                  {scrim.collectionError ??
-                    "자동 수집 연결을 사용할 수 없습니다. 운영자에게 문의해주세요."}
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
         {/* 시작 전(팀장 준비 중)에는 라운드가 없어 빈 카드만 남는다 */}
+        {/* 시간제 킬내기: 매치마다 카드 한 장이면 화면이 끝없이 길어진다. 시트 하나로 본다. */}
+        {sheetMode && (
+          <KillMatchGameSheet
+            leaderboard={scrim.leaderboard}
+            rounds={scrim.rounds}
+            startsAt={scrim.startsAt}
+            canEdit={isHost && scrim.status !== "COMPLETED"}
+            editingRound={editingRound}
+            onEdit={(roundNumber) =>
+              setEditingRound(editingRound === roundNumber ? null : roundNumber)
+            }
+          />
+        )}
         {scrim.rounds.length > 0 && (
-          <Card>
+          <Card
+            className={
+              sheetMode
+                ? editingTarget
+                  ? "overflow-hidden"
+                  : "hidden"
+                : undefined
+            }
+          >
             <CardHeader>
-              <CardTitle>{isKillMatch ? "판 기록" : "라운드"}</CardTitle>
+              <CardTitle>
+                {sheetMode ? "결과 수정" : isKillMatch ? "매치 로그" : "라운드"}
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {(isKillMatch
-                ? // 킬내기는 기록 번호가 수집 순서라 뒤섞인다. 판이 끝난 시각 순으로 보여준다.
-                  [...scrim.rounds].sort(
-                    (a, b) =>
-                      (a.endedAt ? Date.parse(a.endedAt) : Infinity) -
-                        (b.endedAt ? Date.parse(b.endedAt) : Infinity) ||
-                      a.roundNumber - b.roundNumber,
-                  )
-                : scrim.rounds
+              {(sheetMode
+                ? // 시트에서 고른 매치 하나만 수정 칸으로 연다
+                  editingTarget
+                  ? [editingTarget]
+                  : []
+                : isKillMatch
+                  ? // 킬내기는 기록 번호가 수집 순서라 뒤섞인다. 끝난 시각 순으로 보여준다.
+                    [...scrim.rounds].sort(
+                      (a, b) =>
+                        (a.endedAt ? Date.parse(a.endedAt) : Infinity) -
+                          (b.endedAt ? Date.parse(b.endedAt) : Infinity) ||
+                        a.roundNumber - b.roundNumber,
+                    )
+                  : scrim.rounds
               ).map((round, index) => (
                 <RoundRow
                   key={round.id}
@@ -1210,7 +1245,14 @@ const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
  * 리더보드는 팀마다 한 줄이라 "이번 판 최다 킬은 누구였지" 같은 질문은
  * 열을 훑어야 답이 나온다. 많이 묻는 네 가지를 숫자 하나씩으로 먼저 보여준다.
  */
-function ScrimStatStrip({ scrim }: { scrim: Scrim }) {
+function ScrimStatStrip({
+  scrim,
+  sharp = false,
+}: {
+  scrim: Scrim;
+  /** 킬내기 화면: 각진 보더리스 타일에 숫자와 팀 이름을 한 줄로 (높이를 줄인다) */
+  sharp?: boolean;
+}) {
   const done = scrim.rounds.filter((round) => round.status === "COMPLETED");
   if (done.length === 0 || scrim.leaderboard.length === 0) return null;
 
@@ -1235,8 +1277,8 @@ function ScrimStatStrip({ scrim }: { scrim: Scrim }) {
 
   const tiles: { label: string; value: string; sub: string }[] = [
     {
-      label: "진행한 판",
-      value: `${done.length}판`,
+      label: sharp ? "총 매치" : "진행한 판",
+      value: sharp ? `${done.length}매치` : `${done.length}판`,
       sub: `전체 ${totalKills}킬`,
     },
     {
@@ -1245,7 +1287,7 @@ function ScrimStatStrip({ scrim }: { scrim: Scrim }) {
       sub: mostKills.teamName,
     },
     {
-      label: "한 판 최고 점수",
+      label: sharp ? "최고 매치" : "한 판 최고 점수",
       value: bestGame ? `${bestGame.points}점` : "–",
       // 킬내기는 기록 번호가 라운드가 아니라서 팀 이름만 적는다
       sub: bestGame
@@ -1260,6 +1302,30 @@ function ScrimStatStrip({ scrim }: { scrim: Scrim }) {
       sub: mostWins.wins > 0 ? mostWins.teamName : "아직 1위 기록 없음",
     },
   ];
+
+  if (sharp)
+    return (
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        {tiles.map((tile) => (
+          <div
+            key={tile.label}
+            className="m-no-bleed min-w-0 rounded-none bg-bg-secondary px-3 py-2.5 sm:px-4"
+          >
+            <p className="whitespace-nowrap text-[11px] text-text-tertiary">
+              {tile.label}
+            </p>
+            <p className="flex items-baseline gap-2">
+              <span className="whitespace-nowrap text-lg font-black tabular-nums text-text-primary sm:text-xl">
+                {tile.value}
+              </span>
+              <span className="min-w-0 truncate text-xs text-text-secondary">
+                {tile.sub.replace(/\s*팀$/, "")}
+              </span>
+            </p>
+          </div>
+        ))}
+      </div>
+    );
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
@@ -1589,7 +1655,7 @@ function RoundRow({
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span className="whitespace-nowrap font-bold text-text-primary">
             {timedStartsAt !== undefined && timedStartsAt !== null
-              ? `${order}번째 기록`
+              ? `매치 #${round.roundNumber}`
               : `${round.roundNumber} 라운드`}
           </span>
           {/* 킬내기는 팀마다 판이 달라 번호보다 "언제 끝난 판인지"가 기준이다 */}
