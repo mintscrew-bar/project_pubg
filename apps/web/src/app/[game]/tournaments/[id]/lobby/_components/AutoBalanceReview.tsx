@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { ChampionIcon, PositionIcon, POSITION_LABELS } from "./icons";
 import { TierBadge } from "@/components/domain/TierBadge";
+import { pubgTierLabel } from "@nexus/types";
+import { cn } from "@/lib/utils";
 import { GAME_SFX, playSfx } from "@/lib/sfx";
 
 interface ReviewMember {
@@ -35,6 +37,10 @@ interface ReviewMember {
   soloTier?: { tier: string; rank?: string } | null;
   /** 라인별 선호 챔피언 (order 순) */
   championPreferences?: { role: string; championId: string; order: number }[];
+  /** 배그 편성 등급("1"~"9", "10"=배린이). 없으면 산정 전 */
+  pubgTier?: string | null;
+  /** 배그 인게임 닉네임 */
+  pubgName?: string | null;
 }
 
 interface ReviewTeam {
@@ -787,6 +793,27 @@ export function AutoBalanceReview({
                               ) : null;
                             })()}
                         </span>
+                        {/* 배그 2줄: 편성 등급 + 인게임 닉네임 (라인이 없어 이 줄이 비어 있었다) */}
+                        {!showRoles && (
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "flex-shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold",
+                                member.pubgTier
+                                  ? "bg-accent-primary/15 text-accent-primary"
+                                  : "bg-bg-tertiary text-text-muted",
+                              )}
+                              title="편성 등급"
+                            >
+                              {pubgTierLabel(member.pubgTier)}
+                            </span>
+                            {member.pubgName && (
+                              <span className="truncate text-[11px] text-text-tertiary">
+                                {member.pubgName}
+                              </span>
+                            )}
+                          </span>
+                        )}
                         {/* 2줄: 배정 라인 티어 + 그 라인 선호 챔피언 */}
                         {showRoles && (
                           <span className="flex min-w-0 items-center gap-1.5">

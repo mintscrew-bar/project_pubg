@@ -877,11 +877,16 @@ export default function TournamentLobbyPage() {
               member.user?.username ?? participant?.username ?? "알 수 없음",
             assignedRole: role,
             // 배정된 라인 기준 점수 (참가자 페이로드의 라인별 점수에서 꺼낸다)
-            score:
-              role && participant?.balanceScores
+            // 배그는 라인이 없어 편성 점수 하나가 그 사람의 점수다
+            score: !roomGame.hasPositions
+              ? ((participant as any)?.pubgAccount?.nexusScore ?? null)
+              : role && participant?.balanceScores
                 ? (participant.balanceScores[role] ?? null)
                 : null,
             scoresByRole: participant?.balanceScores ?? null,
+            // 배그 편성 등급·인게임 닉네임 — 팀 칸에서 "몇 티어인지" 보인다
+            pubgTier: (participant as any)?.pubgAccount?.nexusTier ?? null,
+            pubgName: (participant as any)?.pubgAccount?.playerName ?? null,
             // 선호 라인 충족 계산용 — 편성에 쓰인 것과 같은 대표 계정 값
             mainRole:
               member.user?.riotAccounts?.[0]?.mainRole ??

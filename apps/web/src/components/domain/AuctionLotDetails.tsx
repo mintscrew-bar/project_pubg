@@ -7,7 +7,8 @@ import { commendationTagLabel } from "@/lib/commendation";
 import { Avatar, Badge } from "@/components/ui";
 import { TierBadge } from "./TierBadge";
 import { cn, getTierColor } from "@/lib/utils";
-import { userApi } from "@/lib/api-client";
+import { pubgApi, userApi } from "@/lib/api-client";
+import { PUBG_PLATFORM_LABELS, pubgTierLabel } from "@nexus/types";
 import { useCurrentGame } from "@/hooks/useCurrentGame";
 import {
   ChampionIcon,
@@ -166,6 +167,18 @@ export function AuctionLotDetails({
     enabled: Boolean(player.id),
   });
 
+  // 배그 방: 롤 지표(KDA·CS·시야·골드) 대신 배그 내전 기록을 쓴다.
+  // 전적을 비공개로 둔 사람은 403 이 온다 — 그때는 "—" 로 둔다(다시 시도하지 않는다).
+  const { data: pubgHistory } = useQuery({
+    queryKey: ["pubgHistory", player.id],
+    queryFn: () => pubgApi.getHistory(player.id),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+    enabled: !isLol && Boolean(player.id),
+  });
+  const pubg = profile?.pubgAccount ?? null;
+  const pubgSummary = pubgHistory?.summary ?? null;
+
   const riot = profile?.riotAccount ?? null;
   const mainRole = riot?.mainRole ?? player.mainRole ?? null;
   const subRole = riot?.subRole ?? player.subRole ?? null;
@@ -295,7 +308,85 @@ export function AuctionLotDetails({
       />
     </>
   );
-  const recordCaption = (
+  // ── 배그 방의 칸들 ──
+  // 첫 칸은 편성 등급(롤의 내전 승률 자리). 자동 밸런스·경매가 이 값으로 실력을 본다.
+  const pubgTierCell = (
+    <StatCell
+      large
+      label="편성 등급"
+      value={pubgTierLabel(pubg?.nexusTier)}
+      sub={
+        pubg?.nexusScore != null
+          ? `${pubg.nexusScore}점${
+              pubg.nexusTierSource === "SELF"
+                ? " · 본인 신고"
+                : pubg.nexusTierSource === "ADMIN"
+                  ? " · 운영자 확인"
+                  : " · 자동 산정"
+            }`
+          : "점수 없음"
+      }
+      valueClassName={pubg?.nexusTier ? "text-accent-primary" : undefined}
+    />
+  );
+  const pubgMetricCells = (
+    <>
+      <StatCell large label="공식 랭크" value={pubg?.pubgTier ?? "—"} />
+      <StatCell
+        large
+        label="플랫폼"
+        value={
+          pubg?.lastMatchShard
+            ? PUBG_PLATFORM_LABELS[pubg.lastMatchShard].short
+            : "—"
+        }
+      />
+      <StatCell
+        large
+        label="배틀로얄 내전"
+        value={pubgSummary ? `${pubgSummary.scrimCount}회` : "—"}
+      />
+      <StatCell
+        large
+        label="평균 순위"
+        value={
+          pubgSummary?.averageScrimRank != null
+            ? `${pubgSummary.averageScrimRank}위`
+            : "—"
+        }
+      />
+      <StatCell
+        large
+        label="라운드당 팀 킬"
+        value={pubgSummary?.averageKillsPerRound ?? "—"}
+      />
+      <StatCell
+        large
+        label="킬내기"
+        value={
+          pubgSummary && pubgSummary.killMatchCount > 0
+            ? `${pubgSummary.killMatchWins}승`
+            : "—"
+        }
+        sub={
+          pubgSummary && pubgSummary.killMatchCount > 0
+            ? `${pubgSummary.killMatchCount}회 참가`
+            : undefined
+        }
+      />
+    </>
+  );
+  // 게임에 따라 고른 칸 — 아래 그리는 곳은 이 둘만 쓴다
+  const leadCell = isLol ? winRateCell : pubgTierCell;
+  const gameMetricCells = isLol ? metricCells : pubgMetricCells;
+
+  const recordCaption = !isLol ? (
+    <>
+      {pubgSummary && pubgSummary.scrimCount + pubgSummary.killMatchCount > 0
+        ? `내전 ${pubgSummary.scrimCount + pubgSummary.killMatchCount}회 참가`
+        : "내전 기록 없음"}
+    </>
+  ) : (
     <>
       {/*
         판수는 KDA 집계 판수(스탯이 수집된 판)가 아니라 사이트에 저장된
@@ -405,7 +496,19 @@ export function AuctionLotDetails({
               <h2 className="truncate text-2xl font-bold leading-tight text-text-primary [@media(min-height:900px)]:text-[28px] [@media(min-height:1000px)]:text-[34px]">
                 {player.username}
               </h2>
-              {riot && (
+              {/* 배그는 인게임 닉네임으로 서로를 알아본다 */}
+              {!isLol && pubg && (
+                <p className="truncate text-xs text-text-tertiary">
+                  {pubg.playerName}
+                  <span className="text-text-muted">
+                    {" · "}
+                    {pubg.lastMatchShard
+                      ? PUBG_PLATFORM_LABELS[pubg.lastMatchShard].long
+                      : "플랫폼 미확인"}
+                  </span>
+                </p>
+              )}
+              {isLol && riot && (
                 <p className="truncate text-xs text-text-tertiary">
                   {riot.gameName}
                   <span className="text-text-muted">#{riot.tagLine}</span>
@@ -494,10 +597,10 @@ export function AuctionLotDetails({
             모든 줄을 가장 높은 줄에 맞춘다(2026-11-02 운영자 제보).
           */}
             <div className="grid auto-rows-fr grid-cols-2 gap-2 [@media(min-height:821px)_and_(max-height:999px)]:gap-1.5 [@media(min-height:821px)]:grid-cols-4">
-              {winRateCell}
+              {leadCell}
               {reputationCell}
               <div className="hidden [@media(min-height:821px)]:contents">
-                {metricCells}
+                {gameMetricCells}
               </div>
             </div>
           </div>
@@ -505,6 +608,31 @@ export function AuctionLotDetails({
 
         {/* ── 오른쪽: 라인별 티어·선호 챔피언 ── */}
         <div className="flex min-w-0 flex-col">
+          {/*
+            배그에는 라인이 없어 이 열이 비어 있었다. 경매에서 가장 먼저 보는 값인
+            편성 등급을 크게 적고, 그 근거(점수·공식 랭크)를 아래에 둔다.
+          */}
+          {!isLol && (
+            <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-md bg-bg-tertiary/40 px-3 py-4 text-center">
+              <span className="text-[11px] font-medium text-text-tertiary">
+                편성 등급
+              </span>
+              <span
+                className={cn(
+                  "whitespace-nowrap text-4xl font-black leading-none [@media(min-height:900px)]:text-5xl",
+                  pubg?.nexusTier ? "text-accent-primary" : "text-text-muted",
+                )}
+              >
+                {pubgTierLabel(pubg?.nexusTier)}
+              </span>
+              <span className="mt-1 whitespace-nowrap text-xs text-text-secondary">
+                {pubg?.nexusScore != null
+                  ? `편성 점수 ${pubg.nexusScore}점`
+                  : "아직 점수가 없습니다"}
+                {pubg?.pubgTier ? ` · 공식 ${pubg.pubgTier}` : ""}
+              </span>
+            </div>
+          )}
           {isLol && (
             <div className="flex flex-1 flex-col gap-1">
               {roleRows.length === 0 && (
@@ -604,10 +732,10 @@ export function AuctionLotDetails({
             {recordCaption}
           </p>
           <div className="grid grid-cols-6 gap-2 [@media(max-height:820px)]:grid-cols-8">
-            {metricCells}
+            {gameMetricCells}
             {/* 낮은 화면에서만: 왼쪽에서 옮겨 온 승률·평판 */}
             <div className="hidden [@media(max-height:820px)]:contents">
-              {winRateCell}
+              {leadCell}
               {reputationCell}
             </div>
           </div>
