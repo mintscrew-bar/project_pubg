@@ -1,10 +1,13 @@
-'use client';
+"use client";
 
-import { cn } from '@/lib/utils';
-import { X } from 'lucide-react';
-import { useEffect, useCallback, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { acquireBodyScrollLock, releaseBodyScrollLock } from '@/lib/body-scroll-lock';
+import { cn } from "@/lib/utils";
+import { X } from "lucide-react";
+import { useEffect, useCallback, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  acquireBodyScrollLock,
+  releaseBodyScrollLock,
+} from "@/lib/body-scroll-lock";
 import { useResetOn } from "@/hooks/useResetOn";
 
 const openModalStack: symbol[] = [];
@@ -14,7 +17,7 @@ interface ModalProps {
   onClose: () => void;
   title?: string;
   children: React.ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+  size?: "sm" | "md" | "lg" | "xl" | "full";
   className?: string;
   showCloseButton?: boolean;
   /** true면 배경 클릭 및 ESC로 닫히지 않음 */
@@ -26,7 +29,7 @@ export function Modal({
   onClose,
   title,
   children,
-  size = 'md',
+  size = "md",
   className,
   showCloseButton = true,
   disableBackdropClose = false,
@@ -35,48 +38,58 @@ export function Modal({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
-  const modalInstanceRef = useRef(Symbol('modal'));
+  const modalInstanceRef = useRef(Symbol("modal"));
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  const handleKeyDown = useCallback((event: KeyboardEvent) => {
-    if (openModalStack.at(-1) !== modalInstanceRef.current) return;
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (openModalStack.at(-1) !== modalInstanceRef.current) return;
 
-    if (event.key === 'Escape' && !disableBackdropClose) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      onCloseRef.current();
-      return;
-    }
+      if (event.key === "Escape" && !disableBackdropClose) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onCloseRef.current();
+        return;
+      }
 
-    if (event.key !== 'Tab') return;
+      if (event.key !== "Tab") return;
 
-    const focusable = Array.from(
-      dialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      ) ?? [],
-    ).filter((element) => !element.hasAttribute('inert') && element.getAttribute('aria-hidden') !== 'true');
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter(
+        (element) =>
+          !element.hasAttribute("inert") &&
+          element.getAttribute("aria-hidden") !== "true",
+      );
 
-    if (focusable.length === 0) {
-      event.preventDefault();
-      dialogRef.current?.focus();
-      return;
-    }
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialogRef.current?.focus();
+        return;
+      }
 
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const active = document.activeElement;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
 
-    if (event.shiftKey && (active === first || !dialogRef.current?.contains(active))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }, [disableBackdropClose]);
+      if (
+        event.shiftKey &&
+        (active === first || !dialogRef.current?.contains(active))
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    },
+    [disableBackdropClose],
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -84,20 +97,20 @@ export function Modal({
     const modalInstance = modalInstanceRef.current;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     openModalStack.push(modalInstance);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
     acquireBodyScrollLock(modalInstance);
 
     const focusTarget =
       dialogRef.current?.querySelector<HTMLElement>(
-        '[autofocus], input:not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+        "[autofocus], input:not(:disabled), select:not(:disabled), textarea:not(:disabled)",
       ) ??
       dialogRef.current?.querySelector<HTMLElement>(
-        'button:not(:disabled), a[href]',
+        "button:not(:disabled), a[href]",
       );
     (focusTarget ?? dialogRef.current)?.focus();
 
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
       const stackIndex = openModalStack.lastIndexOf(modalInstance);
       if (stackIndex >= 0) openModalStack.splice(stackIndex, 1);
       releaseBodyScrollLock(modalInstance);
@@ -108,11 +121,11 @@ export function Modal({
   if (!isOpen) return null;
 
   const sizeStyles = {
-    sm: 'max-w-sm',
-    md: 'max-w-md',
-    lg: 'max-w-lg',
-    xl: 'max-w-xl',
-    full: 'max-w-4xl',
+    sm: "max-w-sm",
+    md: "max-w-md",
+    lg: "max-w-lg",
+    xl: "max-w-xl",
+    full: "max-w-4xl",
   };
 
   const modalContent = (
@@ -123,9 +136,10 @@ export function Modal({
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
     >
-      {/* Backdrop */}
+      {/* Backdrop — 흐림(backdrop-blur)은 쓰지 않는다. 뒤에 움직이는 그림(카드 장식 등)이 있으면
+          브라우저가 프레임마다 화면 전체를 다시 흐려 큰 창에서 버벅인다. 대신 조금 더 어둡게 덮는다. */}
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 bg-black/75 animate-fade-in"
         onClick={disableBackdropClose ? undefined : onClose}
         aria-hidden="true"
       />
@@ -135,16 +149,19 @@ export function Modal({
         ref={dialogRef}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[calc(100dvh-1rem)] w-full flex-col bg-bg-secondary border border-bg-tertiary rounded-xl shadow-2xl animate-scale-in outline-none sm:max-h-[90vh]',
+          "relative flex max-h-[calc(100dvh-1rem)] w-full flex-col bg-bg-secondary border border-bg-tertiary rounded-xl shadow-2xl animate-scale-in outline-none sm:max-h-[90vh]",
           sizeStyles[size],
-          className
+          className,
         )}
       >
         {/* Header */}
         {(title || showCloseButton) && (
           <div className="flex items-center justify-between p-4 border-b border-bg-tertiary flex-shrink-0">
             {title && (
-              <h2 id={titleId} className="text-base sm:text-xl font-semibold text-text-primary">
+              <h2
+                id={titleId}
+                className="text-base sm:text-xl font-semibold text-text-primary"
+              >
                 {title}
               </h2>
             )}
@@ -168,7 +185,7 @@ export function Modal({
     </div>
   );
 
-  if (typeof window === 'undefined') return null;
+  if (typeof window === "undefined") return null;
 
   return createPortal(modalContent, document.body);
 }
@@ -182,7 +199,7 @@ interface ConfirmModalProps {
   message: string;
   confirmText?: string;
   cancelText?: string;
-  variant?: 'danger' | 'warning' | 'default';
+  variant?: "danger" | "warning" | "default";
   isLoading?: boolean;
   /** "다시 보지 않기" 체크박스 라벨 — 지정하면 체크박스가 표시된다 */
   dontAskAgainLabel?: string;
@@ -194,9 +211,9 @@ export function ConfirmModal({
   onConfirm,
   title,
   message,
-  confirmText = '확인',
-  cancelText = '취소',
-  variant = 'default',
+  confirmText = "확인",
+  cancelText = "취소",
+  variant = "default",
   isLoading = false,
   dontAskAgainLabel,
 }: ConfirmModalProps) {
@@ -204,14 +221,19 @@ export function ConfirmModal({
   const [dontAskAgain, setDontAskAgain] = useResetOn(false, isOpen);
 
   const confirmButtonStyles = {
-    danger: 'bg-accent-danger hover:bg-accent-danger/90',
-    warning: 'bg-accent-warning hover:bg-accent-warning/90',
-    default: 'bg-accent-primary hover:bg-accent-hover',
+    danger: "bg-accent-danger hover:bg-accent-danger/90",
+    warning: "bg-accent-warning hover:bg-accent-warning/90",
+    default: "bg-accent-primary hover:bg-accent-hover",
   };
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm">
-      <p className={cn('text-text-secondary', dontAskAgainLabel ? 'mb-3' : 'mb-6')}>
+      <p
+        className={cn(
+          "text-text-secondary",
+          dontAskAgainLabel ? "mb-3" : "mb-6",
+        )}
+      >
         {message}
       </p>
       {dontAskAgainLabel && (
@@ -236,12 +258,12 @@ export function ConfirmModal({
         <button
           onClick={() => onConfirm(dontAskAgain)}
           className={cn(
-            'px-4 py-2 text-white rounded-lg transition-colors disabled:opacity-50',
-            confirmButtonStyles[variant]
+            "px-4 py-2 text-white rounded-lg transition-colors disabled:opacity-50",
+            confirmButtonStyles[variant],
           )}
           disabled={isLoading}
         >
-          {isLoading ? '처리 중...' : confirmText}
+          {isLoading ? "처리 중..." : confirmText}
         </button>
       </div>
     </Modal>

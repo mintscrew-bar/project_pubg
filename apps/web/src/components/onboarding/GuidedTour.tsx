@@ -66,6 +66,9 @@ export function GuidedTour({
   const [isActive, setIsActive] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+  // 단계가 막 바뀐 직후에만 강조 상자를 부드럽게 옮긴다. 스크롤 중에도 전환 효과를 걸면
+  // 위치가 바뀔 때마다 0.3초짜리 전환이 새로 시작돼 상자가 늦게 따라오고 화면이 끊긴다.
+  const [settling, setSettling] = useState(false);
 
   const finish = useCallback(() => {
     window.localStorage.setItem(storageKey, "1");
@@ -122,7 +125,17 @@ export function GuidedTour({
   const updateTarget = useCallback(() => {
     if (!isActive) return;
     const target = findVisibleTarget(steps[stepIndex]?.selector);
-    setTargetRect(target?.getBoundingClientRect() ?? null);
+    const next = target?.getBoundingClientRect() ?? null;
+    // 위치가 그대로면 상태를 바꾸지 않는다 — 0.5초마다 도는 재확인이 매번 다시 그리지 않게
+    setTargetRect((current) => {
+      if (!current || !next) return current === next ? current : next;
+      const same =
+        Math.abs(current.top - next.top) < 0.5 &&
+        Math.abs(current.left - next.left) < 0.5 &&
+        Math.abs(current.width - next.width) < 0.5 &&
+        Math.abs(current.height - next.height) < 0.5;
+      return same ? current : next;
+    });
   }, [isActive, stepIndex, steps]);
 
   useLayoutEffect(() => {
@@ -133,17 +146,36 @@ export function GuidedTour({
     // 강조할 요소의 화면 위치(DOM)를 재서 맞추는 외부 동기화라 효과에서 부른다
     // eslint-disable-next-line react-hooks/set-state-in-effect
     updateTarget();
+    setSettling(true);
 
-    const settledUpdate = window.setTimeout(updateTarget, 350);
+    const settledUpdate = window.setTimeout(() => {
+      updateTarget();
+      setSettling(false);
+    }, 350);
     const targetRetry = window.setInterval(updateTarget, 500);
-    window.addEventListener("resize", updateTarget);
-    window.addEventListener("scroll", updateTarget, true);
+
+    // 스크롤·크기 변경은 한 프레임에 한 번만 재고, 전환 효과 없이 바로 따라가게 한다
+    let frame: number | null = null;
+    const followTarget = () => {
+      setSettling(false);
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        updateTarget();
+      });
+    };
+    window.addEventListener("resize", followTarget);
+    window.addEventListener("scroll", followTarget, {
+      capture: true,
+      passive: true,
+    });
 
     return () => {
       window.clearTimeout(settledUpdate);
       window.clearInterval(targetRetry);
-      window.removeEventListener("resize", updateTarget);
-      window.removeEventListener("scroll", updateTarget, true);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", followTarget);
+      window.removeEventListener("scroll", followTarget, { capture: true });
     };
   }, [isActive, stepIndex, steps, updateTarget]);
 
@@ -222,7 +254,9 @@ export function GuidedTour({
     >
       {geometry.highlight ? (
         <div
-          className="pointer-events-none fixed rounded-xl border-2 border-accent-primary shadow-[0_0_0_9999px_rgba(0,0,0,0.74),0_0_28px_rgba(99,102,241,0.65)] transition-all duration-300"
+          className={`pointer-events-none fixed rounded-xl border-2 border-accent-primary shadow-[0_0_0_9999px_rgba(0,0,0,0.74),0_0_28px_rgba(99,102,241,0.65)] ${
+            settling ? "transition-[top,left,width,height] duration-300" : ""
+          }`}
           style={geometry.highlight}
         />
       ) : (
@@ -230,7 +264,9 @@ export function GuidedTour({
       )}
 
       <div
-        className="fixed rounded-2xl border border-accent-primary/30 bg-bg-secondary p-5 shadow-2xl transition-[top,left] duration-300"
+        className={`fixed rounded-2xl border border-accent-primary/30 bg-bg-secondary p-5 shadow-2xl ${
+          settling ? "transition-[top,left] duration-300" : ""
+        }`}
         style={{
           top: geometry.tooltipTop,
           left: geometry.tooltipLeft,
