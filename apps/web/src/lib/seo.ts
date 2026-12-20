@@ -1,7 +1,8 @@
-export const SITE_NAME = "Nexus";
-export const SITE_TITLE = "Nexus - 롤 · 배그 내전 운영 플랫폼";
+// 배그 전용 서비스 SQUADUP — 넥서스(롤)에서 갈라져 나왔다(2026-12-14).
+export const SITE_NAME = "SQUADUP";
+export const SITE_TITLE = "SQUADUP - 배그 내전 · 스크림 운영 플랫폼";
 export const SITE_DESCRIPTION =
-  "롤 내전 모집부터 팀 구성, 경매와 자동 밸런스, 대진표, 디스코드 연동, 내전 전적 기록까지 한곳에서 운영하는 리그 오브 레전드 내전 플랫폼입니다.";
+  "배그 내전 모집부터 스쿼드 편성, 경매와 자동 밸런스, 킬내기·배틀로얄 점수 집계, 디스코드 연동, 내전 기록까지 한곳에서 운영하는 배틀그라운드 내전 플랫폼입니다.";
 
 export function getSiteUrl(): URL {
   const rawUrl =
@@ -30,7 +31,7 @@ export const DEFAULT_OG_IMAGES = [
     url: absoluteUrl("/images/og-banner.jpg"),
     width: 1200,
     height: 630,
-    alt: "Nexus - 내전 운영의 모든 것",
+    alt: `${SITE_NAME} - 배그 내전 운영 플랫폼`,
   },
 ];
 

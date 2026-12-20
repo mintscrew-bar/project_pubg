@@ -1,11 +1,13 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
+// SQUADUP 로고 — 배그 전용으로 갈라져 나오며 넥서스 로고에서 바꿨다(디스코드 봇 SQUADUP 과 같은 그림).
+
 interface LogoProps {
   className?: string;
   size?: "sm" | "md" | "lg" | "xl";
   variant?: "default" | "icon-only" | "text-only";
-  /** 「NEXUS」 글자에 덧붙일 클래스 — 헤더는 좁은 폰에서 글자를 숨겨 아이콘만 남긴다 */
+  /** 「SQUADUP」 글자에 덧붙일 클래스 — 헤더는 좁은 폰에서 글자를 숨겨 아이콘만 남긴다 */
   textClassName?: string;
 }
 
@@ -47,8 +49,8 @@ export function Logo({
     return (
       <div className={cn("relative", className)}>
         <Image
-          src="/images/nexus.png"
-          alt="Nexus Logo"
+          src="/images/squadup.png"
+          alt="SQUADUP 로고"
           width={dimensions.width}
           height={dimensions.height}
           className={cn("object-contain", imgClass)}
@@ -62,7 +64,7 @@ export function Logo({
     return (
       <div className={cn("flex items-center gap-2", className)}>
         <span className={cn("font-bold text-text-primary", textClass)}>
-          NEXUS
+          SQUADUP
         </span>
       </div>
     );
@@ -72,8 +74,8 @@ export function Logo({
     <div className={cn("flex items-center gap-2 md:gap-3", className)}>
       <div className="relative">
         <Image
-          src="/images/nexus.png"
-          alt="Nexus Logo"
+          src="/images/squadup.png"
+          alt="SQUADUP 로고"
           width={dimensions.width}
           height={dimensions.height}
           className={cn("object-contain", imgClass)}
@@ -83,7 +85,7 @@ export function Logo({
       <span
         className={cn("font-bold text-text-primary", textClass, textClassName)}
       >
-        NEXUS
+        SQUADUP
       </span>
     </div>
   );
