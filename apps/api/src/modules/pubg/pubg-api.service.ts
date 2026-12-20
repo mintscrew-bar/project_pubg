@@ -383,11 +383,19 @@ export interface PubgMatchTeamResult {
   playerNames: string[];
   playerIds: string[];
   damage: number;
+  /**
+   * 이 팀이 그 판에서 버틴 시간(초) — 팀원 중 가장 오래 산 사람 기준.
+   * 킬내기 목표 점수 선착은 "팀의 판이 언제 끝났나"로 가르는데, 일찍 전멸한 팀은
+   * 매치가 끝나기 한참 전에 이미 다음 판을 돌고 있다. 값이 없으면 undefined.
+   */
+  survivedSeconds?: number;
 }
 
 export interface PubgMatchDetail {
   matchId: string;
   createdAt: string;
+  /** 매치 전체 길이(초). 응답에 없으면 undefined. */
+  durationSeconds?: number;
   gameMode: string;
   mapName: string;
   isCustomMatch: boolean;
@@ -399,6 +407,7 @@ interface PubgMatchResponse {
     id: string;
     attributes?: {
       createdAt?: string;
+      duration?: number;
       gameMode?: string;
       mapName?: string;
       isCustomMatch?: boolean;
@@ -414,6 +423,8 @@ interface PubgMatchResponse {
         playerId?: string;
         damageDealt?: number;
         kills?: number;
+        /** 생존 시간(초) */
+        timeSurvived?: number;
         /** `alive` 면 생존, 그 외("byplayer"·"suicide"·"logout")는 사망 */
         deathType?: string;
       };
@@ -455,6 +466,9 @@ function parseMatch(body: PubgMatchResponse): PubgMatchDetail {
         playerNames: members.map((s) => s.name ?? "").filter(Boolean),
         playerIds: members.map((s) => s.playerId ?? "").filter(Boolean),
         damage: members.reduce((sum, s) => sum + (s.damageDealt ?? 0), 0),
+        survivedSeconds: members.some((s) => typeof s.timeSurvived === "number")
+          ? Math.max(...members.map((s) => s.timeSurvived ?? 0))
+          : undefined,
       };
     })
     .sort((a, b) => a.placement - b.placement);
@@ -462,6 +476,7 @@ function parseMatch(body: PubgMatchResponse): PubgMatchDetail {
   return {
     matchId: body.data?.id ?? "",
     createdAt: body.data?.attributes?.createdAt ?? "",
+    durationSeconds: body.data?.attributes?.duration,
     gameMode: body.data?.attributes?.gameMode ?? "",
     mapName: body.data?.attributes?.mapName ?? "",
     isCustomMatch: body.data?.attributes?.isCustomMatch ?? false,

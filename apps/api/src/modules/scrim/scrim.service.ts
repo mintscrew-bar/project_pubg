@@ -18,6 +18,7 @@ import {
   defaultPointRuleForMode,
   isValidPointRule,
   sortScrimLeaderboard,
+  findKillMatchGoalWinner,
   type PubgPointRule,
   type ScrimLeaderboardRow,
   KILL_MATCH_DURATION_MINUTES,
@@ -281,6 +282,8 @@ export class ScrimService implements OnModuleInit {
           // 만들자마자 시작하면 아무도 안 모인 채로 제한시간이 흘러간다.
           startsAt: timed ? null : startsAt,
           cutoffAt: null,
+          // 목표 점수는 시작할 때 방에서 옮겨 둔다. 방 설정이 나중에 바뀌어도 이 판은 그대로다.
+          targetScore: timed ? (room.killMatchTargetScore ?? null) : null,
           ...(collection && {
             collectorState: collection as unknown as Prisma.InputJsonValue,
           }),
@@ -348,13 +351,31 @@ export class ScrimService implements OnModuleInit {
             })
           ).map((t) => ({ ...t, scrimTeamId: null }));
 
+    // 목표 점수 선착: 판이 끝난 시각 순으로 다시 쌓아 승자를 고르고,
+    // 그 뒤에 끝난 판은 점수에서 뺀다(화면에는 "목표 달성 뒤"로 남긴다).
+    const goal = this.resolveGoal(scrim, teams);
+    const rounds = scrim.rounds.map((round) => ({
+      ...round,
+      afterGoal: goal.excluded.has(round.id),
+    }));
+
     return {
       ...scrim,
+      rounds,
       collectorState: undefined,
       pointRule: this.readPointRule(scrim.pointRule),
       teams: undefined,
       room: undefined,
-      leaderboard: this.buildLeaderboard(scrim, teams),
+      goal: goal.winner,
+      leaderboard: this.buildLeaderboard(
+        {
+          ...scrim,
+          rounds: scrim.rounds.map((round) =>
+            goal.excluded.has(round.id) ? { ...round, results: [] } : round,
+          ),
+        },
+        teams,
+      ),
       // 시작 전에는 누가 준비했는지가 화면의 전부다.
       ready:
         scrim.status === ScrimStatus.PENDING
@@ -660,6 +681,23 @@ export class ScrimService implements OnModuleInit {
       );
     }
 
+    // 목표를 먼저 넘긴 팀이 나온 뒤에 끝난 판은 이 킬내기의 판이 아니다.
+    // 남겨 두면 확정 뒤 전적·랭킹에 승부와 상관없는 킬이 섞이므로 확정할 때 지운다.
+    if (scrim.targetScore) {
+      const recorded = await this.prisma.scrimRound.findMany({
+        where: { scrimId: scrim.id, status: ScrimRoundStatus.COMPLETED },
+        include: { results: true },
+      });
+      const goal = this.resolveGoal(
+        { targetScore: scrim.targetScore, rounds: recorded },
+        [],
+      );
+      if (goal.excluded.size > 0)
+        await this.prisma.scrimRound.deleteMany({
+          where: { id: { in: [...goal.excluded] } },
+        });
+    }
+
     const completed = await this.prisma.scrimRound.count({
       where: { scrimId: scrim.id, status: ScrimRoundStatus.COMPLETED },
     });
@@ -835,6 +873,70 @@ export class ScrimService implements OnModuleInit {
     if (isValidPointRule(value)) return value;
     this.logger.warn("스크림 포인트 규칙이 올바르지 않아 기본표를 씁니다.");
     return DEFAULT_PUBG_POINT_RULE;
+  }
+
+  /**
+   * 목표 점수 선착 판정 + 점수에서 뺄 판.
+   *
+   * 승자가 목표를 넘긴 시각보다 **늦게 끝난** 판은 뺀다. 끝난 시각을 모르는 판
+   * (직접 입력 등)은 승자가 정해진 뒤라면 함께 빠진다.
+   */
+  private resolveGoal(
+    scrim: {
+      targetScore?: number | null;
+      rounds: {
+        id: string;
+        roundNumber: number;
+        endedAt: Date | null;
+        results: {
+          teamId: string | null;
+          scrimTeamId?: string | null;
+          teamName: string;
+          points: number;
+        }[];
+      }[];
+    },
+    teams: { id: string; name: string; scrimTeamId?: string | null }[],
+  ) {
+    const excluded = new Set<string>();
+    const idBySnapshot = new Map(
+      teams
+        .filter((t) => t.scrimTeamId)
+        .map((t) => [t.scrimTeamId as string, t.id]),
+    );
+    const winner = findKillMatchGoalWinner(
+      scrim.rounds
+        .filter((round) => round.results.length > 0)
+        .map((round) => ({
+          endedAt: round.endedAt,
+          roundNumber: round.roundNumber,
+          results: round.results.map((result) => ({
+            teamKey: result.scrimTeamId ?? result.teamId ?? result.teamName,
+            teamName: result.teamName,
+            points: result.points,
+          })),
+        })),
+      scrim.targetScore,
+    );
+    if (!winner) return { winner: null, excluded };
+    const limit = winner.reachedAt?.getTime() ?? Number.POSITIVE_INFINITY;
+    for (const round of scrim.rounds) {
+      const ended = round.endedAt?.getTime() ?? Number.POSITIVE_INFINITY;
+      if (round.results.length > 0 && ended > limit) excluded.add(round.id);
+    }
+    return {
+      winner: {
+        // 화면의 리더보드 줄과 맞출 수 있게 방 팀 id 로 돌려준다(없으면 null)
+        teamId:
+          idBySnapshot.get(winner.teamKey) ??
+          (teams.some((t) => t.id === winner.teamKey) ? winner.teamKey : null),
+        teamName: winner.teamName,
+        reachedAt: winner.reachedAt,
+        roundNumber: winner.roundNumber,
+        total: winner.total,
+      },
+      excluded,
+    };
   }
 
   /**

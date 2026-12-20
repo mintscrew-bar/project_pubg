@@ -218,3 +218,71 @@ export function sortScrimLeaderboard(
     return a.teamName.localeCompare(b.teamName, "ko");
   });
 }
+
+/** 목표 점수 판정에 쓰는 판 한 개. 팀 묶음 키는 부르는 쪽이 정한다. */
+export interface KillMatchGoalRound {
+  /** 판이 끝난 시각. 없으면(직접 입력 등) 순서상 맨 뒤로 본다. */
+  endedAt: Date | string | null;
+  roundNumber: number;
+  results: { teamKey: string; teamName: string; points: number }[];
+}
+
+/** 목표 점수를 먼저 넘긴 팀 */
+export interface KillMatchGoalWinner {
+  teamKey: string;
+  teamName: string;
+  /** 목표를 넘긴 판이 끝난 시각. 이 뒤에 끝난 판은 점수에 넣지 않는다. */
+  reachedAt: Date | null;
+  roundNumber: number;
+  total: number;
+}
+
+/**
+ * 목표 점수 선착 판정.
+ *
+ * 수집기는 경기를 **찾은 순서**로 기록한다. 팀 A의 52분 판이 팀 B의 50분 판보다
+ * 먼저 기록될 수 있으므로, 기록 순서가 아니라 **판이 끝난 시각** 순으로 다시 쌓아
+ * 처음 목표를 넘긴 팀을 고른다. 같은 시각에 끝난 판에서 둘이 함께 넘기면
+ * 총점이 높은 팀이 이긴다.
+ */
+export function findKillMatchGoalWinner(
+  rounds: KillMatchGoalRound[],
+  target: number | null | undefined,
+): KillMatchGoalWinner | null {
+  if (!target || target <= 0) return null;
+  const time = (r: KillMatchGoalRound) =>
+    r.endedAt ? new Date(r.endedAt).getTime() : Number.POSITIVE_INFINITY;
+  const ordered = [...rounds].sort(
+    (a, b) => time(a) - time(b) || a.roundNumber - b.roundNumber,
+  );
+  const totals = new Map<string, number>();
+  for (let i = 0; i < ordered.length;) {
+    // 같은 시각에 끝난 판은 한꺼번에 더한 뒤 본다
+    const at = time(ordered[i]);
+    let j = i;
+    while (j < ordered.length && time(ordered[j]) === at) {
+      for (const result of ordered[j].results)
+        totals.set(
+          result.teamKey,
+          (totals.get(result.teamKey) ?? 0) + result.points,
+        );
+      j++;
+    }
+    let best: KillMatchGoalWinner | null = null;
+    for (let k = i; k < j; k++)
+      for (const result of ordered[k].results) {
+        const total = totals.get(result.teamKey) ?? 0;
+        if (total >= target && (!best || total > best.total))
+          best = {
+            teamKey: result.teamKey,
+            teamName: result.teamName,
+            reachedAt: Number.isFinite(at) ? new Date(at) : null,
+            roundNumber: ordered[k].roundNumber,
+            total,
+          };
+      }
+    if (best) return best;
+    i = j;
+  }
+  return null;
+}

@@ -131,6 +131,21 @@ export const KILL_MATCH_DURATION_MINUTES = {
   default: 60,
 } as const;
 
+/**
+ * 킬내기 목표 점수 범위.
+ *
+ * 실제 방송 킬내기는 "정해진 시간 동안 누가 더 많이"보다 "목표 점수를 누가
+ * 먼저 채우나"가 기본이다(에펨코리아 킬내기 설명글 기준). 목표를 정하면 먼저
+ * 넘긴 팀이 그 판이 끝난 시각에 이기고, 진행시간은 아무도 못 채웠을 때의 상한이 된다.
+ * 비워 두면(null) 예전처럼 시간이 끝났을 때 총점으로 가른다.
+ */
+export const KILL_MATCH_TARGET_SCORE = { min: 5, max: 500 } as const;
+
+/** 생성 화면 목표 점수 선택지. 0 은 "목표 없음(시간제)". */
+export const KILL_MATCH_TARGET_PRESETS: readonly number[] = [
+  0, 20, 30, 40, 50, 70, 100,
+];
+
 /** 생성 화면에서 고르기 쉽게 내놓는 진행시간 선택지. 범위 끝(10·360)을 포함한다. */
 export const KILL_MATCH_DURATION_PRESETS: readonly number[] = [
   10, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360,

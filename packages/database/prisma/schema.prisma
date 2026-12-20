@@ -514,6 +514,8 @@ model ChampionPreference {
 
 model Room {
   killMatchDurationMinutes Int     @default(60)
+  /// 킬내기 목표 점수. 먼저 넘긴 팀이 이긴다. null 이면 시간제(시간 끝날 때 총점).
+  killMatchTargetScore     Int?
   battleRoyaleRounds       Int     @default(3)
   /// 이 방의 모집 공지를 연동된 다른 서버에도 보낼지.
   /// 비공개 방은 이 값과 무관하게 원 서버에만 공지한다.
@@ -2122,6 +2124,8 @@ model LabCounterSnapshot {
 model Scrim {
   startsAt        DateTime?
   cutoffAt        DateTime?
+  /// 시작할 때 방에서 옮겨 둔 목표 점수. 방 설정이 나중에 바뀌어도 이 판은 그대로.
+  targetScore     Int?
   collectorState  Json?
   lastCollectedAt DateTime?
   collectionError String?

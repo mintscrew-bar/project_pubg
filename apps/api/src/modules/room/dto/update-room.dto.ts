@@ -12,6 +12,7 @@ import {
 import {
   BATTLE_ROYALE_ROUNDS,
   KILL_MATCH_DURATION_MINUTES,
+  KILL_MATCH_TARGET_SCORE,
 } from "@nexus/types";
 import { Transform } from "class-transformer";
 import { BracketType, TeamCaptainSelection, TeamMode } from "@nexus/database";
@@ -81,6 +82,14 @@ export class UpdateRoomDto {
   @Min(KILL_MATCH_DURATION_MINUTES.min)
   @Max(KILL_MATCH_DURATION_MINUTES.max)
   killMatchDurationMinutes?: number;
+
+  /** 킬내기 목표 점수. null 을 보내면 목표 없음(시간제)으로 되돌린다. */
+  @KeepRaw()
+  @IsOptional()
+  @IsInt()
+  @Min(KILL_MATCH_TARGET_SCORE.min)
+  @Max(KILL_MATCH_TARGET_SCORE.max)
+  killMatchTargetScore?: number | null;
 
   @KeepRaw()
   @IsOptional()

@@ -38,6 +38,7 @@ import {
   isValidPubgRoomSize,
   DEFAULT_PUBG_GAME_MODE,
   KILL_MATCH_DURATION_MINUTES,
+  KILL_MATCH_TARGET_SCORE,
   BATTLE_ROYALE_ROUNDS,
 } from "@nexus/types";
 import type { GameTitle as GameTitleValue } from "@nexus/types";
@@ -64,6 +65,7 @@ const MAX_SCHEDULE_DAYS_AHEAD = 14;
 
 export interface CreateRoomDto {
   killMatchDurationMinutes?: number;
+  killMatchTargetScore?: number | null;
   battleRoyaleRounds?: number;
   name: string;
   password?: string;
@@ -1220,6 +1222,11 @@ export class RoomService {
             killMatchDurationMinutes:
               dto.killMatchDurationMinutes ??
               KILL_MATCH_DURATION_MINUTES.default,
+            // 목표 점수는 킬내기에만 뜻이 있다. 다른 모드에 남겨 두면 나중에 모드를 바꿨을 때 섞인다.
+            killMatchTargetScore:
+              gameTitle === GameTitle.PUBG && pubgGameMode === "KILL_MATCH"
+                ? (dto.killMatchTargetScore ?? null)
+                : null,
             battleRoyaleRounds:
               dto.battleRoyaleRounds ?? BATTLE_ROYALE_ROUNDS.default,
 
@@ -2636,6 +2643,21 @@ export class RoomService {
           );
         data[field] = value;
       }
+    }
+
+    // 목표 점수: null 이면 목표 없음(시간제), 숫자면 범위 안이어야 한다.
+    if (updates.killMatchTargetScore !== undefined) {
+      const target = updates.killMatchTargetScore;
+      if (
+        target !== null &&
+        (!Number.isInteger(target) ||
+          target < KILL_MATCH_TARGET_SCORE.min ||
+          target > KILL_MATCH_TARGET_SCORE.max)
+      )
+        throw new BadRequestException(
+          `목표 점수는 ${KILL_MATCH_TARGET_SCORE.min}~${KILL_MATCH_TARGET_SCORE.max}점이어야 합니다.`,
+        );
+      data.killMatchTargetScore = target;
     }
 
     if (updates.name) {

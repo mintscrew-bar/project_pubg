@@ -4,6 +4,7 @@ import { Prisma, PubgPlatform } from "@nexus/database";
 import {
   calculateScrimPoints,
   defaultPointRuleForMode,
+  findKillMatchGoalWinner,
   isValidPointRule,
 } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
@@ -217,6 +218,8 @@ export class KillMatchCollectorService {
         deaths: number;
         points: number;
       }[] = [];
+      // 우리 팀들이 이 판에서 가장 늦게까지 버틴 시간. 판이 끝난 시각 계산에 쓴다.
+      let survivedSeconds: number | undefined;
       if (
         started >= scrim.startsAt &&
         started < scrim.cutoffAt &&
@@ -235,6 +238,11 @@ export class KillMatchCollectorService {
               members.every((p) => t.playerIds.includes(p.playerId)),
           );
           if (!team || team.placement < 1) continue;
+          if (team.survivedSeconds !== undefined)
+            survivedSeconds = Math.max(
+              survivedSeconds ?? 0,
+              team.survivedSeconds,
+            );
           rows.push({
             teamId,
             teamName: members[0].teamName,
@@ -287,7 +295,14 @@ export class KillMatchCollectorService {
                 roundNumber: (last._max.roundNumber ?? 0) + 1,
                 pubgMatchId: detail.matchId,
                 startedAt: started,
-                endedAt: new Date(),
+                // 판이 **실제로 끝난** 시각. 전에는 서버가 기록을 찾은 시각을 넣었는데,
+                // 수집은 몇 분씩 늦고 팀 순서도 뒤섞여서 "누가 먼저 목표를 넘겼나"를
+                // 가를 수 없었다. 팀 생존 시간 → 매치 길이 → (둘 다 없으면) 지금 순으로 쓴다.
+                endedAt: matchEndedAt(
+                  started,
+                  survivedSeconds,
+                  detail.durationSeconds,
+                ),
                 status: "COMPLETED",
                 resultSource: "AUTO",
                 results: {
@@ -327,6 +342,11 @@ export class KillMatchCollectorService {
           scrimId: scrim.id,
         });
       }
+      // 알려진 경기를 다 읽었으면 목표 점수 선착을 본다.
+      // 남은 경기가 있을 때 보면 안 된다 — 목록은 최신 판부터 오므로, 아직 안 읽은
+      // 앞선 판이 감점이면 "넘긴 줄 알았는데 아니었다"가 된다.
+      if (scrim.targetScore && state.pending.length <= 1)
+        await this.closeOnGoal(scrim.id, scrim.roomId);
       // 남은 경기가 있으면 같은 사이클에서 이어 읽는다.
       return state.pending.length > 1;
     } catch (error) {
@@ -350,4 +370,74 @@ export class KillMatchCollectorService {
       return false;
     }
   }
+
+  /**
+   * 목표 점수를 넘긴 팀이 나왔으면 종료 시각을 그 순간으로 당긴다.
+   *
+   * 자동으로 확정하지는 않는다. 다른 팀의 더 이른 판이 뒤늦게 들어와 승자가
+   * 바뀔 수 있어서, 시간이 끝났을 때와 똑같이 방장이 결과를 보고 확정한다.
+   * 종료 시각만 당겨 두면 그 뒤에 시작한 판은 더 수집하지 않고, 화면은
+   * "목표 달성"으로 바뀐다. 당기기만 하고 늘리지는 않는다.
+   */
+  private async closeOnGoal(scrimId: string, roomId: string | null) {
+    const scrim = await this.prisma.scrim.findUnique({
+      where: { id: scrimId },
+      select: {
+        status: true,
+        cutoffAt: true,
+        targetScore: true,
+        rounds: {
+          where: { status: "COMPLETED" },
+          select: {
+            roundNumber: true,
+            endedAt: true,
+            results: {
+              select: {
+                teamId: true,
+                scrimTeamId: true,
+                teamName: true,
+                points: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!scrim || scrim.status !== "IN_PROGRESS" || !scrim.cutoffAt) return;
+    const winner = findKillMatchGoalWinner(
+      scrim.rounds.map((round) => ({
+        endedAt: round.endedAt,
+        roundNumber: round.roundNumber,
+        results: round.results.map((result) => ({
+          teamKey: result.scrimTeamId ?? result.teamId ?? result.teamName,
+          teamName: result.teamName,
+          points: result.points,
+        })),
+      })),
+      scrim.targetScore,
+    );
+    if (!winner?.reachedAt || winner.reachedAt >= scrim.cutoffAt) return;
+    const changed = await this.prisma.scrim.updateMany({
+      where: { id: scrimId, status: "IN_PROGRESS", cutoffAt: scrim.cutoffAt },
+      data: { cutoffAt: winner.reachedAt },
+    });
+    if (changed.count && roomId) {
+      this.logger.log(
+        `킬내기 ${scrimId}: ${winner.teamName} 목표 ${scrim.targetScore}점 달성(${winner.total}점)`,
+      );
+      this.gateway?.broadcastScrimUpdate(roomId, "goal-reached", { scrimId });
+    }
+  }
+}
+
+/** 판이 끝난 시각 = 시작 + 팀 생존 시간(없으면 매치 길이, 그것도 없으면 지금). */
+function matchEndedAt(
+  started: Date,
+  survivedSeconds: number | undefined,
+  durationSeconds: number | undefined,
+): Date {
+  const seconds = survivedSeconds ?? durationSeconds;
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds <= 0)
+    return new Date();
+  return new Date(started.getTime() + seconds * 1000);
 }

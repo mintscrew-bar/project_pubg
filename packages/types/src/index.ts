@@ -279,6 +279,8 @@ export {
   DEFAULT_PUBG_GAME_MODE,
   KILL_MATCH_DURATION_MINUTES,
   KILL_MATCH_DURATION_PRESETS,
+  KILL_MATCH_TARGET_SCORE,
+  KILL_MATCH_TARGET_PRESETS,
   KILL_MATCH_EXTEND_MINUTES,
   KILL_MATCH_EXTEND_PRESETS,
   BATTLE_ROYALE_ROUNDS,
@@ -315,12 +317,15 @@ export {
   defaultPresetKeyForMode,
   isValidPointRule,
   sortScrimLeaderboard,
+  findKillMatchGoalWinner,
 } from "./pubg-scrim";
 
 export type {
   PubgPointRule,
   PubgPointRulePreset,
   ScrimLeaderboardRow,
+  KillMatchGoalRound,
+  KillMatchGoalWinner,
 } from "./pubg-scrim";
 
 export {

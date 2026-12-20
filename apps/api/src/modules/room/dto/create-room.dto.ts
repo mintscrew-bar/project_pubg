@@ -13,6 +13,7 @@ import {
 import {
   BATTLE_ROYALE_ROUNDS,
   KILL_MATCH_DURATION_MINUTES,
+  KILL_MATCH_TARGET_SCORE,
 } from "@nexus/types";
 import { Transform } from "class-transformer";
 import {
@@ -40,6 +41,12 @@ export class CreateRoomDto {
   @Min(KILL_MATCH_DURATION_MINUTES.min)
   @Max(KILL_MATCH_DURATION_MINUTES.max)
   killMatchDurationMinutes?: number;
+  /** 킬내기 목표 점수. 비우면(null) 시간제. */
+  @IsOptional()
+  @IsInt()
+  @Min(KILL_MATCH_TARGET_SCORE.min)
+  @Max(KILL_MATCH_TARGET_SCORE.max)
+  killMatchTargetScore?: number | null;
   /** 방 이름은 플레인 텍스트만 허용 (모든 HTML 태그 제거) */
   @Transform(({ value }) => stripAllHtml(value))
   @IsString()
