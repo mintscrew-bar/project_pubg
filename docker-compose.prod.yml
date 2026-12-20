@@ -1,4 +1,4 @@
-name: nexus
+name: pubg
 
 # 컨테이너 로그가 무한히 쌓여 디스크를 잠식하는 것을 막는다.
 # 2026-05-09 디스크 I/O 사고의 재발 방지책 중 하나 — 컨테이너당 최대 30MB.
@@ -22,7 +22,7 @@ x-dns: &host-dns
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: nexus-postgres
+    container_name: pubg-postgres
     logging: *default-logging
     restart: unless-stopped
     mem_limit: 1024m
@@ -43,7 +43,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: nexus-redis
+    container_name: pubg-redis
     logging: *default-logging
     restart: unless-stopped
     mem_limit: 256m
@@ -62,14 +62,14 @@ services:
   api:
     # 운영: GHCR에서 pull. 로컬 dev 폴백용으로 build 섹션은 유지.
     # 롤백 시: IMAGE_TAG=<commit-sha> docker compose -f docker-compose.prod.yml up -d
-    image: ghcr.io/mintscrew-bar/project_nexus/api:${IMAGE_TAG:-latest}
+    image: ghcr.io/mintscrew-bar/project_pubg/api:${IMAGE_TAG:-latest}
     # ⚠️ 이 build 섹션은 로컬 dev 폴백 전용. 운영 호스트에서 --build 금지.
     # 빌드는 mem_limit 밖이라 3GB 힙을 무제한으로 써 WSL OOM을 재유발할 수 있다.
     # 운영/복구는 GHCR 이미지를 pull 한다. (docs/setup/OPERATIONS_RECOVERY.md 참고)
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    container_name: nexus-api
+    container_name: pubg-api
     logging: *default-logging
     dns: *host-dns
     restart: unless-stopped
@@ -107,7 +107,7 @@ services:
 
   web:
     # 운영: GHCR에서 pull. 로컬 dev 폴백용으로 build 섹션은 유지.
-    image: ghcr.io/mintscrew-bar/project_nexus/web:${IMAGE_TAG:-latest}
+    image: ghcr.io/mintscrew-bar/project_pubg/web:${IMAGE_TAG:-latest}
     # ⚠️ 이 build 섹션은 로컬 dev 폴백 전용. 운영 호스트에서 --build 금지.
     # 빌드는 mem_limit 밖이라 3GB 힙을 무제한으로 써 WSL OOM을 재유발할 수 있다.
     # 운영/복구는 GHCR 이미지를 pull 한다. (docs/setup/OPERATIONS_RECOVERY.md 참고)
@@ -125,7 +125,7 @@ services:
         NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE: ${NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE:-}
         # Next.js rewrites destination — 컴포즈 내부 호스트명 사용
         API_URL: http://api:4000
-    container_name: nexus-web
+    container_name: pubg-web
     logging: *default-logging
     dns: *host-dns
     restart: unless-stopped
@@ -154,7 +154,7 @@ services:
 
   nginx:
     image: nginx:alpine
-    container_name: nexus-nginx
+    container_name: pubg-nginx
     logging: *default-logging
     restart: unless-stopped
     mem_limit: 128m
@@ -177,7 +177,7 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared:2026.7.2
-    container_name: nexus-cloudflared
+    container_name: pubg-cloudflared
     logging: *default-logging
     dns: *host-dns
     restart: unless-stopped
@@ -194,7 +194,7 @@ services:
 
   uptime-kuma:
     image: louislam/uptime-kuma:2
-    container_name: nexus-uptime-kuma
+    container_name: pubg-uptime-kuma
     logging: *default-logging
     dns: *host-dns
     restart: unless-stopped

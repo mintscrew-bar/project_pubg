@@ -151,7 +151,7 @@ jobs:
       - name: 변경 경로 분류
         id: filter
         env:
-          IMAGE_PREFIX: ghcr.io/mintscrew-bar/project_nexus
+          IMAGE_PREFIX: ghcr.io/mintscrew-bar/project_pubg
         run: |
           set -euo pipefail
 
@@ -242,7 +242,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
       # ghcr.io 는 lowercase 강제 — 소유자/저장소가 이미 lowercase 라 그대로 사용
-      IMAGE_PREFIX: ghcr.io/mintscrew-bar/project_nexus
+      IMAGE_PREFIX: ghcr.io/mintscrew-bar/project_pubg
 
     steps:
       - name: 코드 체크아웃

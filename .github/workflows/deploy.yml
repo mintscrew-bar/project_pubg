@@ -9,6 +9,8 @@ on:
 # 최소 권한 원칙: 워크플로우 전체에 읽기 권한만 부여
 permissions:
   contents: read
+  # 이 저장소가 처음 올리는 GHCR 패키지는 기본이 비공개라, 읽기 권한이 없으면 pull 이 막힌다.
+  packages: read
 
 jobs:
   deploy:
@@ -25,7 +27,7 @@ jobs:
     # 그때 제한이 15분이라 롤아웃 전에 취소됐다). pull 단계에 따로 25분 제한을 두고 전체는 40분으로 잡는다.
     timeout-minutes: 40
     env:
-      NEXUS_ENV_FILE: /home/haru/projects/nexus/.env.production
+      NEXUS_ENV_FILE: /home/haru/projects/pubg/.env.production
       IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
       # 디스크 사용률이 이 값을 넘으면 배포 중단. 90% 면 약 5~10GB 여유 남는 시점.
       DISK_USAGE_LIMIT: 90
@@ -38,9 +40,9 @@ jobs:
 
       - name: Sync WSL recovery configuration
         run: |
-          install -d /home/haru/projects/nexus/nginx
-          install -m 0644 docker-compose.prod.yml /home/haru/projects/nexus/docker-compose.prod.yml
-          install -m 0644 nginx/nginx.conf /home/haru/projects/nexus/nginx/nginx.conf
+          install -d /home/haru/projects/pubg/nginx
+          install -m 0644 docker-compose.prod.yml /home/haru/projects/pubg/docker-compose.prod.yml
+          install -m 0644 nginx/nginx.conf /home/haru/projects/pubg/nginx/nginx.conf
 
       # 배포 전 디스크 게이트 — 디스크 풀로 CD 자체가 죽는 사고 방지.
       # 한도 초과 시 배포를 abort 하고, 정리 명령을 에러 메시지에 노출.
@@ -59,7 +61,7 @@ jobs:
       - name: .env.production 생성
         run: |
           umask 077
-          cat > /home/haru/projects/nexus/.env.production << 'EOF'
+          cat > /home/haru/projects/pubg/.env.production << 'EOF'
           NODE_ENV=${{ secrets.NODE_ENV }}
           # 부팅 복구(systemd)도 마지막으로 배포된 동일 SHA 이미지를 사용한다.
           # 값이 없으면 Compose가 latest를 pull하거나 로컬 build로 폴백할 수 있다.
@@ -129,13 +131,16 @@ jobs:
           CHZZK_CALLBACK_URL=${{ secrets.CHZZK_CALLBACK_URL }}
           ENABLE_LOAD_REHEARSAL=${{ secrets.ENABLE_LOAD_REHEARSAL }}
           EOF
-          chmod 600 /home/haru/projects/nexus/.env.production
+          chmod 600 /home/haru/projects/pubg/.env.production
 
       # GitHub Secrets → ~/.config/nexus-ops.env 자동 생성.
       # 호스트 crontab 의 ops 스크립트(백업·정리·디스크/DNS 경고)가 공유하는 설정이다.
       # 서버를 새로 깔아도 러너만 다시 등록해 CD 를 한 번 돌리면 웹훅·R2 오프사이트 백업 설정이 돌아온다.
       # 롤아웃보다 앞에 둔다 — 롤아웃이 실패해도 백업 설정은 먼저 깔려 있어야 R2 에서 복원할 수 있다.
       - name: nexus-ops.env 생성
+        # 테스트 사이트는 이 단계를 돌리지 않는다. ~/.config/nexus-ops.env 는 같은 PC 에서
+        # 운영 중인 NEXUS 의 백업·알림 cron 이 쓰는 파일이라, 여기서 덮어쓰면 운영 백업 설정이 바뀐다.
+        if: false
         env:
           OPS_WEBHOOK: ${{ secrets.NEXUS_OPS_WEBHOOK }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -214,13 +219,13 @@ jobs:
       - name: 최신 이미지 pull
         timeout-minutes: 25
         run: |
-          docker compose -f docker-compose.prod.yml --env-file /home/haru/projects/nexus/.env.production pull api web nginx cloudflared
+          docker compose -f docker-compose.prod.yml --env-file /home/haru/projects/pubg/.env.production pull api web nginx cloudflared
 
       - name: 단계별 롤아웃
         id: rollout
         run: |
           set -euo pipefail
-          COMPOSE="docker compose -f docker-compose.prod.yml --env-file /home/haru/projects/nexus/.env.production"
+          COMPOSE="docker compose -f docker-compose.prod.yml --env-file /home/haru/projects/pubg/.env.production"
 
           wait_for_health() {
             local container="$1"
@@ -263,21 +268,21 @@ jobs:
           }
 
           # 상태 저장소는 보장하되, 불필요한 재생성은 피한다.
-          $COMPOSE up -d postgres redis uptime-kuma
-          wait_for_health nexus-postgres 120
-          wait_for_health nexus-redis 120
+          $COMPOSE up -d postgres redis
+          wait_for_health pubg-postgres 120
+          wait_for_health pubg-redis 120
 
           $COMPOSE up -d --no-deps api
-          wait_for_health nexus-api 180
+          wait_for_health pubg-api 180
 
           $COMPOSE up -d --no-deps web
-          wait_for_health nexus-web 180
+          wait_for_health pubg-web 180
 
           # actions/checkout은 파일을 새 inode로 교체할 수 있다. 이 경우 기존 bind mount는
           # 이전 inode를 계속 가리키므로, 설정 해시가 다를 때만 nginx를 강제 재생성한다.
           CHECKOUT_NGINX_HASH=$(sha256sum nginx/nginx.conf | awk '{print $1}')
           RUNNING_NGINX_HASH=""
-          if docker container inspect nexus-nginx > /dev/null 2>&1; then
+          if docker container inspect pubg-nginx > /dev/null 2>&1; then
             RUNNING_NGINX_HASH=$($COMPOSE exec -T nginx sha256sum /etc/nginx/nginx.conf | awk '{print $1}')
           fi
 
@@ -290,7 +295,7 @@ jobs:
             $COMPOSE up -d --no-deps nginx
           fi
 
-          wait_for_health nexus-nginx 60
+          wait_for_health pubg-nginx 60
           $COMPOSE exec -T nginx nginx -t
 
           # 방금 재생성한 컨테이너는 이미 새 설정으로 시작했으므로 reload 가 필요 없다.
@@ -304,9 +309,9 @@ jobs:
           # cloudflared는 이미지나 설정이 바뀐 경우에만 compose가 재생성한다.
           $COMPOSE up -d --no-deps cloudflared
 
-          wait_for_http http://127.0.0.1:4000/api/health 60
+          wait_for_http http://127.0.0.1:4100/api/health 60
 
-          APP_URL=$(grep -m1 '^APP_URL=' /home/haru/projects/nexus/.env.production | cut -d= -f2-)
+          APP_URL=$(grep -m1 '^APP_URL=' /home/haru/projects/pubg/.env.production | cut -d= -f2-)
           if [ -z "$APP_URL" ]; then
             echo "::error::APP_URL is missing from .env.production"
             exit 1
@@ -335,7 +340,7 @@ jobs:
           else
             IMPACT="롤아웃 도중 실패 — 사이트가 내려갔을 수 있습니다."
           fi
-          [ "$JOB_STATUS" = "cancelled" ] && TITLE="NEXUS 배포 취소(시간 초과 등)" || TITLE="NEXUS 배포 실패"
+          [ "$JOB_STATUS" = "cancelled" ] && TITLE="PUBG 테스트 배포 취소(시간 초과 등)" || TITLE="PUBG 테스트 배포 실패"
           # sha·URL·고정 문구만 넣으므로 JSON 이스케이프가 필요한 문자는 들어오지 않는다.
           printf '{"content":"🚨 **%s** — %s\\n커밋: `%s`\\n로그: %s"}' \
             "$TITLE" "$IMPACT" "${IMAGE_TAG:0:7}" "$RUN_URL" \
