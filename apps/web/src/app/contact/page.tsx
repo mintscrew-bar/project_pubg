@@ -142,8 +142,8 @@ export default function ContactPage() {
             </li>
             <li>신고 대상 콘텐츠는 운영 기준과 이용약관에 따라 검토합니다.</li>
             <li>
-              SQUADUP은 Riot Games의 공식 서비스가 아니며, Riot 계정과 게임
-              데이터는 Riot Games API 정책 범위 안에서만 사용합니다.
+              SQUADUP은 KRAFTON의 공식 서비스가 아니며, PUBG 계정과 게임
+              데이터는 PUBG Developer API 정책 범위 안에서만 사용합니다.
             </li>
           </ul>
         </section>

@@ -1335,12 +1335,11 @@ export default function SettingsPage() {
                         reserved.
                       </p>
                       <p className="text-xs text-text-tertiary leading-relaxed mt-1">
-                        SQUADUP isn&apos;t endorsed by Riot Games and
-                        doesn&apos;t reflect the views or opinions of Riot Games
-                        or anyone officially involved in producing or managing
-                        Riot Games properties. Riot Games, and all associated
-                        properties are trademarks or registered trademarks of
-                        Riot Games, Inc.
+                        SQUADUP isn&apos;t endorsed by KRAFTON, Inc. and
+                        doesn&apos;t reflect the views or opinions of KRAFTON or
+                        anyone officially involved in producing or managing
+                        PUBG: BATTLEGROUNDS. PUBG: BATTLEGROUNDS and KRAFTON are
+                        trademarks or registered trademarks of KRAFTON, Inc.
                       </p>
                     </div>
                   </CardContent>
@@ -1535,7 +1534,6 @@ const OPEN_SOURCE_NOTICE = `SQUADUP은 다음의 오픈소스 소프트웨어를
 • Turborepo (MIT License) – Vercel
 
 게임 데이터
-• Riot Games API – Riot Games 이용 약관에 따름
-• Data Dragon – Riot Games, Inc.
+• PUBG Developer API – KRAFTON, Inc. 이용 약관에 따름
 
 각 오픈소스 소프트웨어의 라이선스 전문은 해당 프로젝트의 공식 저장소에서 확인할 수 있습니다.`;

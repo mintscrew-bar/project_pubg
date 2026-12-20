@@ -21,7 +21,7 @@ export default function TermsPage() {
 
       <Section title="제1조 (목적)">
         <p>
-          이 약관은 SQUADUP(이하 &quot;서비스&quot;)가 제공하는 리그 오브 레전드
+          이 약관은 SQUADUP(이하 &quot;서비스&quot;)가 제공하는 배틀그라운드
           내전(커스텀 게임) 매칭 및 커뮤니티 서비스의 이용 조건과 절차, 이용자와
           서비스 간의 권리·의무 및 책임 사항을 규정함을 목적으로 합니다.
         </p>
@@ -38,8 +38,8 @@ export default function TermsPage() {
             자를 말합니다.
           </li>
           <li>
-            &quot;내전&quot;이란 이용자 간 리그 오브 레전드 커스텀 게임을
-            조직하고 진행하는 서비스 내 기능을 말합니다.
+            &quot;내전&quot;이란 이용자 간 배틀그라운드 커스텀 게임을 조직하고
+            진행하는 서비스 내 기능을 말합니다.
           </li>
           <li>
             &quot;클랜&quot;이란 서비스 내에서 이용자들이 자발적으로 구성한
@@ -70,10 +70,10 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>
-              내전 참여를 위해서는 Riot Games 계정과 Discord 계정 연동이
+              내전 참여를 위해서는 PUBG 계정 등록과 Discord 계정 연동이
               필수입니다.
             </strong>
-            이는 티어·MMR 확인 및 음성채널 자동 이동을 위한 것입니다.
+            이는 편성 등급 확인 및 음성채널 자동 이동을 위한 것입니다.
           </li>
           <li>
             타인의 계정을 도용하거나 허위 정보를 입력하는 행위는 금지됩니다.
@@ -162,9 +162,9 @@ export default function TermsPage() {
             해당 콘텐츠를 서비스 내에서 이용할 수 있습니다.
           </li>
           <li>
-            리그 오브 레전드, Riot Games 및 관련 로고·챔피언 이미지·게임
-            데이터는 Riot Games, Inc.의 상표 또는 저작물이며, 서비스는 Riot
-            Games API 정책에 따라 이를 사용합니다.
+            PUBG: BATTLEGROUNDS, KRAFTON 및 관련 로고·게임 데이터는 KRAFTON,
+            Inc.의 상표 또는 저작물이며, 서비스는 PUBG Developer API 정책에 따라
+            이를 사용합니다.
           </li>
         </ul>
       </Section>
@@ -194,15 +194,15 @@ export default function TermsPage() {
             책임을 지지 않습니다.
           </li>
           <li>
-            천재지변, 서버 장애, Riot Games API 정책 변경 등 불가항력적 사유로
-            인한 서비스 중단에 대해 책임을 지지 않습니다.
+            천재지변, 서버 장애, PUBG API 정책 변경 등 불가항력적 사유로 인한
+            서비스 중단에 대해 책임을 지지 않습니다.
           </li>
           <li>
-            SQUADUP isn&apos;t endorsed by Riot Games and doesn&apos;t reflect
-            the views or opinions of Riot Games or anyone officially involved in
-            producing or managing Riot Games properties. Riot Games, and all
-            associated properties are trademarks or registered trademarks of
-            Riot Games, Inc.
+            SQUADUP isn&apos;t endorsed by KRAFTON, Inc. and doesn&apos;t
+            reflect the views or opinions of KRAFTON or anyone officially
+            involved in producing or managing PUBG: BATTLEGROUNDS. PUBG:
+            BATTLEGROUNDS and KRAFTON are trademarks or registered trademarks of
+            KRAFTON, Inc.
           </li>
         </ul>
       </Section>

@@ -16,17 +16,17 @@ import { DEFAULT_GAME_PREFIX } from "@/lib/game-links";
 import { jsonLdHtml } from "@/lib/json-ld";
 
 export const metadata: Metadata = {
-  title: "SQUADUP 소개 — 롤 내전 운영과 전적 기록을 연결하는 서비스",
+  title: "SQUADUP 소개 — 배그 내전 운영과 전적 기록을 연결하는 서비스",
   description:
-    "SQUADUP이 롤 내전 모집, 팀 구성, 디스코드 연동, 경기 결과 기록, 내전 전적 분석을 어떤 방식으로 제공하는지 안내합니다.",
+    "SQUADUP이 배그 내전 모집, 팀 구성, 디스코드 연동, 경기 결과 기록, 내전 전적 분석을 어떤 방식으로 제공하는지 안내합니다.",
   alternates: {
     canonical: absoluteUrl("/about"),
   },
   openGraph: {
     images: DEFAULT_OG_IMAGES,
-    title: "SQUADUP 소개 — 롤 내전 운영과 전적 기록",
+    title: "SQUADUP 소개 — 배그 내전 운영과 전적 기록",
     description:
-      "롤 내전 운영자가 반복하던 모집, 팀 구성, 결과 기록을 SQUADUP이 어떻게 정리하는지 확인하세요.",
+      "배그 내전 운영자가 반복하던 모집, 팀 구성, 결과 기록을 SQUADUP이 어떻게 정리하는지 확인하세요.",
     url: absoluteUrl("/about"),
   },
 };
@@ -38,7 +38,7 @@ const aboutJsonLd = {
   url: absoluteUrl("/about"),
   inLanguage: "ko-KR",
   description:
-    "SQUADUP은 리그 오브 레전드 내전 운영, 전적 기록, 스크림 준비를 돕는 커뮤니티 플랫폼입니다.",
+    "SQUADUP은 배틀그라운드 내전 운영, 전적 기록, 스크림 준비를 돕는 커뮤니티 플랫폼입니다.",
   mainEntity: {
     "@type": "WebApplication",
     name: "SQUADUP",
@@ -71,7 +71,7 @@ const servicePoints: Array<{
   {
     icon: BarChart3,
     title: "전적과 결과 기록",
-    body: "경기 결과, 대진표, KDA, 챔피언 사용 기록, 경기 후 평점을 남겨 다음 내전의 팀 구성과 커뮤니티 회고에 활용할 수 있습니다.",
+    body: "경기 결과, 리더보드, 킬·순위 기록을 남겨 다음 내전의 팀 구성과 커뮤니티 회고에 활용할 수 있습니다.",
   },
 ];
 
@@ -82,7 +82,7 @@ const principles = [
   },
   {
     title: "커뮤니티 기록과 개인 정보를 분리",
-    body: "내전 결과처럼 커뮤니티 운영에 필요한 기록과 로그인, OAuth, Riot 계정 연동처럼 개인 식별에 필요한 정보를 구분해 처리합니다. 자세한 항목은 개인정보처리방침에서 확인할 수 있습니다.",
+    body: "내전 결과처럼 커뮤니티 운영에 필요한 기록과 로그인, OAuth, PUBG 계정 등록처럼 개인 식별에 필요한 정보를 구분해 처리합니다. 자세한 항목은 개인정보처리방침에서 확인할 수 있습니다.",
   },
   {
     title: "운영자가 검토할 수 있는 공개 영역 관리",
@@ -104,13 +104,13 @@ export default function AboutPage() {
             서비스 소개
           </p>
           <h1 className="mt-3 text-3xl font-bold leading-tight text-text-primary md:text-5xl">
-            SQUADUP은 롤 내전을 운영 가능한 기록으로 바꾸는 서비스입니다.
+            SQUADUP은 배그 내전을 운영 가능한 기록으로 바꾸는 서비스입니다.
           </h1>
           <p className="mt-5 max-w-3xl text-sm leading-relaxed text-text-secondary md:text-lg">
             많은 내전은 디스코드 공지, 채팅 투표, 엑셀 표, 수동 대진표를 오가며
             진행됩니다. SQUADUP은 그 과정을 한곳에 모아 참가자 모집, 팀 구성,
-            역할 선택, 경기 결과 기록까지 이어지도록 만든 리그 오브 레전드
-            커뮤니티 플랫폼입니다.
+            역할 선택, 경기 결과 기록까지 이어지도록 만든 배틀그라운드 커뮤니티
+            플랫폼입니다.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
@@ -202,16 +202,15 @@ export default function AboutPage() {
           </h2>
           <div className="mt-4 space-y-4 text-sm leading-relaxed text-text-secondary md:text-base">
             <p>
-              서비스 이용에는 Google 또는 Discord 로그인, Riot Games 계정 연동,
-              Discord 서버 연동이 사용될 수 있습니다. Riot 계정 정보는 참가 조건
-              확인, 티어와 포지션 기반 팀 구성, 내전 전적 표시를 위해
-              사용됩니다.
+              서비스 이용에는 Google 또는 Discord 로그인, PUBG 계정 등록,
+              Discord 서버 연동이 사용될 수 있습니다. PUBG 계정 정보는 참가 조건
+              확인, 편성 등급 기반 팀 구성, 내전 전적 표시를 위해 사용됩니다.
             </p>
             <p>
-              SQUADUP은 Riot Games의 공식 서비스가 아니며 Riot Games의 보증을
-              받지 않습니다. League of Legends와 Riot Games 관련 상표 및 게임
-              데이터는 Riot Games, Inc.의 자산이며, SQUADUP은 Riot Games API
-              정책 범위 안에서 게임 데이터를 활용합니다.
+              SQUADUP은 KRAFTON의 공식 서비스가 아니며 KRAFTON의 보증을 받지
+              않습니다. PUBG: BATTLEGROUNDS와 KRAFTON 관련 상표 및 게임 데이터는
+              KRAFTON, Inc.의 자산이며, SQUADUP은 PUBG Developer API 정책 범위
+              안에서 게임 데이터를 활용합니다.
             </p>
           </div>
         </section>

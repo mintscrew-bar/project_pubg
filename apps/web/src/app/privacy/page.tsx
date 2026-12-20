@@ -27,7 +27,7 @@ export default function PrivacyPage() {
             ["필수", "이메일 주소, 비밀번호(해시)", "회원가입"],
             ["필수", "소셜 계정 식별자(Google/Discord ID)", "OAuth 연동"],
             ["선택", "닉네임, 프로필 이미지", "프로필 설정"],
-            ["선택", "Riot 게임명, 태그, 티어", "Riot 계정 연동"],
+            ["선택", "PUBG 닉네임, 계정 ID, 공식 랭크", "PUBG 계정 등록"],
             ["자동", "접속 IP, 접속 일시, 서비스 이용 기록", "서비스 이용"],
           ]}
         />
@@ -58,9 +58,9 @@ export default function PrivacyPage() {
             ["접속 로그", "3개월", "통신비밀보호법"],
             ["신고·제재 기록", "3년", "분쟁 대응"],
             [
-              "리그 오브 레전드 매치 데이터 캐시",
+              "배틀그라운드 매치 데이터 캐시",
               "영구 보관 (변경 불가능한 게임 기록)",
-              "Riot Games API 정책 준수·서비스 운영",
+              "PUBG Developer API 정책 준수·서비스 운영",
             ],
           ]}
         />
@@ -101,9 +101,9 @@ export default function PrivacyPage() {
           headers={["서비스", "제공 정보", "목적"]}
           rows={[
             [
-              "Riot Games API",
-              "게임명, 태그, 티어 조회",
-              "MMR 산정, 내전 참여 조건 확인",
+              "PUBG Developer API (KRAFTON)",
+              "닉네임, 계정 ID, 공식 랭크, 매치 기록 조회",
+              "편성 등급 산정, 내전 결과 집계",
             ],
             [
               "Discord OAuth",

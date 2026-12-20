@@ -58,12 +58,12 @@ export function Footer() {
           </nav>
         </div>
 
-        {/* Riot Games Attribution — API 정책 필수 표기 */}
+        {/* 상표 고지 — 이 사이트는 배그 전용이라 KRAFTON 고지를 단다(예전 Riot 고지에서 바꿈) */}
         <p className="text-xs text-text-tertiary/70 text-center sm:text-left leading-relaxed">
-          SQUADUP isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the
-          views or opinions of Riot Games or anyone officially involved in
-          producing or managing Riot Games properties. League of Legends and
-          Riot Games are trademarks or registered trademarks of Riot Games, Inc.
+          SQUADUP isn&apos;t endorsed by KRAFTON, Inc. and doesn&apos;t reflect
+          the views or opinions of KRAFTON or anyone officially involved in
+          producing or managing PUBG: BATTLEGROUNDS. PUBG: BATTLEGROUNDS and
+          KRAFTON are trademarks or registered trademarks of KRAFTON, Inc.
         </p>
       </div>
     </footer>
