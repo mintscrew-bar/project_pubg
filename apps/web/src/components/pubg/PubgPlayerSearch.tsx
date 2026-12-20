@@ -117,7 +117,7 @@ export function PubgPlayerSearch({
           !isError &&
           results.length === 0 && (
             <p className="py-2 text-sm text-text-secondary">
-              검색 결과가 없습니다. NEXUS에 PUBG 계정을 등록한 유저만 찾을 수
+              검색 결과가 없습니다. SQUADUP에 PUBG 계정을 등록한 유저만 찾을 수
               있습니다.
             </p>
           )}

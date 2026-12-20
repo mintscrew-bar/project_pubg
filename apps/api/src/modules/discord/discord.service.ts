@@ -72,7 +72,7 @@ export class DiscordService {
       existing.status !== "DISABLED"
     ) {
       throw new ConflictException(
-        "이미 다른 Nexus 계정에 연동된 Discord 서버입니다.",
+        "이미 다른 SQUADUP 계정에 연동된 Discord 서버입니다.",
       );
     }
     // 관리자가 취소한 링크는 수동 재승인 전까지 비활성 유지

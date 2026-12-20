@@ -24,16 +24,16 @@ describe("UpdateClanDto — 이름·설명의 HTML 제거", () => {
   });
 
   it("이름에 넣은 태그도 지워진다", async () => {
-    const dto = await pipe.transform({ name: "<b>넥서스</b>" }, meta);
-    expect(dto.name).toBe("넥서스");
+    const dto = await pipe.transform({ name: "<b>스쿼드업</b>" }, meta);
+    expect(dto.name).toBe("스쿼드업");
   });
 
   it("태그가 없는 보통 글은 그대로 둔다", async () => {
     const dto = await pipe.transform(
-      { name: "넥서스 클랜", description: "매주 금요일 내전 > 같이 해요" },
+      { name: "스쿼드업 클랜", description: "매주 금요일 내전 > 같이 해요" },
       meta,
     );
-    expect(dto.name).toBe("넥서스 클랜");
+    expect(dto.name).toBe("스쿼드업 클랜");
     expect(dto.description).toBe("매주 금요일 내전 > 같이 해요");
   });
 });

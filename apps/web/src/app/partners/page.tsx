@@ -4,9 +4,9 @@ import { ArrowRight, Bot, BookOpen, Radio, Shield, Users } from "lucide-react";
 import { absoluteUrl, DEFAULT_OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "NEXUS 파트너 안내",
+  title: "SQUADUP 파트너 안내",
   description:
-    "NEXUS와 함께 성장할 스트리머와 클랜을 위한 안내 페이지입니다. 스트리머 정보 등록, 클랜 만들기, Discord 봇 추가, 사용 가이드를 확인하세요.",
+    "SQUADUP과 함께 성장할 스트리머와 클랜을 위한 안내 페이지입니다. 스트리머 정보 등록, 클랜 만들기, Discord 봇 추가, 사용 가이드를 확인하세요.",
   alternates: {
     canonical: absoluteUrl("/partners"),
   },
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     images: DEFAULT_OG_IMAGES,
-    title: "NEXUS 파트너 모집",
+    title: "SQUADUP 파트너 모집",
     description:
       "방송 파티와 클랜 내전을 더 쉽고 재밌게 운영할 스트리머, 클랜 파트너를 찾고 있어요.",
     url: absoluteUrl("/partners"),
@@ -28,7 +28,7 @@ const partnerCards = [
     href: "/settings?tab=broadcast",
     icon: Radio,
     title: "스트리머로 함께하기",
-    body: "프로필에서 방송 채널과 소개를 정리하고, 시참 내전과 커뮤니티 내전 운영에 NEXUS를 활용해요.",
+    body: "프로필에서 방송 채널과 소개를 정리하고, 시참 내전과 커뮤니티 내전 운영에 SQUADUP을 활용해요.",
     cta: "방송 채널 연결하기",
   },
   {
@@ -42,7 +42,7 @@ const partnerCards = [
     href: "/settings?tab=accounts",
     icon: Bot,
     title: "Discord 봇 추가하기",
-    body: "내 서버에 NEXUS 봇을 추가해 내전 음성 채널 생성과 진행 흐름을 더 편하게 만들어요.",
+    body: "내 서버에 SQUADUP 봇을 추가해 내전 음성 채널 생성과 진행 흐름을 더 편하게 만들어요.",
     cta: "봇 추가하러 가기",
   },
   {
@@ -60,10 +60,10 @@ export default function PartnersPage() {
       <section className="mx-auto max-w-5xl px-4 py-10 md:px-6 md:py-16">
         <div className="max-w-3xl">
           <p className="text-sm font-semibold text-accent-primary">
-            NEXUS PARTNERS
+            SQUADUP PARTNERS
           </p>
           <h1 className="mt-3 text-3xl font-bold leading-tight text-text-primary md:text-5xl">
-            NEXUS와 함께 성장할
+            SQUADUP과 함께 성장할
             <br />
             스트리머, 클랜을 찾고 있어요
           </h1>
@@ -105,7 +105,7 @@ export default function PartnersPage() {
           <div className="flex items-start gap-3">
             <Shield className="mt-0.5 h-5 w-5 shrink-0 text-accent-primary" />
             <p className="text-sm leading-relaxed text-text-secondary">
-              파트너 페이지는 새 기능 신청 폼이 아니라, 기존 NEXUS 기능으로
+              파트너 페이지는 새 기능 신청 폼이 아니라, 기존 SQUADUP 기능으로
               빠르게 이동하는 안내 허브입니다. 세부 협업 문의는 Discord
               커뮤니티에서 이어갈 수 있습니다.
             </p>

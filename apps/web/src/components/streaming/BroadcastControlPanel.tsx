@@ -142,7 +142,7 @@ const SCENES: Record<string, SceneDef> = {
   "champ-select": {
     scene: "champ-select",
     label: "밴픽",
-    description: "롤 챔피언 선택 (넥서스 앱)",
+    description: "롤 챔피언 선택 (스쿼드업 앱)",
     icon: Ban,
   },
 };
@@ -250,7 +250,7 @@ const MOCK_VIEW: ControlView = {
   roomId: "preview-room",
   room: {
     id: "preview-room",
-    name: "제1회 넥서스 내전 리그",
+    name: "제1회 스쿼드업 내전 리그",
     status: "IN_PROGRESS",
   } as BroadcastControlRoom,
   focusMatchId: "preview-match-1",

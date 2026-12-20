@@ -5,13 +5,13 @@ import { jsonLdHtml } from "@/lib/json-ld";
 export const metadata: Metadata = {
   title: "클랜",
   description:
-    "Nexus 클랜 목록을 탐색하고 내전 팀에 합류하세요. 클랜 검색, 랭킹, 모집 현황을 한눈에 확인합니다.",
+    "SQUADUP 클랜 목록을 탐색하고 내전 팀에 합류하세요. 클랜 검색, 랭킹, 모집 현황을 한눈에 확인합니다.",
   alternates: {
     canonical: absoluteUrl("/clans"),
   },
   openGraph: {
     images: DEFAULT_OG_IMAGES,
-    title: "클랜 브라우저 | Nexus",
+    title: "클랜 브라우저 | SQUADUP",
     description:
       "롤 내전 클랜을 찾고 합류하세요. 클랜 랭킹과 모집 현황을 실시간으로 확인할 수 있습니다.",
     url: absoluteUrl("/clans"),

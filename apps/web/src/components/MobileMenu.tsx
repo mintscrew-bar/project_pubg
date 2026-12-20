@@ -216,7 +216,7 @@ export function MobileMenu({ className }: MobileMenuProps) {
             onClick={() => setIsOpen(false)}
           >
             <Logo size="sm" variant="icon-only" />
-            <span className="text-xl font-bold text-text-primary">Nexus</span>
+            <span className="text-xl font-bold text-text-primary">SQUADUP</span>
           </Link>
           <button
             data-mobile-menu-close

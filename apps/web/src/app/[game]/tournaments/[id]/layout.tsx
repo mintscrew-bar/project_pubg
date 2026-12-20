@@ -48,7 +48,7 @@ export async function generateMetadata({
   // 방 정보를 못 가져오면(삭제·종료 등) 일반 내전 메타데이터로 폴백
   const fallback: Metadata = {
     title: "내전 방",
-    description: "Nexus에서 내전 방에 참여하세요.",
+    description: "SQUADUP에서 내전 방에 참여하세요.",
     robots: NOINDEX,
   };
 
@@ -66,12 +66,11 @@ export async function generateMetadata({
     const headcount = `${room.participantCount}/${room.maxParticipants}명`;
     // 공유 카드에는 배지를 그릴 수 없어 제목에 플랫폼 태그가 담겨 온다.
     const roomName = room.displayName ?? room.name;
-    const gameLabel =
-      (room.gameTitle && GAMES[room.gameTitle]?.label) ?? "롤";
+    const gameLabel = (room.gameTitle && GAMES[room.gameTitle]?.label) ?? "롤";
     const title = `${roomName} · ${label}`;
     const description = `${headcount} · ${label}${
       room.hostName ? ` · 방장 ${room.hostName}` : ""
-    } — 지금 Nexus에서 ${gameLabel} 내전에 참여하세요.`;
+    } — 지금 SQUADUP에서 ${gameLabel} 내전에 참여하세요.`;
     // 링크는 실제 서비스 경로여야 한다. 옛 경로를 쓰면 공유할 때마다 308을 한 번 더 탄다.
     const url = absoluteUrl(`/${gameSlug}/tournaments/${id}/lobby`);
     const cardTitle = `[${label}] ${roomName}`;

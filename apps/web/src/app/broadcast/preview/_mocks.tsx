@@ -90,7 +90,7 @@ const THEME = {
   accentColor: ACCENT,
   logo: null as string | null,
   banner: null as string | null,
-  clanName: "넥서스 클랜",
+  clanName: "스쿼드업 클랜",
   clanTag: "NX",
 };
 
@@ -270,7 +270,7 @@ const WAITING_PARTICIPANTS = Array.from({ length: 30 }).map((_, index) => {
 const common = (status: string) => ({
   room: {
     id: "room1",
-    name: "제1회 넥서스 내전 리그",
+    name: "제1회 스쿼드업 내전 리그",
     status,
     teamMode: status === "DRAFT" ? "AUCTION" : "SNAKE_DRAFT",
     participantCount: 10,
@@ -1372,7 +1372,7 @@ export const PREVIEW_TRANSITIONS: Record<
   idle: {
     label: "STANDBY",
     subLabel: "방송 대기",
-    eyebrow: "NEXUS LIVE",
+    eyebrow: "SQUADUP LIVE",
     tone: "phase",
   },
 };

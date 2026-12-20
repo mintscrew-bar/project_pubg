@@ -176,7 +176,7 @@ describe("StatsService", () => {
       expect(ahri.timedSeconds).toBe(1800);
     });
 
-    it("외부 Riot 인제스트 매치를 제외하고 Nexus 내전만 조회한다", async () => {
+    it("외부 Riot 인제스트 매치를 제외하고 SQUADUP 내전만 조회한다", async () => {
       prisma.user.findUnique.mockResolvedValue(mockUser);
       prisma.matchParticipant.findMany.mockResolvedValue([]);
 
@@ -374,7 +374,7 @@ describe("StatsService", () => {
   describe("getUserPositionStats", () => {
     const userId = "user-1";
 
-    it("외부 Riot 인제스트 매치를 제외하고 Nexus 내전만 조회한다", async () => {
+    it("외부 Riot 인제스트 매치를 제외하고 SQUADUP 내전만 조회한다", async () => {
       prisma.user.findUnique.mockResolvedValue({
         id: userId,
         username: "테스터",
@@ -787,7 +787,7 @@ describe("StatsService", () => {
     });
   });
 
-  describe("searchRiotAccounts — 넥서스에 등록된 롤 계정 자동 완성", () => {
+  describe("searchRiotAccounts — 스쿼드업에 등록된 롤 계정 자동 완성", () => {
     it("이름이 두 글자보다 짧으면 DB 를 보지 않고 빈 목록", async () => {
       await expect(service.searchRiotAccounts("h")).resolves.toEqual([]);
       await expect(service.searchRiotAccounts(" #KR1")).resolves.toEqual([]);

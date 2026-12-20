@@ -148,7 +148,7 @@ export function DesktopWelcome() {
         {step === 1 && (
           <>
             <h1 className="text-[22px] font-black text-text-primary">
-              넥서스 시작하기
+              스쿼드업 시작하기
             </h1>
             <p className="mb-5 mt-2 break-keep text-sm leading-6 text-text-muted">
               디스코드 계정으로 로그인해요. 따로 가입은 없어요.

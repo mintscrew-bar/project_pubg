@@ -104,11 +104,11 @@ const PUBG_GUIDES: Record<TeamMode, TeamModeGuide> = {
   },
   AUTO_BALANCE: {
     label: "자동 밸런스",
-    summary: "NEXUS 편성 점수로 스쿼드를 고르게 나눕니다.",
+    summary: "SQUADUP 편성 점수로 스쿼드를 고르게 나눕니다.",
     flow: "전원 준비 → 자동 편성 → 방장 검토·재편성 → 확정",
     details: [
       "설정한 정원이 모두 참가하고 준비해야 시작할 수 있습니다.",
-      "라인별 점수가 아니라 NEXUS 편성 점수를 뱀 순서로 나눠 담습니다.",
+      "라인별 점수가 아니라 SQUADUP 편성 점수를 뱀 순서로 나눠 담습니다.",
       "점수가 없는 참가자는 참가자 평균으로 두고 몇 명이었는지 알려줍니다.",
     ],
   },

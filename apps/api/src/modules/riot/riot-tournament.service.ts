@@ -145,7 +145,7 @@ export class RiotTournamentService {
     const response = await axios.post(
       `${this.baseUrl}/lol/${this.tournamentPath}/v5/tournaments`,
       {
-        name: "Nexus In-House Tournament",
+        name: "SQUADUP In-House Tournament",
         providerId: providerIdNum,
       },
       {

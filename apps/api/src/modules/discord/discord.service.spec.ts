@@ -82,7 +82,7 @@ describe("DiscordService", () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it("does not transfer an active guild link to another Nexus account", async () => {
+  it("does not transfer an active guild link to another SQUADUP account", async () => {
     const prisma = {
       discordGuildLink: {
         findUnique: jest.fn().mockResolvedValue({

@@ -193,13 +193,15 @@ function linkButton(url: string, label: string) {
 
 /** 맨 위 머리: 봇 아바타 + 제목 + 한 줄 설명 */
 function addHeader(c: ContainerBuilder, s: GuildSetupSnapshot, sub: string) {
-  const title = text(`## NEXUS 서버 설정\n-# ${sub}`);
+  const title = text(`## SQUADUP 서버 설정\n-# ${sub}`);
   if (s.botAvatarUrl) {
     c.addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(title)
         .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(s.botAvatarUrl).setDescription("NEXUS"),
+          new ThumbnailBuilder()
+            .setURL(s.botAvatarUrl)
+            .setDescription("SQUADUP"),
         ),
     );
   } else {
@@ -284,7 +286,7 @@ export function buildSetupStartPanel(s: GuildSetupSnapshot): SetupPanelPayload {
   c.addTextDisplayComponents(
     text(
       [
-        "NEXUS가 들어왔어요! 아래 버튼을 누르면 질문 몇 개로 설정이 끝나요.",
+        "SQUADUP이 들어왔어요! 아래 버튼을 누르면 질문 몇 개로 설정이 끝나요.",
         `-# ${progressLine("perm").replace(/\*\*/g, "")}`,
         "-# 서버 관리 권한이 있는 분만 누를 수 있어요.",
       ].join("\n"),
@@ -484,7 +486,7 @@ function stepFinish(
     text(
       [
         "### 다른 서버에서 열린 내전도 받을까요?",
-        "서버 하나로 10명을 채우기는 어려워요. 받으면 NEXUS를 쓰는 다른 서버의 모집 공지도 여기에 올라와요.",
+        "서버 하나로 10명을 채우기는 어려워요. 받으면 SQUADUP을 쓰는 다른 서버의 모집 공지도 여기에 올라와요.",
         `-# 지금: ${s.crossGuild ? "받는 중" : "우리 서버 내전만"}`,
       ].join("\n"),
     ),

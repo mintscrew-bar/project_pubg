@@ -48,7 +48,7 @@ function matchDescription(match: MatchDetails): string {
     : null;
 
   return [
-    match.roomName || "Nexus 롤 내전",
+    match.roomName || "SQUADUP 롤 내전",
     `${match.teamA?.name || "A팀"} vs ${match.teamB?.name || "B팀"}`,
     winnerName ? `${winnerName} 승리` : null,
     playedAt,
@@ -70,7 +70,7 @@ export async function generateMetadata({
   if (!match) {
     return {
       title: "내전 경기 상세",
-      description: "Nexus 내전 경기 상세 기록입니다.",
+      description: "SQUADUP 내전 경기 상세 기록입니다.",
       alternates: { canonical: url },
       robots: { index: false, follow: false },
     };

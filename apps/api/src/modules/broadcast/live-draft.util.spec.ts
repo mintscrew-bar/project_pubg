@@ -41,7 +41,7 @@ const teams = [
 ];
 
 describe("buildLiveDraftView (밴픽 → 오버레이 모양)", () => {
-  it("롤 계정을 넥서스 유저로 맞추고, 못 맞춘 칸은 롤 이름만 남긴다", () => {
+  it("롤 계정을 스쿼드업 유저로 맞추고, 못 맞춘 칸은 롤 이름만 남긴다", () => {
     const view = buildLiveDraftView(dto(), accounts, teams);
     expect(view.blue.players[0]).toMatchObject({
       userId: "ua",
@@ -73,7 +73,7 @@ describe("buildLiveDraftView (밴픽 → 오버레이 모양)", () => {
     expect(view.red.teamName).toBe("레오팀");
   });
 
-  it("넥서스 선수가 없으면 팀 이름은 비운다(오버레이가 블루·레드 팀으로)", () => {
+  it("스쿼드업 선수가 없으면 팀 이름은 비운다(오버레이가 블루·레드 팀으로)", () => {
     const view = buildLiveDraftView(dto(), new Map(), teams);
     expect(view.blue.teamName).toBeNull();
     expect(view.red.teamName).toBeNull();

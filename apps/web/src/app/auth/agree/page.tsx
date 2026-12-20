@@ -65,7 +65,10 @@ function AgreePageContent() {
     setError(null);
 
     try {
-      const { accessToken } = await authApi.agreeToTerms(pendingToken, agreements);
+      const { accessToken } = await authApi.agreeToTerms(
+        pendingToken,
+        agreements,
+      );
       // 정식 액세스 토큰 저장
       setAccessToken(accessToken);
       // 유저 정보 갱신
@@ -74,9 +77,15 @@ function AgreePageContent() {
       router.replace("/");
     } catch (err: any) {
       const status = err?.response?.status;
-      const msg = err?.response?.data?.message || "약관 동의 처리 중 오류가 발생했습니다.";
+      const msg =
+        err?.response?.data?.message ||
+        "약관 동의 처리 중 오류가 발생했습니다.";
       // 401 또는 "만료" 문자 포함 → 토큰 만료 화면으로 전환
-      if (status === 401 || msg.includes("만료") || msg.includes("유효하지 않")) {
+      if (
+        status === 401 ||
+        msg.includes("만료") ||
+        msg.includes("유효하지 않")
+      ) {
         setIsTokenExpired(true);
       } else {
         setError(msg);
@@ -99,7 +108,9 @@ function AgreePageContent() {
         <div className="text-center max-w-sm">
           <AlertCircle className="h-10 w-10 text-red-400 mx-auto mb-3" />
           <p className="text-text-primary font-semibold mb-1">
-            {isTokenExpired ? "인증 시간이 만료되었습니다." : "유효하지 않은 접근입니다."}
+            {isTokenExpired
+              ? "인증 시간이 만료되었습니다."
+              : "유효하지 않은 접근입니다."}
           </p>
           <p className="text-sm text-text-tertiary mb-5">
             {isTokenExpired
@@ -125,9 +136,11 @@ function AgreePageContent() {
           <div className="flex justify-center mb-5">
             <Logo size="xl" />
           </div>
-          <h1 className="text-xl font-bold text-text-primary mb-1">서비스 이용 약관 동의</h1>
+          <h1 className="text-xl font-bold text-text-primary mb-1">
+            서비스 이용 약관 동의
+          </h1>
           <p className="text-sm text-text-tertiary">
-            Project Nexus 서비스를 이용하려면 아래 약관에 동의해야 합니다.
+            SQUADUP 서비스를 이용하려면 아래 약관에 동의해야 합니다.
           </p>
         </div>
 
@@ -143,7 +156,9 @@ function AgreePageContent() {
             ) : (
               <Square className="h-5 w-5 text-text-tertiary flex-shrink-0" />
             )}
-            <span className="text-sm font-semibold text-text-primary">전체 동의</span>
+            <span className="text-sm font-semibold text-text-primary">
+              전체 동의
+            </span>
           </button>
 
           <hr className="border-bg-elevated" />
@@ -179,8 +194,8 @@ function AgreePageContent() {
             label="마케팅 정보 수신 동의 (선택)"
           />
           <p className="text-xs text-text-tertiary pl-8">
-            서비스 업데이트, 이벤트 알림 등을 받을 수 있습니다. 동의하지 않아도 서비스 이용이
-            가능하며, 언제든지 설정에서 변경할 수 있습니다.
+            서비스 업데이트, 이벤트 알림 등을 받을 수 있습니다. 동의하지 않아도
+            서비스 이용이 가능하며, 언제든지 설정에서 변경할 수 있습니다.
           </p>
         </div>
 
@@ -209,7 +224,7 @@ function AgreePageContent() {
         </button>
 
         <p className="mt-4 text-center text-xs text-text-tertiary">
-          동의를 완료하면 Project Nexus 계정이 생성됩니다.
+          동의를 완료하면 SQUADUP 계정이 생성됩니다.
         </p>
       </div>
     </div>
@@ -260,11 +275,13 @@ function CheckItem({
 
 export default function AgreePage() {
   return (
-    <Suspense fallback={
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-text-tertiary" />
+        </div>
+      }
+    >
       <AgreePageContent />
     </Suspense>
   );

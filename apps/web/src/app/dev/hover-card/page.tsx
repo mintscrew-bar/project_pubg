@@ -4,15 +4,43 @@
 // 접속: http://localhost:3000/dev/hover-card
 
 import Image from "next/image";
-import { Activity, ArrowRight, ShieldCheck, TrendingUp, Users } from "lucide-react";
-import { PositionIcon, POSITION_LABELS, ChampionIcon } from "@/app/[game]/tournaments/[id]/lobby/_components/icons";
+import {
+  Activity,
+  ArrowRight,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import {
+  PositionIcon,
+  POSITION_LABELS,
+  ChampionIcon,
+} from "@/app/[game]/tournaments/[id]/lobby/_components/icons";
 
-type Tier = "CHALLENGER" | "GRANDMASTER" | "MASTER" | "DIAMOND" | "PLATINUM" | "EMERALD" | "GOLD" | "SILVER" | "BRONZE" | "IRON" | null;
+type Tier =
+  | "CHALLENGER"
+  | "GRANDMASTER"
+  | "MASTER"
+  | "DIAMOND"
+  | "PLATINUM"
+  | "EMERALD"
+  | "GOLD"
+  | "SILVER"
+  | "BRONZE"
+  | "IRON"
+  | null;
 
 const TIER_KO: Record<string, string> = {
-  CHALLENGER: "챌린저", GRANDMASTER: "그랜드마스터", MASTER: "마스터",
-  DIAMOND: "다이아몬드", PLATINUM: "플래티넘", EMERALD: "에메랄드",
-  GOLD: "골드", SILVER: "실버", BRONZE: "브론즈", IRON: "아이언",
+  CHALLENGER: "챌린저",
+  GRANDMASTER: "그랜드마스터",
+  MASTER: "마스터",
+  DIAMOND: "다이아몬드",
+  PLATINUM: "플래티넘",
+  EMERALD: "에메랄드",
+  GOLD: "골드",
+  SILVER: "실버",
+  BRONZE: "브론즈",
+  IRON: "아이언",
 };
 
 const MOCK_PROFILES: Array<{
@@ -58,7 +86,7 @@ const MOCK_PROFILES: Array<{
     kda: { kills: 5.2, deaths: 3.1, assists: 7.8 },
     rating: 4.2,
     ratingCount: 17,
-    clan: { tag: "NXS", name: "Nexus 공식" },
+    clan: { tag: "NXS", name: "SQUADUP 공식" },
   },
   {
     tier: "GOLD",
@@ -74,7 +102,10 @@ const MOCK_PROFILES: Array<{
     subRole: "BOTTOM",
     champions: [
       { role: "MID", ids: ["Zed", "Akali", "Yasuo", "Syndra", "Orianna"] },
-      { role: "BOTTOM", ids: ["Jinx", "Caitlyn", "Ezreal", "Jhin", "Aphelios"] },
+      {
+        role: "BOTTOM",
+        ids: ["Jinx", "Caitlyn", "Ezreal", "Jhin", "Aphelios"],
+      },
       { role: "SUPPORT", ids: ["Lulu", "Thresh"] },
     ],
     wins: 102,
@@ -129,9 +160,16 @@ const MOCK_PROFILES: Array<{
 const ACCENT = "#667EEA";
 
 const TIER_COLOR: Record<string, string> = {
-  CHALLENGER: "#F59E0B", GRANDMASTER: "#F43F5E", MASTER: "#A855F7",
-  DIAMOND: "#22D3EE", PLATINUM: "#2DD4BF", EMERALD: "#10B981",
-  GOLD: "#EAB308", SILVER: "#94A3B8", BRONZE: "#F97316", IRON: "#78716C",
+  CHALLENGER: "#F59E0B",
+  GRANDMASTER: "#F43F5E",
+  MASTER: "#A855F7",
+  DIAMOND: "#22D3EE",
+  PLATINUM: "#2DD4BF",
+  EMERALD: "#10B981",
+  GOLD: "#EAB308",
+  SILVER: "#94A3B8",
+  BRONZE: "#F97316",
+  IRON: "#78716C",
 };
 
 function formatOne(value: number) {
@@ -157,10 +195,14 @@ function WinRateStatCard({ wins, losses }: { wins: number; losses: number }) {
           <TrendingUp className="h-3.5 w-3.5" />
           승률
         </div>
-        <span className="text-[10px] text-zinc-600">{total > 0 ? `${total}게임` : "전적 없음"}</span>
+        <span className="text-[10px] text-zinc-600">
+          {total > 0 ? `${total}게임` : "전적 없음"}
+        </span>
       </div>
 
-      <p className={`mt-3 text-center text-[30px] font-black leading-none tracking-[-0.01em] ${tone.text}`}>
+      <p
+        className={`mt-3 text-center text-[30px] font-black leading-none tracking-[-0.01em] ${tone.text}`}
+      >
         {total > 0 ? `${rate}%` : "-"}
       </p>
       <p className="mt-2 text-center text-[11px] font-bold leading-none text-zinc-400">
@@ -181,7 +223,9 @@ function KdaStatCard({
 }: {
   kda: { kills: number; deaths: number; assists: number } | null;
 }) {
-  const ratio = kda ? (kda.kills + kda.assists) / Math.max(kda.deaths, 1) : null;
+  const ratio = kda
+    ? (kda.kills + kda.assists) / Math.max(kda.deaths, 1)
+    : null;
 
   return (
     <section className="flex min-h-[96px] flex-col rounded-xl bg-[#181818] p-3">
@@ -213,7 +257,13 @@ function KdaStatCard({
   );
 }
 
-function ReputationStatCard({ value, count }: { value: number; count: number }) {
+function ReputationStatCard({
+  value,
+  count,
+}: {
+  value: number;
+  count: number;
+}) {
   return (
     <section className="rounded-xl bg-[#181818] p-3">
       <div className="mb-2 flex items-center justify-between">
@@ -234,7 +284,9 @@ function ReputationStatCard({ value, count }: { value: number; count: number }) 
           </span>
         </div>
       ) : (
-        <p className="text-sm font-semibold text-zinc-500">아직 받은 평가가 없습니다</p>
+        <p className="text-sm font-semibold text-zinc-500">
+          아직 받은 평가가 없습니다
+        </p>
       )}
     </section>
   );
@@ -244,15 +296,17 @@ function RatingStars({ value }: { value: number }) {
   const rounded = Math.max(0, Math.min(5, Math.round(value)));
   return (
     <span className="text-sm text-yellow-400">
-      {"★".repeat(rounded)}<span className="text-zinc-700">{"★".repeat(5 - rounded)}</span>
+      {"★".repeat(rounded)}
+      <span className="text-zinc-700">{"★".repeat(5 - rounded)}</span>
     </span>
   );
 }
 
-function HoverCardPreview({ p }: { p: typeof MOCK_PROFILES[number] }) {
+function HoverCardPreview({ p }: { p: (typeof MOCK_PROFILES)[number] }) {
   const hasRiot = !!p.gameName;
   const hasChampions = p.champions.length > 0;
-  const isApexTier = p.tier && ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(p.tier);
+  const isApexTier =
+    p.tier && ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(p.tier);
   const hasTier = !!p.tier;
 
   // 주/부 우선, 나머지 뒤로
@@ -279,10 +333,18 @@ function HoverCardPreview({ p }: { p: typeof MOCK_PROFILES[number] }) {
           {/* 아바타 원형 + 티어 링 */}
           <div
             className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-full bg-[#171717]"
-            style={{ border: `2px solid ${hasTier ? ACCENT + "88" : "rgba(255,255,255,0.14)"}` }}
+            style={{
+              border: `2px solid ${hasTier ? ACCENT + "88" : "rgba(255,255,255,0.14)"}`,
+            }}
           >
             {p.avatar ? (
-              <Image src={p.avatar} alt={p.username} fill className="object-cover" unoptimized />
+              <Image
+                src={p.avatar}
+                alt={p.username}
+                fill
+                className="object-cover"
+                unoptimized
+              />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-[#171717]">
                 <Users className="h-8 w-8 text-zinc-500" />
@@ -294,7 +356,9 @@ function HoverCardPreview({ p }: { p: typeof MOCK_PROFILES[number] }) {
           <div className="min-w-0 flex-1 pt-0.5">
             {/* 디스코드 닉네임 (메인) + 클랜 태그 */}
             <div className="flex items-center gap-1.5">
-              <p className="truncate text-sm font-black leading-tight text-white">{p.username}</p>
+              <p className="truncate text-sm font-black leading-tight text-white">
+                {p.username}
+              </p>
               {p.clan?.tag && (
                 <span
                   className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-black leading-none"
@@ -308,19 +372,25 @@ function HoverCardPreview({ p }: { p: typeof MOCK_PROFILES[number] }) {
             {/* 롤 닉네임 (서브) */}
             {hasRiot && (
               <p className="mt-0.5 text-[11px] text-zinc-500">
-                {p.gameName}<span className="text-zinc-600"> #{p.tagLine}</span>
+                {p.gameName}
+                <span className="text-zinc-600"> #{p.tagLine}</span>
               </p>
             )}
 
             {/* 현재 티어 */}
             {hasTier && (
               <div className="mt-1.5 flex items-center gap-1.5">
-                <span className="text-sm font-black" style={{ color: TIER_COLOR[p.tier!] ?? ACCENT }}>
+                <span
+                  className="text-sm font-black"
+                  style={{ color: TIER_COLOR[p.tier!] ?? ACCENT }}
+                >
                   {TIER_KO[p.tier!] ?? p.tier}
                   {!isApexTier && p.rank ? ` ${p.rank}` : ""}
                 </span>
                 {p.lp != null && (
-                  <span className="text-xs font-bold text-zinc-200">{p.lp} LP</span>
+                  <span className="text-xs font-bold text-zinc-200">
+                    {p.lp} LP
+                  </span>
                 )}
               </div>
             )}
@@ -330,8 +400,14 @@ function HoverCardPreview({ p }: { p: typeof MOCK_PROFILES[number] }) {
                 <span className="text-[10px] text-zinc-600">최고</span>
                 <span className="text-[11px] font-semibold text-zinc-400">
                   {TIER_KO[p.peakTier] ?? p.peakTier}
-                  {p.peakRank && !["MASTER","GRANDMASTER","CHALLENGER"].includes(p.peakTier) ? ` ${p.peakRank}` : ""}
-                  {p.peakLp != null && ["MASTER","GRANDMASTER","CHALLENGER"].includes(p.peakTier) ? ` ${p.peakLp}LP` : ""}
+                  {p.peakRank &&
+                  !["MASTER", "GRANDMASTER", "CHALLENGER"].includes(p.peakTier)
+                    ? ` ${p.peakRank}`
+                    : ""}
+                  {p.peakLp != null &&
+                  ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(p.peakTier)
+                    ? ` ${p.peakLp}LP`
+                    : ""}
                 </span>
               </div>
             )}
@@ -346,15 +422,27 @@ function HoverCardPreview({ p }: { p: typeof MOCK_PROFILES[number] }) {
             {p.mainRole && (
               <div className="flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-2.5 py-1.5">
                 <PositionIcon position={p.mainRole} className="!h-4 !w-4" />
-                <span className="text-xs font-bold text-white">{POSITION_LABELS[p.mainRole] || p.mainRole}</span>
-                <span className="rounded bg-[#262626] px-1 text-[9px] font-black text-zinc-600">주</span>
+                <span className="text-xs font-bold text-white">
+                  {POSITION_LABELS[p.mainRole] || p.mainRole}
+                </span>
+                <span className="rounded bg-[#262626] px-1 text-[9px] font-black text-zinc-600">
+                  주
+                </span>
               </div>
             )}
             {p.subRole && (
               <div className="flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-2.5 py-1.5">
-                <PositionIcon position={p.subRole} className="!h-4 !w-4" opacity={0.6} />
-                <span className="text-xs font-semibold text-zinc-400">{POSITION_LABELS[p.subRole] || p.subRole}</span>
-                <span className="rounded bg-[#262626] px-1 text-[9px] font-black text-zinc-600">부</span>
+                <PositionIcon
+                  position={p.subRole}
+                  className="!h-4 !w-4"
+                  opacity={0.6}
+                />
+                <span className="text-xs font-semibold text-zinc-400">
+                  {POSITION_LABELS[p.subRole] || p.subRole}
+                </span>
+                <span className="rounded bg-[#262626] px-1 text-[9px] font-black text-zinc-600">
+                  부
+                </span>
               </div>
             )}
           </div>
@@ -369,20 +457,32 @@ function HoverCardPreview({ p }: { p: typeof MOCK_PROFILES[number] }) {
         {/* 선호 챔피언 */}
         {hasChampions && (
           <div className="rounded-xl bg-[#181818] px-3 py-3">
-            <p className="mb-2 text-[10px] font-medium text-zinc-600">선호 챔피언</p>
+            <p className="mb-2 text-[10px] font-medium text-zinc-600">
+              선호 챔피언
+            </p>
             <div className="space-y-2">
               {rolesToShow.map((role) => {
                 const ids = champsByRole[role] ?? [];
                 if (!ids.length) return null;
-                const label = role === p.mainRole ? "주" : role === p.subRole ? "부" : null;
+                const label =
+                  role === p.mainRole ? "주" : role === p.subRole ? "부" : null;
                 return (
                   <div key={role} className="flex items-center gap-2">
                     <div className="flex w-12 shrink-0 items-center gap-1">
-                      <PositionIcon position={role} className="!h-3.5 !w-3.5 opacity-70" />
-                      {label && <span className="text-[9px] font-black text-zinc-500">{label}</span>}
+                      <PositionIcon
+                        position={role}
+                        className="!h-3.5 !w-3.5 opacity-70"
+                      />
+                      {label && (
+                        <span className="text-[9px] font-black text-zinc-500">
+                          {label}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1">
-                      {ids.slice(0, 5).map((id, i) => <ChampionIcon key={i} championId={id} size={25} />)}
+                      {ids.slice(0, 5).map((id, i) => (
+                        <ChampionIcon key={i} championId={id} size={25} />
+                      ))}
                     </div>
                   </div>
                 );
@@ -395,13 +495,17 @@ function HoverCardPreview({ p }: { p: typeof MOCK_PROFILES[number] }) {
         <ReputationStatCard value={p.rating} count={p.ratingCount} />
 
         {!hasRiot && (
-          <p className="text-xs italic text-zinc-500">등록된 라이엇 계정이 없습니다</p>
+          <p className="text-xs italic text-zinc-500">
+            등록된 라이엇 계정이 없습니다
+          </p>
         )}
 
         <button
           type="button"
           className="group flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-black text-white transition-all hover:brightness-110"
-          style={{ background: `linear-gradient(135deg, ${ACCENT}CC, ${ACCENT}88)` }}
+          style={{
+            background: `linear-gradient(135deg, ${ACCENT}CC, ${ACCENT}88)`,
+          }}
         >
           프로필 보기
           <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -415,8 +519,12 @@ export default function HoverCardDevPage() {
   return (
     <div className="min-h-screen px-8 py-12">
       <div className="mb-8">
-        <p className="text-xs font-mono text-text-muted">개발 프리뷰 · /dev/hover-card</p>
-        <h1 className="mt-1 text-2xl font-bold text-text-primary">PlayerHoverCard</h1>
+        <p className="text-xs font-mono text-text-muted">
+          개발 프리뷰 · /dev/hover-card
+        </p>
+        <h1 className="mt-1 text-2xl font-bold text-text-primary">
+          PlayerHoverCard
+        </h1>
       </div>
       <div className="flex flex-wrap gap-6">
         {MOCK_PROFILES.map((p, i) => (

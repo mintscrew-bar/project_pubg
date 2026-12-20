@@ -35,7 +35,7 @@ describe("DiscordInviteStatsService", () => {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: true,
       json: jest.fn().mockResolvedValue({
-        guild: { id: "guild-1", name: "Nexus" },
+        guild: { id: "guild-1", name: "SQUADUP" },
         approximate_member_count: 1284,
         approximate_presence_count: 173,
       }),
@@ -49,7 +49,7 @@ describe("DiscordInviteStatsService", () => {
     expect(first).toMatchObject({
       available: true,
       guildId: "guild-1",
-      guildName: "Nexus",
+      guildName: "SQUADUP",
       memberCount: 1284,
       onlineCount: 173,
     });

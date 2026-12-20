@@ -1113,7 +1113,7 @@ describe("MatchDataCollectionService", () => {
       expect(scoreAt(new Date(now - 130 * min), now - 300 * min)).toBe(false);
     });
 
-    it("참가자는 같아도 Nexus 팀 배치가 다른 후보를 거부한다", () => {
+    it("참가자는 같아도 SQUADUP 팀 배치가 다른 후보를 거부한다", () => {
       const expected = [
         { puuid: "a1", userId: "ua1", teamId: "a" },
         { puuid: "b1", userId: "ub1", teamId: "b" },

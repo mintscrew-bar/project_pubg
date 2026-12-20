@@ -122,7 +122,7 @@ export function PubgMatchesPage() {
             배그 내전 전적
           </h1>
           <p className="mt-2 text-sm text-text-secondary">
-            Nexus에서 치른 배틀로얄 스크림과 킬내기 기록입니다. 인게임 일반
+            SQUADUP에서 치른 배틀로얄 스크림과 킬내기 기록입니다. 인게임 일반
             전적은 포함되지 않습니다.
           </p>
         </header>

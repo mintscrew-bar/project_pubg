@@ -53,7 +53,7 @@ export function DiscordBanner() {
       href={NEXUS_DISCORD_INVITE_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="NEXUS Discord 서버 참가하기 (새 탭에서 열림)"
+      aria-label="SQUADUP Discord 서버 참가하기 (새 탭에서 열림)"
       className="group relative block h-full rounded-panel overflow-hidden cursor-pointer focus-visible:ring-2 focus-visible:ring-[#5865F2] focus-visible:ring-offset-2 focus-visible:ring-offset-black focus-visible:outline-none"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => {
@@ -130,7 +130,7 @@ export function DiscordBanner() {
         >
           <Image
             src="/images/nexus.png"
-            alt="Nexus"
+            alt="SQUADUP"
             width={80}
             height={80}
             className="object-contain w-full h-full"
@@ -167,7 +167,7 @@ export function DiscordBanner() {
             }}
           >
             {[
-              { emoji: "🤖", label: "NEXUS 봇 포함" },
+              { emoji: "🤖", label: "SQUADUP 봇 포함" },
               { emoji: "🏆", label: "내전 알림" },
               { emoji: "🔊", label: "음성 자동이동" },
               { emoji: "📊", label: "결과 기록" },

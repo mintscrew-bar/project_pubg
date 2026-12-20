@@ -354,7 +354,7 @@ function CreateClanPageContent() {
                   htmlFor="tag"
                   className="absolute left-3 top-1.5 text-[10px] text-text-tertiary transition-all peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-sm peer-focus:top-1.5 peer-focus:text-[10px] peer-focus:text-accent-primary pointer-events-none"
                 >
-                  클랜 태그 (예: NEXUS)
+                  클랜 태그 (예: SQUADUP)
                 </label>
                 <div className="flex items-center justify-between mt-1 px-1">
                   <span className="text-[10px] text-text-tertiary">

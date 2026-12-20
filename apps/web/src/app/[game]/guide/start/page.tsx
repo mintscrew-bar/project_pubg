@@ -34,8 +34,8 @@ export async function generateMetadata({
   return {
     title:
       game === "PUBG"
-        ? "빠른 시작 가이드 (배그) — Nexus"
-        : "빠른 시작 가이드 — Nexus",
+        ? "빠른 시작 가이드 (배그) — SQUADUP"
+        : "빠른 시작 가이드 — SQUADUP",
     description:
       "내전 방 생성부터 참가 확인, 준비 완료, 시작까지 필요한 순서를 안내합니다.",
     alternates: { canonical: guideUrl("/guide/start", game) },
@@ -62,8 +62,8 @@ function LolStartGuidePage() {
             실제 플레이어가 모두 입장했는지 확인하고 준비를 받습니다. 관전자는
             팀 구성 인원에서 제외되며, 관전 허용 방이 만석이면 새 입장자는
             자동으로 관전자가 됩니다. 친구 목록에서 우클릭 「내전 초대하기」를
-            쓰면 친구 화면에 바로 참가 팝업이 뜨고, 비공개 방이어도 비밀번호 없이
-            들어올 수 있습니다.
+            쓰면 친구 화면에 바로 참가 팝업이 뜨고, 비공개 방이어도 비밀번호
+            없이 들어올 수 있습니다.
           </GuideStep>
           <GuideStep number={3} title="내전 시작">
             참가자 전원이 준비하고 Discord 음성 대기실에 들어오면 방장이 다음

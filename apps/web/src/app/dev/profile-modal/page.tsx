@@ -26,7 +26,7 @@ const MOCK_PROFILE = {
   username: "mintscrew",
   createdAt: "2025-11-12T12:00:00Z",
   avatar: null as string | null,
-  clan: { tag: "NXS", name: "Nexus 공식" },
+  clan: { tag: "NXS", name: "SQUADUP 공식" },
   riot: {
     gameName: "진혁",
     tagLine: "진혁",
@@ -201,7 +201,9 @@ function formatTier(riot: typeof MOCK_PROFILE.riot) {
 }
 
 function formatPeakTier(riot: typeof MOCK_PROFILE.riot) {
-  const isApex = ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(riot.peakTier);
+  const isApex = ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(
+    riot.peakTier,
+  );
   const tier = TIER_KO[riot.peakTier] ?? riot.peakTier;
   return `${tier}${riot.peakRank && !isApex ? ` ${riot.peakRank}` : ""}`;
 }
@@ -223,10 +225,22 @@ function getKdaRatio(kills = 0, deaths = 0, assists = 0) {
 function getRecentMetrics(matches: typeof RECENT_MATCHES) {
   const games = matches.length;
   const wins = matches.filter((match) => match.participant.win).length;
-  const kills = matches.reduce((sum, match) => sum + match.participant.kills, 0);
-  const deaths = matches.reduce((sum, match) => sum + match.participant.deaths, 0);
-  const assists = matches.reduce((sum, match) => sum + match.participant.assists, 0);
-  const damage = matches.reduce((sum, match) => sum + match.participant.damage, 0);
+  const kills = matches.reduce(
+    (sum, match) => sum + match.participant.kills,
+    0,
+  );
+  const deaths = matches.reduce(
+    (sum, match) => sum + match.participant.deaths,
+    0,
+  );
+  const assists = matches.reduce(
+    (sum, match) => sum + match.participant.assists,
+    0,
+  );
+  const damage = matches.reduce(
+    (sum, match) => sum + match.participant.damage,
+    0,
+  );
 
   return {
     games,
@@ -247,12 +261,16 @@ function getChampionGroups(
 ) {
   const grouped = new Map<string, typeof CHAMPIONS>();
   for (const champion of champions) {
-    grouped.set(champion.role, [...(grouped.get(champion.role) || []), champion]);
+    grouped.set(champion.role, [
+      ...(grouped.get(champion.role) || []),
+      champion,
+    ]);
   }
 
   const roleOrder: string[] = [];
   const addRole = (role?: string | null) => {
-    if (role && grouped.has(role) && !roleOrder.includes(role)) roleOrder.push(role);
+    if (role && grouped.has(role) && !roleOrder.includes(role))
+      roleOrder.push(role);
   };
 
   addRole(mainRole);
@@ -279,7 +297,10 @@ function WinRateSparkline({ matches }: { matches: typeof RECENT_MATCHES }) {
   const innerWidth = 34;
   const xStart = 6;
   const points = outcomes.map((won, index) => {
-    const x = outcomes.length === 1 ? width / 2 : xStart + (index * innerWidth) / (outcomes.length - 1);
+    const x =
+      outcomes.length === 1
+        ? width / 2
+        : xStart + (index * innerWidth) / (outcomes.length - 1);
     const y = won ? 6 : 16;
     return { x, y, won };
   });
@@ -287,7 +308,12 @@ function WinRateSparkline({ matches }: { matches: typeof RECENT_MATCHES }) {
 
   return (
     <div className="h-5 w-11 opacity-70" title="최근 경기 승패 흐름">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full" role="img" aria-label="최근 승패 그래프">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-full w-full"
+        role="img"
+        aria-label="최근 승패 그래프"
+      >
         <polyline
           points={pointPath}
           fill="none"
@@ -354,12 +380,18 @@ function SummaryChip({
       </div>
       <div className="pt-3">
         <div className="flex items-end justify-between gap-3">
-          <p className={`min-w-0 text-[24px] font-black leading-none tracking-[-0.01em] ${valueClassName}`}>
+          <p
+            className={`min-w-0 text-[24px] font-black leading-none tracking-[-0.01em] ${valueClassName}`}
+          >
             {value}
           </p>
           {side && <div className="shrink-0 translate-y-0.5">{side}</div>}
         </div>
-        {detail && <p className="mt-2 truncate text-xs font-semibold leading-none text-zinc-500">{detail}</p>}
+        {detail && (
+          <p className="mt-2 truncate text-xs font-semibold leading-none text-zinc-500">
+            {detail}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -367,14 +399,22 @@ function SummaryChip({
 
 export default function ProfileModalDevPage() {
   const { riot, stats, reputation, clan } = MOCK_PROFILE;
-  const championGroups = getChampionGroups(CHAMPIONS, riot.mainRole, riot.subRole);
+  const championGroups = getChampionGroups(
+    CHAMPIONS,
+    riot.mainRole,
+    riot.subRole,
+  );
   const recent = getRecentMetrics(RECENT_MATCHES);
 
   return (
     <main className="min-h-screen px-4 py-10 text-text-primary sm:px-6">
       <div className="mx-auto mb-5 max-w-5xl">
-        <p className="font-mono text-xs text-text-muted">개발 프리뷰 · /dev/profile-modal</p>
-        <h1 className="mt-1 text-2xl font-black text-text-primary">PlayerProfileModal</h1>
+        <p className="font-mono text-xs text-text-muted">
+          개발 프리뷰 · /dev/profile-modal
+        </p>
+        <h1 className="mt-1 text-2xl font-black text-text-primary">
+          PlayerProfileModal
+        </h1>
       </div>
 
       <div
@@ -386,94 +426,120 @@ export default function ProfileModalDevPage() {
       >
         <div className="space-y-4">
           <section className="px-1 pt-1 sm:px-2">
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  title="이 유저 신고"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-1.5 text-xs font-semibold text-zinc-400"
-                >
-                  <Flag className="h-3.5 w-3.5" />
-                  신고
-                </button>
-                <button
-                  type="button"
-                  aria-label="프로필 닫기"
-                  className="rounded-lg bg-[#1a1a1a] p-1.5 text-zinc-400"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                title="이 유저 신고"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-1.5 text-xs font-semibold text-zinc-400"
+              >
+                <Flag className="h-3.5 w-3.5" />
+                신고
+              </button>
+              <button
+                type="button"
+                aria-label="프로필 닫기"
+                className="rounded-lg bg-[#1a1a1a] p-1.5 text-zinc-400"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-start">
+              <div
+                className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-full bg-[#171717] sm:h-24 sm:w-24"
+                style={{ border: `2px solid ${ACCENT}88` }}
+              >
+                {MOCK_PROFILE.avatar ? (
+                  <Image
+                    src={MOCK_PROFILE.avatar}
+                    alt={MOCK_PROFILE.username}
+                    fill
+                    className="object-cover"
+                    unoptimized
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <Users className="h-9 w-9 text-zinc-500" />
+                  </div>
+                )}
               </div>
 
-              <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-start">
-                <div
-                  className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-full bg-[#171717] sm:h-24 sm:w-24"
-                  style={{ border: `2px solid ${ACCENT}88` }}
-                >
-                  {MOCK_PROFILE.avatar ? (
-                    <Image
-                      src={MOCK_PROFILE.avatar}
-                      alt={MOCK_PROFILE.username}
-                      fill
-                      className="object-cover"
-                      unoptimized
+              <div className="min-w-0 flex-1 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate text-xl font-black leading-tight text-white sm:text-2xl">
+                    {MOCK_PROFILE.username}
+                  </h2>
+                  <span
+                    className="shrink-0 rounded-md px-2 py-1 text-xs font-black leading-none"
+                    style={{ color: ACCENT, backgroundColor: `${ACCENT}22` }}
+                  >
+                    {clan.tag}
+                  </span>
+                </div>
+
+                <p className="mt-1 text-sm text-zinc-500">
+                  {riot.gameName}
+                  <span className="text-zinc-600"> #{riot.tagLine}</span>
+                </p>
+
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span
+                    className="text-lg font-black"
+                    style={{ color: TIER_COLOR[riot.tier] ?? ACCENT }}
+                  >
+                    {formatTier(riot)}
+                  </span>
+                  <span className="text-sm font-bold text-zinc-200">
+                    {riot.lp} LP
+                  </span>
+                </div>
+
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-zinc-600">최고</span>
+                  <span className="text-xs font-semibold text-zinc-400">
+                    {formatPeakTier(riot)}
+                    {riot.peakLp != null &&
+                    ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(
+                      riot.peakTier,
+                    )
+                      ? ` ${riot.peakLp}LP`
+                      : ""}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-2.5 py-1.5">
+                    <PositionIcon
+                      position={riot.mainRole}
+                      className="!h-4 !w-4"
                     />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <Users className="h-9 w-9 text-zinc-500" />
-                    </div>
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1 pt-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-xl font-black leading-tight text-white sm:text-2xl">
-                      {MOCK_PROFILE.username}
-                    </h2>
-                    <span
-                      className="shrink-0 rounded-md px-2 py-1 text-xs font-black leading-none"
-                      style={{ color: ACCENT, backgroundColor: `${ACCENT}22` }}
-                    >
-                      {clan.tag}
+                    <span className="text-xs font-bold text-white">
+                      {POSITION_LABELS[riot.mainRole] || riot.mainRole}
+                    </span>
+                    <span className="rounded bg-[#262626] px-1 text-[9px] font-black text-zinc-600">
+                      주
                     </span>
                   </div>
-
-                  <p className="mt-1 text-sm text-zinc-500">
-                    {riot.gameName}<span className="text-zinc-600"> #{riot.tagLine}</span>
-                  </p>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="text-lg font-black" style={{ color: TIER_COLOR[riot.tier] ?? ACCENT }}>
-                      {formatTier(riot)}
-                    </span>
-                    <span className="text-sm font-bold text-zinc-200">{riot.lp} LP</span>
-                  </div>
-
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-zinc-600">최고</span>
+                  <div className="flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-2.5 py-1.5">
+                    <PositionIcon
+                      position={riot.subRole}
+                      className="!h-4 !w-4"
+                      opacity={0.6}
+                    />
                     <span className="text-xs font-semibold text-zinc-400">
-                      {formatPeakTier(riot)}
-                      {riot.peakLp != null && ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(riot.peakTier) ? ` ${riot.peakLp}LP` : ""}
+                      {POSITION_LABELS[riot.subRole] || riot.subRole}
+                    </span>
+                    <span className="rounded bg-[#262626] px-1 text-[9px] font-black text-zinc-600">
+                      부
                     </span>
                   </div>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-2.5 py-1.5">
-                      <PositionIcon position={riot.mainRole} className="!h-4 !w-4" />
-                      <span className="text-xs font-bold text-white">{POSITION_LABELS[riot.mainRole] || riot.mainRole}</span>
-                      <span className="rounded bg-[#262626] px-1 text-[9px] font-black text-zinc-600">주</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-2.5 py-1.5">
-                      <PositionIcon position={riot.subRole} className="!h-4 !w-4" opacity={0.6} />
-                      <span className="text-xs font-semibold text-zinc-400">{POSITION_LABELS[riot.subRole] || riot.subRole}</span>
-                      <span className="rounded bg-[#262626] px-1 text-[9px] font-black text-zinc-600">부</span>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs text-zinc-600">
-                      <CalendarDays className="h-3 w-3" />
-                      2025. 11. 12. 가입
-                    </span>
-                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs text-zinc-600">
+                    <CalendarDays className="h-3 w-3" />
+                    2025. 11. 12. 가입
+                  </span>
                 </div>
               </div>
+            </div>
           </section>
 
           <div className="grid gap-3 sm:grid-cols-3">
@@ -502,7 +568,9 @@ export default function ProfileModalDevPage() {
           <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
             <section className="rounded-xl bg-[#181818] p-4">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <h3 className="text-sm font-black text-white">포지션 및 선호 챔피언</h3>
+                <h3 className="text-sm font-black text-white">
+                  포지션 및 선호 챔피언
+                </h3>
               </div>
 
               <div className="space-y-2">
@@ -512,8 +580,12 @@ export default function ProfileModalDevPage() {
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
                         <PositionIcon position={group.role} />
                         {POSITION_LABELS[group.role] || group.role}
-                        {group.role === riot.mainRole && <span className="text-zinc-500">주</span>}
-                        {group.role === riot.subRole && <span className="text-zinc-500">부</span>}
+                        {group.role === riot.mainRole && (
+                          <span className="text-zinc-500">주</span>
+                        )}
+                        {group.role === riot.subRole && (
+                          <span className="text-zinc-500">부</span>
+                        )}
                       </span>
                       <span className="text-[10px] font-semibold text-zinc-600">
                         {group.champions.length}개
@@ -521,8 +593,14 @@ export default function ProfileModalDevPage() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {group.champions.map((champion, index) => (
-                        <div key={`${group.role}-${champion.championId}-${index}`} className="relative">
-                          <ChampionIcon championId={champion.championId} size={34} />
+                        <div
+                          key={`${group.role}-${champion.championId}-${index}`}
+                          className="relative"
+                        >
+                          <ChampionIcon
+                            championId={champion.championId}
+                            size={34}
+                          />
                           <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black px-1 text-[9px] font-black text-zinc-300 ring-1 ring-white/10">
                             {champion.order}
                           </span>
@@ -540,11 +618,15 @@ export default function ProfileModalDevPage() {
                   <Star className="h-4 w-4 text-yellow-400" />
                   <h3 className="text-sm font-black text-white">신뢰도 상세</h3>
                 </div>
-                <span className="text-xs text-zinc-600">{reputation.totalRatings}개 평가</span>
+                <span className="text-xs text-zinc-600">
+                  {reputation.totalRatings}개 평가
+                </span>
               </div>
               <div className="mb-4 flex items-center justify-between rounded-xl bg-[#101010] p-3">
                 <div>
-                  <p className="text-xs font-semibold text-zinc-500">종합 평가</p>
+                  <p className="text-xs font-semibold text-zinc-500">
+                    종합 평가
+                  </p>
                   <div className="mt-1">
                     <RatingStars value={reputation.overallAverage} />
                   </div>
@@ -575,7 +657,10 @@ export default function ProfileModalDevPage() {
                     : match.match.teamA.name;
 
                 return (
-                  <div key={match.matchId} className="rounded-xl bg-[#101010] p-3">
+                  <div
+                    key={match.matchId}
+                    className="rounded-xl bg-[#101010] p-3"
+                  >
                     <div className="flex items-center gap-3">
                       <Image
                         src={getChampionIcon(participant.championName)}
@@ -587,13 +672,19 @@ export default function ProfileModalDevPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold text-white">
-                          {participant.kills}/{participant.deaths}/{participant.assists} · {participant.championNameKorean}
+                          {participant.kills}/{participant.deaths}/
+                          {participant.assists} ·{" "}
+                          {participant.championNameKorean}
                         </p>
                         <p className="text-xs text-zinc-600">
-                          {POSITION_LABELS[participant.position] || participant.position} · {match.team.name}
+                          {POSITION_LABELS[participant.position] ||
+                            participant.position}{" "}
+                          · {match.team.name}
                         </p>
                       </div>
-                      <span className={`rounded-md px-2 py-1 text-xs font-black ${participant.win ? "bg-emerald-400/10 text-emerald-300" : "bg-rose-400/10 text-rose-300"}`}>
+                      <span
+                        className={`rounded-md px-2 py-1 text-xs font-black ${participant.win ? "bg-emerald-400/10 text-emerald-300" : "bg-rose-400/10 text-rose-300"}`}
+                      >
                         {participant.win ? "승" : "패"}
                       </span>
                     </div>
@@ -601,16 +692,24 @@ export default function ProfileModalDevPage() {
                       <div className="rounded-lg bg-[#181818] px-2 py-1.5">
                         <p className="text-[10px] text-zinc-600">KDA</p>
                         <p className="text-xs font-black text-white">
-                          {getKdaRatio(participant.kills, participant.deaths, participant.assists).toFixed(2)}
+                          {getKdaRatio(
+                            participant.kills,
+                            participant.deaths,
+                            participant.assists,
+                          ).toFixed(2)}
                         </p>
                       </div>
                       <div className="rounded-lg bg-[#181818] px-2 py-1.5">
                         <p className="text-[10px] text-zinc-600">피해량</p>
-                        <p className="text-xs font-black text-white">{formatDamage(participant.damage)}</p>
+                        <p className="text-xs font-black text-white">
+                          {formatDamage(participant.damage)}
+                        </p>
                       </div>
                       <div className="rounded-lg bg-[#181818] px-2 py-1.5">
                         <p className="text-[10px] text-zinc-600">상대</p>
-                        <p className="truncate text-xs font-black text-white">{opponent}</p>
+                        <p className="truncate text-xs font-black text-white">
+                          {opponent}
+                        </p>
                       </div>
                     </div>
                   </div>

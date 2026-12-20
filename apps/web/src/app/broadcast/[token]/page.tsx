@@ -55,7 +55,7 @@ const SCENE_TRANSITIONS: Record<
   idle: {
     label: "STANDBY",
     subLabel: "방송 대기",
-    eyebrow: "NEXUS LIVE",
+    eyebrow: "SQUADUP LIVE",
     tone: "phase",
   },
   break: {

@@ -175,15 +175,15 @@ export class RiotSpectatorService {
       ASCENSION: "승천",
       FIRSTBLOOD: "스노우다운",
       KINGPORO: "포로왕",
-      SIEGE: "넥서스 공성전",
+      SIEGE: "스쿼드업 공성전",
       ASSASSINATE: "암살",
       ARSR: "무한의 대결",
       DARKSTAR: "다크 스타",
       STARGUARDIAN: "별 수호자",
       PROJECT: "프로젝트",
-      GAMEMODEX: "넥서스 블리츠",
+      GAMEMODEX: "스쿼드업 블리츠",
       ODYSSEY: "오디세이",
-      NEXUSBLITZ: "넥서스 블리츠",
+      NEXUSBLITZ: "스쿼드업 블리츠",
       ULTBOOK: "궁극기 주문서",
     };
 

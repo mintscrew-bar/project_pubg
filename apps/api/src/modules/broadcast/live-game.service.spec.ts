@@ -100,7 +100,7 @@ describe("LiveGameService", () => {
     expect(gateway.emitBroadcastLive).not.toHaveBeenCalled();
   });
 
-  it("롤 아이디로 넥서스 유저·팀 이름을 붙여 보내고 6초 동안 둔다", async () => {
+  it("롤 아이디로 스쿼드업 유저·팀 이름을 붙여 보내고 6초 동안 둔다", async () => {
     const { service, gateway, store } = setup("room1");
     await expect(service.publish("u0", game(), 1000)).resolves.toEqual({
       delivered: true,

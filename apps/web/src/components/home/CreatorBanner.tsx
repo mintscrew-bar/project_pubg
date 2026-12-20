@@ -27,7 +27,7 @@ export function CreatorBanner({
         "shadow-[0_18px_56px_rgba(83,61,135,0.18)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/80 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-primary",
         className,
       )}
-      aria-label="NEXUS 스트리머 및 클랜 모집 배너 열기"
+      aria-label="SQUADUP 스트리머 및 클랜 모집 배너 열기"
       data-active={isActive}
     >
       <Image
@@ -50,7 +50,7 @@ export function CreatorBanner({
         {/* ⚠ 이 문구를 바꾸면 scripts/subset-banner-font.sh로 폰트 서브셋을 재생성해야 한다.
             서브셋에 없는 글자는 조용히 폴백 폰트로 렌더되어 글씨체가 섞여 보인다. */}
         <p className="max-w-[560px] text-lg font-black leading-[1.18] text-zinc-950 [@container(min-width:480px)]:text-4xl [@container(min-width:900px)]:text-5xl">
-          NEXUS와 함께 성장할
+          SQUADUP과 함께 성장할
           <br />
           <span className="text-violet-600">스트리머, 클랜</span>을
           <br />

@@ -65,7 +65,7 @@ const QUICK_PRESETS: {
   {
     key: "default",
     label: "기본",
-    desc: "넥서스 기본 모습",
+    desc: "스쿼드업 기본 모습",
     apply: (s) => ({
       ...s,
       preset: "default",
@@ -554,7 +554,7 @@ export default function BroadcastSettingsEditor({
               />
             </div>
             <p className="mt-2 text-xs text-text-tertiary">
-              비워 두면 클랜 강조색 → 넥서스 기본색을 씁니다.
+              비워 두면 클랜 강조색 → 스쿼드업 기본색을 씁니다.
             </p>
             <div className="mt-4 flex items-center gap-3">
               <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg border border-bg-tertiary bg-bg-tertiary/40">

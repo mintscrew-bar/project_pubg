@@ -95,7 +95,7 @@ export function DesktopAppSection() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-text-secondary">
-          넥서스 데스크톱 앱은 내전 밴픽 중 상대 정보와 방송 밴픽 화면을
+          스쿼드업 데스크톱 앱은 내전 밴픽 중 상대 정보와 방송 밴픽 화면을
           보여줍니다. 롤 클라이언트는 읽기만 합니다.
         </p>
 

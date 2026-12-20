@@ -181,7 +181,7 @@ export function PubgTeamModesGuide() {
           <InfoCard
             icon={Target}
             title="자동 밸런스"
-            description="NEXUS 편성 점수를 기준으로 서버가 팀을 나눕니다. 방장이 결과를 확인하고 다시 돌리거나 확정합니다."
+            description="SQUADUP 편성 점수를 기준으로 서버가 팀을 나눕니다. 방장이 결과를 확인하고 다시 돌리거나 확정합니다."
           />
           <InfoCard
             icon={Users}
@@ -192,7 +192,7 @@ export function PubgTeamModesGuide() {
       </GuideSection>
 
       <GuideSection
-        title="NEXUS 편성 점수"
+        title="SQUADUP 편성 점수"
         description="공식 PUBG 랭크가 아니라 내전 팀을 맞추기 위한 별도 값입니다."
       >
         <BulletList>

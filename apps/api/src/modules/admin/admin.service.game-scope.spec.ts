@@ -60,12 +60,12 @@ describe("AdminService 게임 구분", () => {
     await service.getClans({
       page: 1,
       limit: 20,
-      search: "넥서스",
+      search: "스쿼드업",
       gameTitle: "LOL" as any,
     });
 
     expect(prisma.clan.findMany.mock.calls[0][0].where).toEqual({
-      name: { contains: "넥서스", mode: "insensitive" },
+      name: { contains: "스쿼드업", mode: "insensitive" },
       gameTitle: "LOL",
     });
   });

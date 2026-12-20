@@ -50,7 +50,12 @@ export default function TransitionConceptsPage() {
           전환 모양을 비교해 볼 수 있습니다. 선택한 스타일과 색상, 직접 만든
           WebM 영상은 방송 화면 설정에서 지정하세요.
         </p>
-        <Link href="/settings/broadcast" className="mt-3 inline-flex rounded-md border border-white/20 px-3 py-2 text-sm font-semibold hover:bg-white/10">방송 화면 설정에서 적용하기 →</Link>
+        <Link
+          href="/settings/broadcast"
+          className="mt-3 inline-flex rounded-md border border-white/20 px-3 py-2 text-sm font-semibold hover:bg-white/10"
+        >
+          방송 화면 설정에서 적용하기 →
+        </Link>
         <div className="my-5 grid grid-cols-3 gap-3">
           {OPTIONS.map((option, index) => (
             <button
@@ -78,7 +83,7 @@ export default function TransitionConceptsPage() {
         >
           <div className="absolute inset-[4%] border border-white/10" />
           <div className="absolute left-[6%] top-[9%] text-[1.6cqw] font-bold text-white/50">
-            제1회 넥서스 내전 리그 · 결승
+            제1회 스쿼드업 내전 리그 · 결승
           </div>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <p className="text-[2cqw] font-black text-white/60">
@@ -121,7 +126,7 @@ export default function TransitionConceptsPage() {
                 className="tx-effect absolute inset-0 flex items-center justify-center text-[5cqw] font-black tracking-wider"
                 style={motion("tx-caption")}
               >
-                NEXUS
+                SQUADUP
               </div>
             </div>
           )}

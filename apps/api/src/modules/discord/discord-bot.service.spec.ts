@@ -495,7 +495,7 @@ describe("DiscordBotService 모집 공지 — 참가 버튼과 역할 멘션", (
 
       expect(joinRoom).not.toHaveBeenCalled();
       expect(interaction.editReply.mock.calls[0][0]).toContain(
-        "NEXUS 계정을 찾지 못했습니다",
+        "SQUADUP 계정을 찾지 못했습니다",
       );
     });
 

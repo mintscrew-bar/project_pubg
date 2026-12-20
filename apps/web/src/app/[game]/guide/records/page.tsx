@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { BarChart3, Shield, Trophy } from "lucide-react";
 import { guideGame, guideUrl } from "@/lib/guide-links";
-import { Bullet, BulletList, GuideFigure, GuidePageLayout, GuideSection, InfoCard } from "../_components/GuidePageLayout";
+import {
+  Bullet,
+  BulletList,
+  GuideFigure,
+  GuidePageLayout,
+  GuideSection,
+  InfoCard,
+} from "../_components/GuidePageLayout";
 import { PubgRecordsGuide } from "../_content/pubg";
 
 /**
@@ -15,8 +22,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const game = guideGame((await params).game);
   return {
-    title: game === "PUBG" ? "기록과 커뮤니티 가이드 (배그) — Nexus" : "기록과 커뮤니티 가이드 — Nexus",
-    description: "내전 전적, 랭킹, 클랜 기능을 다음 경기 준비에 활용하는 방법을 안내합니다.",
+    title:
+      game === "PUBG"
+        ? "기록과 커뮤니티 가이드 (배그) — SQUADUP"
+        : "기록과 커뮤니티 가이드 — SQUADUP",
+    description:
+      "내전 전적, 랭킹, 클랜 기능을 다음 경기 준비에 활용하는 방법을 안내합니다.",
     alternates: { canonical: guideUrl("/guide/records", game) },
   };
 }
@@ -30,9 +41,24 @@ function LolRecordsGuidePage() {
     >
       <GuideSection title="기록 살펴보기">
         <div className="grid gap-3 md:grid-cols-3">
-          <InfoCard href="/pubg/matches" icon={BarChart3} title="내전 전적" description="승패, KDA, 챔피언과 역할 기록을 경기별로 확인합니다." />
-          <InfoCard href="/pubg/ranking" icon={Trophy} title="랭킹" description="누적된 경기 기록을 기준으로 참가자 순위를 살펴봅니다." />
-          <InfoCard href="/clans?game=lol" icon={Shield} title="클랜" description="함께 플레이할 커뮤니티를 찾고 구성원의 활동을 확인합니다." />
+          <InfoCard
+            href="/pubg/matches"
+            icon={BarChart3}
+            title="내전 전적"
+            description="승패, KDA, 챔피언과 역할 기록을 경기별로 확인합니다."
+          />
+          <InfoCard
+            href="/pubg/ranking"
+            icon={Trophy}
+            title="랭킹"
+            description="누적된 경기 기록을 기준으로 참가자 순위를 살펴봅니다."
+          />
+          <InfoCard
+            href="/clans?game=lol"
+            icon={Shield}
+            title="클랜"
+            description="함께 플레이할 커뮤니티를 찾고 구성원의 활동을 확인합니다."
+          />
         </div>
       </GuideSection>
 
@@ -72,26 +98,49 @@ function LolRecordsGuidePage() {
         </div>
         <div className="mt-5">
           <BulletList>
-            <Bullet>선수 이름을 누르면 그 선수의 넥서스 전적으로 이동합니다. 넥서스 계정이 없는 선수는 Riot ID 전적 검색으로 연결됩니다.</Bullet>
-            <Bullet>Riot 계정을 아직 연동하지 않은 참가자도 기록에 남습니다. 나중에 그 Riot 계정을 연동하면 지난 내전 기록이 자동으로 연결됩니다.</Bullet>
+            <Bullet>
+              선수 이름을 누르면 그 선수의 스쿼드업 전적으로 이동합니다.
+              스쿼드업 계정이 없는 선수는 Riot ID 전적 검색으로 연결됩니다.
+            </Bullet>
+            <Bullet>
+              Riot 계정을 아직 연동하지 않은 참가자도 기록에 남습니다. 나중에 그
+              Riot 계정을 연동하면 지난 내전 기록이 자동으로 연결됩니다.
+            </Bullet>
           </BulletList>
         </div>
       </GuideSection>
 
       <GuideSection
-        title="넥서스 유저 프로필"
-        description="넥서스 유저를 검색하거나 랭킹·내전 기록에서 이름을 누르면 그 사람의 프로필이 열립니다. 롤 탭에 내전 지표·내전 챔피언·내전 기록이 모여 있어, 다음 내전에서 팀을 짜거나 경매에서 선수를 고를 때 참고하기 좋습니다."
+        title="스쿼드업 유저 프로필"
+        description="스쿼드업 유저를 검색하거나 랭킹·내전 기록에서 이름을 누르면 그 사람의 프로필이 열립니다. 롤 탭에 내전 지표·내전 챔피언·내전 기록이 모여 있어, 다음 내전에서 팀을 짜거나 경매에서 선수를 고를 때 참고하기 좋습니다."
       >
         <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_300px]">
           <BulletList>
-            <Bullet>내전 지표 — 내전 승률·받은 칭찬과 판당 평균 KDA·킬관여·피해량·CS·시야·골드입니다. 경매 매물 카드에 나오는 값과 같습니다. 평균 지표는 상세 기록이 수집된 판만 셉니다.</Bullet>
-            <Bullet>라인별 승률 — 역할 선택에서 배정된 라인별 승률을 막대로 보여줍니다. 점선이 50%이고, 가장 많이 한 라인에 테두리가 생깁니다.</Bullet>
-            <Bullet>내전 챔피언 — 가장 많이 한 챔피언을 맨 위에 크게 보여주고, 나머지는 카드 안에서 스크롤해 봅니다. 아이콘 둘레 링이 승률이고, 승패(판수)·KDA·분당 CS가 함께 나옵니다.</Bullet>
-            <Bullet>랭킹에는 내전을 한 판 이상 한 사람이 오릅니다. 순위는 50점에서 시작해 경기마다 오르내리는 실력 점수로 매깁니다. 상대 팀 전력, 승패, KDA·MVP·칭찬 같은 개인 기여를 함께 보고, 판이 적으면 확실하지 않은 몫을 빼서 한두 판 이긴 사람이 맨 위로 튀지 않습니다. 랭킹 화면에서 닉네임이나 소환사명으로 검색할 수 있습니다.</Bullet>
+            <Bullet>
+              내전 지표 — 내전 승률·받은 칭찬과 판당 평균
+              KDA·킬관여·피해량·CS·시야·골드입니다. 경매 매물 카드에 나오는 값과
+              같습니다. 평균 지표는 상세 기록이 수집된 판만 셉니다.
+            </Bullet>
+            <Bullet>
+              라인별 승률 — 역할 선택에서 배정된 라인별 승률을 막대로
+              보여줍니다. 점선이 50%이고, 가장 많이 한 라인에 테두리가 생깁니다.
+            </Bullet>
+            <Bullet>
+              내전 챔피언 — 가장 많이 한 챔피언을 맨 위에 크게 보여주고,
+              나머지는 카드 안에서 스크롤해 봅니다. 아이콘 둘레 링이 승률이고,
+              승패(판수)·KDA·분당 CS가 함께 나옵니다.
+            </Bullet>
+            <Bullet>
+              랭킹에는 내전을 한 판 이상 한 사람이 오릅니다. 순위는 50점에서
+              시작해 경기마다 오르내리는 실력 점수로 매깁니다. 상대 팀 전력,
+              승패, KDA·MVP·칭찬 같은 개인 기여를 함께 보고, 판이 적으면
+              확실하지 않은 몫을 빼서 한두 판 이긴 사람이 맨 위로 튀지 않습니다.
+              랭킹 화면에서 닉네임이나 소환사명으로 검색할 수 있습니다.
+            </Bullet>
           </BulletList>
           <GuideFigure
             src="/images/guide/user-champions.webp"
-            alt="넥서스 유저 프로필의 내전 챔피언 카드. 주력 챔피언 징크스가 크게 나오고 아래에 챔피언별 승률 링·승패·KDA·분당 CS 목록이 있다"
+            alt="스쿼드업 유저 프로필의 내전 챔피언 카드. 주력 챔피언 징크스가 크게 나오고 아래에 챔피언별 승률 링·승패·KDA·분당 CS 목록이 있다"
             width={760}
             height={1064}
           />
@@ -100,10 +149,19 @@ function LolRecordsGuidePage() {
 
       <GuideSection title="다음 내전에 남길 기록">
         <BulletList>
-          <Bullet>경기 직후 승리 팀, 챔피언, 최종 역할과 대진 결과부터 입력합니다.</Bullet>
-          <Bullet>개인 평가보다 역할 배치와 팀 구성에서 다음에 참고할 사실을 남깁니다.</Bullet>
-          <Bullet>공개 기록과 개인 피드백을 분리해 기록이 비난 도구가 되지 않게 합니다.</Bullet>
-          <Bullet>결과 입력 담당자와 오류 수정 기준을 경기 전에 정합니다.</Bullet>
+          <Bullet>
+            경기 직후 승리 팀, 챔피언, 최종 역할과 대진 결과부터 입력합니다.
+          </Bullet>
+          <Bullet>
+            개인 평가보다 역할 배치와 팀 구성에서 다음에 참고할 사실을 남깁니다.
+          </Bullet>
+          <Bullet>
+            공개 기록과 개인 피드백을 분리해 기록이 비난 도구가 되지 않게
+            합니다.
+          </Bullet>
+          <Bullet>
+            결과 입력 담당자와 오류 수정 기준을 경기 전에 정합니다.
+          </Bullet>
         </BulletList>
       </GuideSection>
     </GuidePageLayout>

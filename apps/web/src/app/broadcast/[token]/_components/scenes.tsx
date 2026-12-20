@@ -414,7 +414,7 @@ export function IdleScene({ snapshot }: { snapshot: any }) {
   const accent = accentOf(snapshot);
   const theme = snapshot?.theme;
   const { settings, logo, mark } = useBroadcastLook();
-  const title = theme?.clanName || snapshot?.streamer?.name || "NEXUS";
+  const title = theme?.clanName || snapshot?.streamer?.name || "SQUADUP";
 
   return (
     <StageFrame accent={accent}>
@@ -437,7 +437,7 @@ export function IdleScene({ snapshot }: { snapshot: any }) {
               </div>
             )}
             <div>
-              <HudLabel color={accent}>NEXUS LIVE</HudLabel>
+              <HudLabel color={accent}>SQUADUP LIVE</HudLabel>
               <p className="mt-2 text-2xl font-black text-white/72">{title}</p>
             </div>
           </div>
@@ -466,7 +466,7 @@ export function BreakScene({ snapshot }: { snapshot: any }) {
   const accent = accentOf(snapshot);
   const theme = snapshot?.theme;
   const { settings, logo, mark } = useBroadcastLook();
-  const title = theme?.clanName || snapshot?.room?.name || "NEXUS";
+  const title = theme?.clanName || snapshot?.room?.name || "SQUADUP";
 
   return (
     <StageFrame accent={accent}>
@@ -610,7 +610,7 @@ export function WaitingScene({ snapshot }: { snapshot: any }) {
               {room.name ?? "내전 대기 중"}
             </h1>
             <p className="mt-8 text-2xl font-black uppercase tracking-[0.32em] text-white/38">
-              Nexus Custom Match
+              SQUADUP Custom Match
             </p>
           </div>
 

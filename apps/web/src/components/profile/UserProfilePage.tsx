@@ -464,7 +464,7 @@ export default function UserProfilePage() {
             로그인하면 프로필을 볼 수 있습니다
           </h2>
           <p className="text-text-secondary mb-4">
-            넥서스 유저의 프로필과 내전 기록은 로그인한 회원에게 보입니다.
+            스쿼드업 유저의 프로필과 내전 기록은 로그인한 회원에게 보입니다.
           </p>
           <Button onClick={() => router.push("/auth/login")}>로그인</Button>
         </div>

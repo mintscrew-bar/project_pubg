@@ -189,7 +189,7 @@ export class GuildSetupFlow {
     if (!s.linkActive && !s.announce.channelId) {
       await interaction.editReply({
         content:
-          "❌ 이 서버는 아직 NEXUS에 연동되지 않았어요. 웹사이트 설정 → Discord 서버 연동에서 먼저 연동해 주세요.",
+          "❌ 이 서버는 아직 SQUADUP에 연동되지 않았어요. 웹사이트 설정 → Discord 서버 연동에서 먼저 연동해 주세요.",
       });
       return;
     }
@@ -322,8 +322,8 @@ export class GuildSetupFlow {
       const channel = await guild.channels.create({
         name,
         type: ChannelType.GuildText,
-        topic: "NEXUS 내전 모집 공지가 올라오는 채널이에요.",
-        reason: "NEXUS 서버 설정 — 내전 모집 공지 채널",
+        topic: "SQUADUP 내전 모집 공지가 올라오는 채널이에요.",
+        reason: "SQUADUP 서버 설정 — 내전 모집 공지 채널",
       });
       error = await this.setAnnounceChannel(guild, channel.id);
     } catch {
@@ -375,7 +375,7 @@ export class GuildSetupFlow {
       where: { guildId: guild.id },
       select: { announceChannelId: true, announceRoleId: true },
     });
-    if (!link) return "이 서버는 아직 NEXUS에 연동되지 않았어요.";
+    if (!link) return "이 서버는 아직 SQUADUP에 연동되지 않았어요.";
     await this.deps.prisma.discordGuildLink.update({
       where: { guildId: guild.id },
       data: { announceChannelId: ch.id },
@@ -404,7 +404,7 @@ export class GuildSetupFlow {
         (await guild.roles.create({
           name: DEFAULT_ALERT_ROLE_NAME,
           mentionable: true,
-          reason: "NEXUS 서버 설정 — 내전 알림 역할",
+          reason: "SQUADUP 서버 설정 — 내전 알림 역할",
         }));
       return await this.setAlertRole(guild, role.id);
     } catch {
@@ -432,7 +432,7 @@ export class GuildSetupFlow {
     });
     if (!role.editable) {
       // 멘션은 되지만 멤버가 버튼으로 받을 수는 없다 — 저장하고 이유를 알린다
-      return `<@&${role.id}> 로 정했어요. 다만 봇 역할이 이 역할보다 아래라 멤버가 버튼으로 받을 수 없어요. 서버 설정 → 역할에서 NEXUS 역할을 위로 올려 주세요.`;
+      return `<@&${role.id}> 로 정했어요. 다만 봇 역할이 이 역할보다 아래라 멤버가 버튼으로 받을 수 없어요. 서버 설정 → 역할에서 SQUADUP 역할을 위로 올려 주세요.`;
     }
     if (link.announceChannelId) {
       const ch = await guild.channels
@@ -485,8 +485,8 @@ export class GuildSetupFlow {
         ? interaction.member
         : await interaction.guild.members.fetch(interaction.user.id);
     try {
-      if (on) await member.roles.add(role, "NEXUS 내전 알림 받기");
-      else await member.roles.remove(role, "NEXUS 내전 알림 끄기");
+      if (on) await member.roles.add(role, "SQUADUP 내전 알림 받기");
+      else await member.roles.remove(role, "SQUADUP 내전 알림 끄기");
       await interaction.editReply(
         on
           ? "🔔 이제 내전이 열리면 알려 드릴게요."

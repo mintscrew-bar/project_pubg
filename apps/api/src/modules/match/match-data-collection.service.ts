@@ -502,7 +502,7 @@ export class MatchDataCollectionService {
         } catch (error) {
           lastError = error;
           this.logger.warn(
-            `Riot match ${riotMatchId} did not match Nexus roster; trying the next tournament-code result`,
+            `Riot match ${riotMatchId} did not match SQUADUP roster; trying the next tournament-code result`,
           );
         }
       }

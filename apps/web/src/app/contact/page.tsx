@@ -6,15 +6,15 @@ import { NEXUS_DISCORD_INVITE_URL } from "@/lib/constants";
 import { jsonLdHtml } from "@/lib/json-ld";
 
 export const metadata: Metadata = {
-  title: "문의하기 — Nexus 운영자 연락처와 신고 안내",
+  title: "문의하기 — SQUADUP 운영자 연락처와 신고 안내",
   description:
-    "Nexus 서비스 문의, 개인정보 요청, 커뮤니티 신고, 디스코드 연동 문의를 보낼 수 있는 연락처와 처리 기준을 안내합니다.",
+    "SQUADUP 서비스 문의, 개인정보 요청, 커뮤니티 신고, 디스코드 연동 문의를 보낼 수 있는 연락처와 처리 기준을 안내합니다.",
   alternates: {
     canonical: absoluteUrl("/contact"),
   },
   openGraph: {
     images: DEFAULT_OG_IMAGES,
-    title: "Nexus 문의하기",
+    title: "SQUADUP 문의하기",
     description:
       "서비스 이용, 계정, 개인정보, 커뮤니티 신고, 디스코드 연동 문의 방법을 확인하세요.",
     url: absoluteUrl("/contact"),
@@ -24,12 +24,12 @@ export const metadata: Metadata = {
 const contactJsonLd = {
   "@context": "https://schema.org",
   "@type": "ContactPage",
-  name: "Nexus 문의하기",
+  name: "SQUADUP 문의하기",
   url: absoluteUrl("/contact"),
   inLanguage: "ko-KR",
   mainEntity: {
     "@type": "Organization",
-    name: "Project Nexus",
+    name: "SQUADUP",
     url: absoluteUrl("/"),
     email: "nexuscshelper@gmail.com",
   },
@@ -78,7 +78,7 @@ export default function ContactPage() {
         <header className="mb-12">
           <p className="text-sm font-semibold text-accent-primary">문의하기</p>
           <h1 className="mt-3 text-3xl font-bold leading-tight text-text-primary md:text-5xl">
-            Nexus 이용 중 필요한 도움을 받을 수 있는 곳입니다.
+            SQUADUP 이용 중 필요한 도움을 받을 수 있는 곳입니다.
           </h1>
           <p className="mt-5 max-w-3xl text-sm leading-relaxed text-text-secondary md:text-lg">
             서비스 오류, 계정 연동, 개인정보 요청, 커뮤니티 신고와 관련된 문의
@@ -142,7 +142,7 @@ export default function ContactPage() {
             </li>
             <li>신고 대상 콘텐츠는 운영 기준과 이용약관에 따라 검토합니다.</li>
             <li>
-              Nexus는 Riot Games의 공식 서비스가 아니며, Riot 계정과 게임
+              SQUADUP은 Riot Games의 공식 서비스가 아니며, Riot 계정과 게임
               데이터는 Riot Games API 정책 범위 안에서만 사용합니다.
             </li>
           </ul>

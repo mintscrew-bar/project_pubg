@@ -1,6 +1,6 @@
 import { calculateNexusScore, calculateNexusTier } from "./pubg-score.util";
 
-describe("NEXUS 편성 점수", () => {
+describe("SQUADUP 편성 점수", () => {
   const full = {
     combatScore: 80,
     iglScore: 60,

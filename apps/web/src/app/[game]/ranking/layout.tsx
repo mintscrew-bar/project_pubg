@@ -23,7 +23,7 @@ const COPY = {
   LOL: {
     title: "롤 내전 랭킹",
     description:
-      "Nexus 내전 전적 기반 글로벌 랭킹입니다. 승률, 판수, KDA 기준으로 최상위 플레이어를 확인하세요.",
+      "SQUADUP 내전 전적 기반 글로벌 랭킹입니다. 승률, 판수, KDA 기준으로 최상위 플레이어를 확인하세요.",
     ogDescription:
       "롤 내전 전적 기반 글로벌 랭킹. 내전에 참여한 플레이어의 승률·KDA 순위를 제공합니다.",
     jsonLdDescription: "롤 내전 전적 기반 글로벌 랭킹 페이지",
@@ -31,7 +31,7 @@ const COPY = {
   PUBG: {
     title: "배그 내전 랭킹",
     description:
-      "Nexus 배그 스크림 기록 기반 랭킹입니다. 평균 순위, 평균 킬, 누적 포인트 기준으로 상위 플레이어를 확인하세요.",
+      "SQUADUP 배그 스크림 기록 기반 랭킹입니다. 평균 순위, 평균 킬, 누적 포인트 기준으로 상위 플레이어를 확인하세요.",
     ogDescription:
       "배그 내전 기록 기반 랭킹. 평균 순위·평균 킬·누적 포인트 순위를 제공합니다.",
     jsonLdDescription: "배그 내전 기록 기반 랭킹 페이지",
@@ -59,7 +59,7 @@ export async function generateMetadata({
     alternates: { canonical: url },
     openGraph: {
       images: DEFAULT_OG_IMAGES,
-      title: `${copy.title} | Nexus`,
+      title: `${copy.title} | SQUADUP`,
       description: copy.ogDescription,
       url,
     },

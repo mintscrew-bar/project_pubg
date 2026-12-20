@@ -350,7 +350,7 @@ function EmptyState() {
         아직 등록된 스트리머가 없어요
       </p>
       <p className="mx-auto mt-2 max-w-md text-sm text-text-secondary">
-        방송하면서 내전을 진행하신다면 NEXUS와 함께해요. 방송 중일 때 이
+        방송하면서 내전을 진행하신다면 SQUADUP과 함께해요. 방송 중일 때 이
         페이지와 내전 방 목록에 노출됩니다.
       </p>
       <Link

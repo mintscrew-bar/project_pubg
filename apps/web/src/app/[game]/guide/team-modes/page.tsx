@@ -33,8 +33,8 @@ export async function generateMetadata({
   return {
     title:
       game === "PUBG"
-        ? "팀 구성 모드 가이드 (배그) — Nexus"
-        : "팀 구성 모드 가이드 — Nexus",
+        ? "팀 구성 모드 가이드 (배그) — SQUADUP"
+        : "팀 구성 모드 가이드 — SQUADUP",
     description:
       "경매, 스네이크, 자동 밸런스, 자유 팀 선택의 차이와 진행 방법을 비교합니다.",
     alternates: { canonical: guideUrl("/guide/team-modes", game) },
@@ -82,8 +82,8 @@ function LolTeamModesGuidePage() {
           <GuideStep number={2} title="순서대로 선택">
             경매는 최고 입찰 팀이 영입하고, 스네이크는 화면에 표시된 순서로
             선수를 선택합니다. 경매 매물 카드에는 라인별 티어와 선호 챔피언,
-            내전 승률·받은 칭찬·KDA·킬관여·피해량·CS·시야·골드가 함께 나오고,
-            맨 위 줄의 큰 숫자와 줄어드는 막대로 남은 시간을 보여줍니다.
+            내전 승률·받은 칭찬·KDA·킬관여·피해량·CS·시야·골드가 함께 나오고, 맨
+            위 줄의 큰 숫자와 줄어드는 막대로 남은 시간을 보여줍니다.
           </GuideStep>
           <GuideStep number={3} title="역할 선택으로 이동">
             모든 선수가 배정되면 팀 구성을 확인한 뒤 역할 선택 단계로

@@ -1316,7 +1316,7 @@ export default function SettingsPage() {
                     <CardTitle>서비스 정보</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-0">
-                    <InfoRow label="서비스 이름" value="NEXUS" />
+                    <InfoRow label="서비스 이름" value="SQUADUP" />
                     <InfoRow
                       label="버전"
                       value={process.env.NEXT_PUBLIC_APP_VERSION ?? "—"}
@@ -1335,12 +1335,12 @@ export default function SettingsPage() {
                         reserved.
                       </p>
                       <p className="text-xs text-text-tertiary leading-relaxed mt-1">
-                        NEXUS isn&apos;t endorsed by Riot Games and doesn&apos;t
-                        reflect the views or opinions of Riot Games or anyone
-                        officially involved in producing or managing Riot Games
-                        properties. Riot Games, and all associated properties
-                        are trademarks or registered trademarks of Riot Games,
-                        Inc.
+                        SQUADUP isn&apos;t endorsed by Riot Games and
+                        doesn&apos;t reflect the views or opinions of Riot Games
+                        or anyone officially involved in producing or managing
+                        Riot Games properties. Riot Games, and all associated
+                        properties are trademarks or registered trademarks of
+                        Riot Games, Inc.
                       </p>
                     </div>
                   </CardContent>
@@ -1511,7 +1511,7 @@ function LegalSection({ title, content }: { title: string; content: string }) {
 }
 
 /* ─── 오픈소스 라이선스 고지 ─── */
-const OPEN_SOURCE_NOTICE = `NEXUS는 다음의 오픈소스 소프트웨어를 사용하여 제작되었습니다.
+const OPEN_SOURCE_NOTICE = `SQUADUP은 다음의 오픈소스 소프트웨어를 사용하여 제작되었습니다.
 
 프론트엔드
 • Next.js (MIT License) – Vercel

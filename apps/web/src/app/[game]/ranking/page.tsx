@@ -149,7 +149,7 @@ function LolRankingPage() {
               랭킹
             </h1>
             <p className="mt-1 text-sm text-text-secondary">
-              Nexus 내전 기록으로 매기는 순위 · 1판만 해도 올라가요
+              SQUADUP 내전 기록으로 매기는 순위 · 1판만 해도 올라가요
             </p>
           </div>
           {data?.total != null && !debouncedSearch && (

@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       const title = post.title ?? "커뮤니티 글";
       const description = post.content
         ? post.content.replace(/[#*>`\[\]]/g, "").slice(0, 120)
-        : `${post.author?.username ?? "Nexus"} 님의 게시글을 확인하세요.`;
+        : `${post.author?.username ?? "SQUADUP"} 님의 게시글을 확인하세요.`;
       return {
         title,
         description,
@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: "커뮤니티 글",
-    description: "Nexus 커뮤니티 게시글을 확인하세요.",
+    description: "SQUADUP 커뮤니티 게시글을 확인하세요.",
     alternates: { canonical: absoluteUrl(`/community/${id}`) },
   };
 }

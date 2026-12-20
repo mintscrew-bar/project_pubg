@@ -52,7 +52,13 @@ export function OnboardingGuideModal() {
     // 브라우저 저장소·계정 생성 시각(바깥 상태)을 읽어 처음 한 번 연다 — 효과의 제 역할이다
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!seen) setIsOpen(true);
-  }, [isAuthenticated, isLoading, user?.createdAt, user?.id, user?.onboardingSeen]);
+  }, [
+    isAuthenticated,
+    isLoading,
+    user?.createdAt,
+    user?.id,
+    user?.onboardingSeen,
+  ]);
 
   // 모달이 실제로 열릴 때만 Riot 연동 상태를 조회한다.
   // /auth/me는 최소 필드만 반환해 user.riotAccounts가 없으므로, 단계 완료 표시에 쓸 수 없다.
@@ -98,7 +104,12 @@ export function OnboardingGuideModal() {
 
   return (
     <>
-      <Modal isOpen={isOpen && !addAccountOpen} onClose={close} size="md" showCloseButton={false}>
+      <Modal
+        isOpen={isOpen && !addAccountOpen}
+        onClose={close}
+        size="md"
+        showCloseButton={false}
+      >
         <div className="px-1 py-1">
           <div className="mb-6 text-center">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-primary/10">
@@ -109,7 +120,8 @@ export function OnboardingGuideModal() {
             </h2>
             <p className="text-sm leading-relaxed text-text-secondary">
               내전에 참여하기 전 필요한 준비만 확인하고,
-              <br className="hidden sm:block" /> 메인 화면에서 실제 기능을 함께 둘러볼게요.
+              <br className="hidden sm:block" /> 메인 화면에서 실제 기능을 함께
+              둘러볼게요.
             </p>
           </div>
 
@@ -130,7 +142,9 @@ export function OnboardingGuideModal() {
                       라이엇 계정과 역할
                     </h3>
                     {accountDone && (
-                      <span className="text-xs font-semibold text-accent-success">준비 완료</span>
+                      <span className="text-xs font-semibold text-accent-success">
+                        준비 완료
+                      </span>
                     )}
                   </div>
                   <p className="mb-3 text-xs leading-relaxed text-text-secondary">
@@ -157,7 +171,8 @@ export function OnboardingGuideModal() {
                     Discord 음성 진행
                   </h3>
                   <p className="mb-3 text-xs leading-relaxed text-text-secondary">
-                    내전 공지와 팀 음성 채널 이동은 NEXUS Discord에서 진행됩니다.
+                    내전 공지와 팀 음성 채널 이동은 SQUADUP Discord에서
+                    진행됩니다.
                   </p>
                   <Button
                     size="sm"

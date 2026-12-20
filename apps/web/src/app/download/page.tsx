@@ -17,15 +17,15 @@ const INSTALLER_URL =
   "https://github.com/mintscrew-bar/project_nexus/releases/latest/download/Nexus_x64-setup.exe";
 
 export const metadata: Metadata = {
-  title: "넥서스 데스크톱 앱 받기",
+  title: "스쿼드업 데스크톱 앱 받기",
   description:
-    "내전 밴픽 중 상대가 어떤 챔피언을 하는 사람인지 바로 보고, 방송 화면에 실시간 밴픽을 띄우는 넥서스 데스크톱 앱(윈도우).",
+    "내전 밴픽 중 상대가 어떤 챔피언을 하는 사람인지 바로 보고, 방송 화면에 실시간 밴픽을 띄우는 스쿼드업 데스크톱 앱(윈도우).",
   alternates: { canonical: absoluteUrl("/download") },
   openGraph: {
     images: DEFAULT_OG_IMAGES,
-    title: "넥서스 데스크톱 앱",
+    title: "스쿼드업 데스크톱 앱",
     description:
-      "내전 밴픽 정찰과 방송 실시간 밴픽, 넥서스 사이트 전체를 앱 하나로.",
+      "내전 밴픽 정찰과 방송 실시간 밴픽, 스쿼드업 사이트 전체를 앱 하나로.",
     url: absoluteUrl("/download"),
   },
 };
@@ -53,10 +53,10 @@ export default function DownloadPage() {
     <main className="flex-grow">
       <section className="mx-auto max-w-4xl px-4 py-10 md:px-6 md:py-16">
         <p className="text-xs font-bold tracking-[0.3em] text-accent-primary">
-          NEXUS DESKTOP
+          SQUADUP DESKTOP
         </p>
         <h1 className="mt-3 text-3xl font-black text-text-primary break-keep md:text-4xl">
-          넥서스 데스크톱 앱
+          스쿼드업 데스크톱 앱
         </h1>
         <p className="mt-3 max-w-2xl text-base text-text-secondary break-keep">
           내전 밴픽 중에 상대가 어떤 챔피언을 하는 사람인지 바로 보고, 방송
