@@ -40,6 +40,7 @@ import {
   DEFAULT_PUBG_GAME_MODE,
   KILL_MATCH_DURATION_MINUTES,
   KILL_MATCH_DURATION_PRESETS,
+  KILL_MATCH_TARGET_PRESETS,
   PUBG_PLATFORM_LABELS,
   formatKillMatchDuration,
   getPubgGameMode,
@@ -116,6 +117,8 @@ export function RoomCreationForm({
   const [name, setName] = useState("");
   const [killMatchDurationMinutes, setKillMatchDurationMinutes] =
     useState<number>(KILL_MATCH_DURATION_MINUTES.default);
+  // 킬내기 목표 점수. 0 = 목표 없음(시간이 끝났을 때 총점으로 가름).
+  const [killMatchTargetScore, setKillMatchTargetScore] = useState<number>(30);
   /**
    * 총 경기 수는 **문자열로** 들고 있는다.
    *
@@ -277,6 +280,13 @@ export function RoomCreationForm({
       pubgPlatform: gameTitle === "PUBG" ? pubgPlatform : undefined,
       pubgGameMode: gameTitle === "PUBG" ? pubgGameMode : undefined,
       killMatchDurationMinutes,
+      // 0(목표 없음)은 보내지 않는다 — 서버 기본값이 시간제다.
+      killMatchTargetScore:
+        gameTitle === "PUBG" &&
+        pubgGameMode === "KILL_MATCH" &&
+        killMatchTargetScore > 0
+          ? killMatchTargetScore
+          : undefined,
       battleRoyaleRounds: parsedRounds,
       maxParticipants,
       teamMode: teamMode,
@@ -665,6 +675,29 @@ export function RoomCreationForm({
               </select>
               <span className="mt-2 block text-text-secondary">
                 제한시간 안에 시작한 경기는 종료 후에도 자동 집계합니다.
+              </span>
+            </label>
+          )}
+          {gameTitle === "PUBG" && pubgGameMode === "KILL_MATCH" && (
+            <label className="block text-sm text-text-primary">
+              목표 점수
+              <select
+                className="input mt-2"
+                value={killMatchTargetScore}
+                onChange={(e) =>
+                  setKillMatchTargetScore(Number(e.target.value))
+                }
+              >
+                {KILL_MATCH_TARGET_PRESETS.map((score) => (
+                  <option key={score} value={score}>
+                    {score === 0 ? "목표 없음 (시간제)" : `${score}점 먼저`}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-2 block text-text-secondary">
+                {killMatchTargetScore > 0
+                  ? `${killMatchTargetScore}점을 먼저 넘긴 팀이 이기고 그 자리에서 끝납니다. 진행시간 안에 아무도 못 넘기면 그때 총점으로 가릅니다.`
+                  : "진행시간이 끝났을 때 총점이 높은 팀이 이깁니다."}
               </span>
             </label>
           )}

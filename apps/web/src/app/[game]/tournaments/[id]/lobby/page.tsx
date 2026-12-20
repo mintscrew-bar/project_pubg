@@ -677,7 +677,12 @@ export default function TournamentLobbyPage() {
         ? `${getPubgGameMode("KILL_MATCH").label} · ${formatKillMatchDuration(
             room.killMatchDurationMinutes ??
               KILL_MATCH_DURATION_MINUTES.default,
-          )}`
+          )}${
+            // 목표 점수가 있으면 함께 — "킬내기 · 1시간 · 30점 먼저"
+            room.killMatchTargetScore
+              ? ` · ${room.killMatchTargetScore}점 먼저`
+              : ""
+          }`
         : room.pubgGameMode === "BATTLE_ROYALE"
           ? `${getPubgGameMode("BATTLE_ROYALE").label} · ${
               room.battleRoyaleRounds ?? BATTLE_ROYALE_ROUNDS.default

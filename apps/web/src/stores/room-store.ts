@@ -51,6 +51,8 @@ interface LeaveRoomResponse {
 interface RoomCreationData {
   battleRoyaleRounds?: number;
   killMatchDurationMinutes?: number;
+  /** 킬내기 목표 점수. null 이면 시간제. */
+  killMatchTargetScore?: number | null;
   gameTitle?: "LOL" | "PUBG";
   /** 배그 방에서만 — 스팀(스배) / 카카오(카배) */
   pubgPlatform?: "STEAM" | "KAKAO";

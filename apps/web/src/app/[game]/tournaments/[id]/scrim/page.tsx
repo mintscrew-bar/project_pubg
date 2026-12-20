@@ -2,6 +2,10 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ScrimProgressChart } from "./_components/ScrimProgressChart";
+import {
+  KillMatchRaceTrack,
+  isRowResult,
+} from "./_components/KillMatchRaceTrack";
 import { motion } from "framer-motion";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -51,6 +55,10 @@ type ScrimRound = {
   pubgMatchId: string | null;
   /** 결과를 어떻게 넣었는지. 자동으로 가져온 값과 손으로 넣은 값을 구분한다. */
   resultSource: string | null;
+  /** 판이 실제로 끝난 시각 */
+  endedAt?: string | null;
+  /** 목표 점수를 넘긴 팀이 나온 뒤에 끝나 점수에서 빠진 판 */
+  afterGoal?: boolean;
   results: {
     damage?: number;
     teamId: string | null;
@@ -67,6 +75,16 @@ type Scrim = {
   cutoffAt: string | null;
   lastCollectedAt: string | null;
   collectionError: string | null;
+  /** 킬내기 목표 점수. 없으면 시간제. */
+  targetScore?: number | null;
+  /** 목표를 먼저 넘긴 팀. 아직 없으면 null. */
+  goal?: {
+    teamId: string | null;
+    teamName: string;
+    reachedAt: string | null;
+    roundNumber: number;
+    total: number;
+  } | null;
   id: string;
   /** 시작할 때 방 모드를 남겨둔 값. 예전 스크림은 없을 수 있다 */
   gameMode?: "BATTLE_ROYALE" | "KILL_MATCH" | "FREE_MATCH" | null;
@@ -172,6 +190,7 @@ export default function ScrimPage() {
     socket.on("scrim-started", refresh);
     socket.on("round-started", refresh);
     socket.on("round-completed", refresh);
+    socket.on("goal-reached", refresh);
     socket.on("scrim-updated", refresh);
     socket.on("scrim-completed", refresh);
     // 방장이 내전을 중단하면 모두 대기실로 — 이 스크림은 취소돼 기록에 남지 않는다
@@ -375,6 +394,7 @@ export default function ScrimPage() {
         // 기본으로 띄우면 사망 감점이 빠진 채 시작된다.
         mode={room?.pubgGameMode ?? "BATTLE_ROYALE"}
         durationMinutes={room?.killMatchDurationMinutes ?? 60}
+        targetScore={room?.killMatchTargetScore ?? null}
         configuredRounds={room?.battleRoyaleRounds ?? 3}
         onCreate={handleCreate}
         onAbort={handleAbort}
@@ -431,7 +451,11 @@ export default function ScrimPage() {
   const roundStatus = isTimed
     ? completedRounds > 0
       ? {
-          message: `${completedRounds}판 기록됨 · 지금 총점입니다`,
+          message: scrim.goal
+            ? scrim.status === "COMPLETED"
+              ? `${scrim.goal.teamName} 승리 · 목표 ${scrim.targetScore}점 달성`
+              : `${scrim.goal.teamName} 목표 ${scrim.targetScore}점 달성 · 방장이 확정하면 끝납니다`
+            : `${completedRounds}판 기록됨 · 지금 총점입니다`,
           nextRound: null,
         }
       : { message: "아직 기록된 판이 없습니다", nextRound: null }
@@ -611,15 +635,28 @@ export default function ScrimPage() {
 
         {!scrim.ready && <FinalResultSummary scrim={scrim} />}
         {!scrim.ready && <ScrimStatStrip scrim={scrim} />}
+        {/* 킬내기는 팀마다 다른 판을 돌아 라운드 축이 없다. 꺾은선 대신
+            "목표까지 누가 얼마나 왔나"를 보여주는 트랙을 표보다 먼저 둔다. */}
+        {!scrim.ready && isKillMatch && (
+          <KillMatchRaceTrack
+            leaderboard={scrim.leaderboard}
+            rounds={scrim.rounds}
+            targetScore={scrim.targetScore ?? null}
+            goal={scrim.goal ?? null}
+            finished={scrim.status === "COMPLETED"}
+          />
+        )}
         {!scrim.ready && (
           <Leaderboard
             scrim={scrim}
             lastRoundIndex={lastRoundIndex}
             teams={teams}
+            perTeamGames={isKillMatch}
           />
         )}
-        {/* 표가 정본이고 그림은 흐름을 읽는 용도라 표 뒤에 둔다. */}
-        {!scrim.ready && (
+        {/* 표가 정본이고 그림은 흐름을 읽는 용도라 표 뒤에 둔다. 배틀로얄만 —
+            모든 팀이 같은 판을 치러 라운드 축이 맞는다. */}
+        {!scrim.ready && !isKillMatch && (
           <ScrimProgressChart
             rounds={scrim.rounds}
             leaderboard={scrim.leaderboard}
@@ -631,13 +668,16 @@ export default function ScrimPage() {
               <p className="text-lg font-bold">
                 {scrim.status === "COMPLETED"
                   ? "집계 확정"
-                  : now < Date.parse(scrim.cutoffAt)
-                    ? `남은 시간 ${Math.ceil((Date.parse(scrim.cutoffAt) - now) / 60_000)}분`
-                    : "진행시간 종료 · 마지막 경기 결과 수집 중"}
+                  : scrim.goal
+                    ? `목표 달성 · ${scrim.goal.teamName}`
+                    : now < Date.parse(scrim.cutoffAt)
+                      ? `남은 시간 ${Math.ceil((Date.parse(scrim.cutoffAt) - now) / 60_000)}분`
+                      : "진행시간 종료 · 마지막 경기 결과 수집 중"}
               </p>
               <p className="text-sm text-text-secondary">
-                종료 기준: {new Date(scrim.cutoffAt).toLocaleString("ko-KR")}{" "}
-                이전에 시작한 경기. 이후 끝나도 포함합니다.
+                {scrim.goal
+                  ? `${new Date(scrim.cutoffAt).toLocaleTimeString("ko-KR")}에 끝난 판에서 목표를 넘겼습니다. 그 뒤에 끝난 판은 점수에 넣지 않습니다.`
+                  : `종료 기준: ${new Date(scrim.cutoffAt).toLocaleString("ko-KR")} 이전에 시작한 경기. 이후 끝나도 포함합니다.`}
               </p>
               {canExtend && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -686,13 +726,25 @@ export default function ScrimPage() {
         {scrim.rounds.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>라운드</CardTitle>
+              <CardTitle>{isKillMatch ? "판 기록" : "라운드"}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {scrim.rounds.map((round) => (
+              {(isKillMatch
+                ? // 킬내기는 기록 번호가 수집 순서라 뒤섞인다. 판이 끝난 시각 순으로 보여준다.
+                  [...scrim.rounds].sort(
+                    (a, b) =>
+                      (a.endedAt ? Date.parse(a.endedAt) : Infinity) -
+                        (b.endedAt ? Date.parse(b.endedAt) : Infinity) ||
+                      a.roundNumber - b.roundNumber,
+                  )
+                : scrim.rounds
+              ).map((round, index) => (
                 <RoundRow
                   key={round.id}
                   round={round}
+                  // 끝난 시각 순으로 다시 세운 줄이라 번호도 그 순서로 매긴다
+                  order={index + 1}
+                  timedStartsAt={isKillMatch ? scrim.startsAt : null}
                   isHost={isHost && scrim.status !== "COMPLETED"}
                   busy={busy}
                   canCollect={!!collectorEnabled && !scrim.cutoffAt}
@@ -958,6 +1010,7 @@ function ScrimFlowStepper({
 function ScrimSetup({
   configuredRounds,
   durationMinutes,
+  targetScore,
   isHost,
   busy,
   mode,
@@ -968,6 +1021,8 @@ function ScrimSetup({
 }: {
   configuredRounds: number;
   durationMinutes: number;
+  /** 킬내기 목표 점수. 없으면 시간제. */
+  targetScore: number | null;
   isHost: boolean;
   busy: boolean;
   mode: "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH";
@@ -1018,7 +1073,7 @@ function ScrimSetup({
           </h1>
           <p className="mt-2 text-sm text-text-secondary">
             {mode === "KILL_MATCH"
-              ? `시작하면 팀장 준비로 넘어갑니다. 팀장이 모두 준비하는 순간 ${durationMinutes}분 제한시간이 흐르고, 참가 계정을 기준으로 경기 결과를 자동 수집합니다.`
+              ? `시작하면 팀장 준비로 넘어갑니다. 팀장이 모두 준비하는 순간 ${durationMinutes}분 제한시간이 흐르고, 참가 계정을 기준으로 경기 결과를 자동 수집합니다.${targetScore ? ` ${targetScore}점을 먼저 넘긴 팀이 이깁니다.` : ""}`
               : `모든 팀이 탈락 없이 ${totalRounds}판에 참가합니다. 매 판 킬·순위 점수를 합산하며 데스는 통계로 기록합니다.`}
           </p>
         </header>
@@ -1027,7 +1082,7 @@ function ScrimSetup({
           <CardContent className="space-y-5 pt-5">
             <label className="block text-sm text-text-secondary">
               {mode === "KILL_MATCH"
-                ? `진행시간 ${durationMinutes}분 · 경기 수 제한 없음`
+                ? `${targetScore ? `목표 ${targetScore}점 먼저 · ` : ""}진행시간 ${durationMinutes}분 · 경기 수 제한 없음`
                 : "라운드 수"}
               {mode !== "KILL_MATCH" && (
                 <input
@@ -1192,7 +1247,12 @@ function ScrimStatStrip({ scrim }: { scrim: Scrim }) {
     {
       label: "한 판 최고 점수",
       value: bestGame ? `${bestGame.points}점` : "–",
-      sub: bestGame ? `${bestGame.team} · ${bestGame.round}R` : "",
+      // 킬내기는 기록 번호가 라운드가 아니라서 팀 이름만 적는다
+      sub: bestGame
+        ? scrim.cutoffAt
+          ? bestGame.team
+          : `${bestGame.team} · ${bestGame.round}R`
+        : "",
     },
     {
       label: "최다 치킨",
@@ -1227,9 +1287,15 @@ function Leaderboard({
   scrim,
   lastRoundIndex,
   teams,
+  perTeamGames = false,
 }: {
   scrim: Scrim;
   lastRoundIndex: number;
+  /**
+   * 킬내기: 팀마다 다른 판을 돌아 "1R·2R" 열이 대부분 빈칸이 된다.
+   * 라운드 열 대신 판 수와 그 팀의 판별 점수를 차례로 보여준다.
+   */
+  perTeamGames?: boolean;
   teams: {
     id: string;
     name: string;
@@ -1237,7 +1303,29 @@ function Leaderboard({
   }[];
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
-  const before = previousRanks(scrim, lastRoundIndex);
+  // 순위 변동(▲▼)은 "같은 판이 끝난 뒤"를 비교하는 값이라 킬내기에는 쓰지 않는다.
+  const before = perTeamGames
+    ? new Map<string, number>()
+    : previousRanks(scrim, lastRoundIndex);
+  // 팀별 판 기록 — 끝난 시각 순. 목표 달성 뒤에 끝난 판은 점수에 없으므로 뺀다.
+  const gamesOf = (row: ScrimLeaderboardRow) =>
+    scrim.rounds
+      .filter((round) => round.status === "COMPLETED" && !round.afterGoal)
+      .map((round) => ({
+        id: round.id,
+        at: round.endedAt ? Date.parse(round.endedAt) : 0,
+        result: round.results.find((result) => isRowResult(row, result)),
+      }))
+      .filter(
+        (
+          game,
+        ): game is {
+          id: string;
+          at: number;
+          result: ScrimRound["results"][number];
+        } => !!game.result,
+      )
+      .sort((a, b) => a.at - b.at);
   const teamMembers = new Map(
     teams.map((team) => [team.id, team.members ?? []]),
   );
@@ -1254,17 +1342,28 @@ function Leaderboard({
               <tr className="border-b border-bg-tertiary text-left text-xs text-text-tertiary">
                 <th className="py-2 pr-3">#</th>
                 <th className="py-2 pr-3">팀</th>
-                {scrim.rounds.map((round, i) => (
-                  <th
-                    key={round.id}
-                    className={`hidden py-2 pr-3 text-center sm:table-cell ${i === lastRoundIndex ? "text-accent-primary" : ""}`}
-                  >
-                    {round.roundNumber}R
-                    {i === lastRoundIndex && (
-                      <span className="ml-0.5 text-[10px]">최근</span>
-                    )}
-                  </th>
-                ))}
+                {perTeamGames ? (
+                  <>
+                    <th className="whitespace-nowrap py-2 pr-3 text-right">
+                      판 수
+                    </th>
+                    <th className="hidden py-2 pr-3 text-left sm:table-cell">
+                      판 기록
+                    </th>
+                  </>
+                ) : (
+                  scrim.rounds.map((round, i) => (
+                    <th
+                      key={round.id}
+                      className={`hidden py-2 pr-3 text-center sm:table-cell ${i === lastRoundIndex ? "text-accent-primary" : ""}`}
+                    >
+                      {round.roundNumber}R
+                      {i === lastRoundIndex && (
+                        <span className="ml-0.5 text-[10px]">최근</span>
+                      )}
+                    </th>
+                  ))
+                )}
                 <th className="hidden py-2 pr-3 text-right sm:table-cell">
                   킬
                 </th>
@@ -1281,6 +1380,7 @@ function Leaderboard({
                 const key = row.teamId ?? row.teamName;
                 const members = teamMembers.get(row.teamId ?? "") ?? [];
                 const isOpen = expanded === key;
+                const games = perTeamGames ? gamesOf(row) : [];
                 return (
                   <Fragment key={key}>
                     <tr
@@ -1320,22 +1420,54 @@ function Leaderboard({
                           </Badge>
                         )}
                       </td>
-                      {row.roundPoints.map((points, i) => (
-                        <td
-                          key={i}
-                          className={`hidden py-3 pr-3 text-center tabular-nums sm:table-cell ${i === lastRoundIndex ? "font-bold" : ""} ${
-                            points === null
-                              ? "text-text-tertiary"
-                              : points < 0
-                                ? "text-accent-danger"
-                                : i === lastRoundIndex
-                                  ? "text-text-primary"
-                                  : "text-text-secondary"
-                          }`}
-                        >
-                          {points === null ? "–" : points}
-                        </td>
-                      ))}
+                      {perTeamGames ? (
+                        <>
+                          <td className="whitespace-nowrap py-3 pr-3 text-right tabular-nums text-text-secondary">
+                            {games.length}판
+                          </td>
+                          <td className="hidden py-3 pr-3 sm:table-cell">
+                            <div className="flex flex-wrap gap-1">
+                              {games.length === 0 && (
+                                <span className="text-xs text-text-tertiary">
+                                  기록 없음
+                                </span>
+                              )}
+                              {games.map((game) => (
+                                <span
+                                  key={game.id}
+                                  title={`${game.result.placement}위 · ${game.result.kills}킬 ${game.result.deaths}데스`}
+                                  className={`rounded-md px-1.5 py-0.5 text-[11px] font-black tabular-nums ${
+                                    game.result.placement === 1
+                                      ? "bg-accent-primary/15 text-accent-primary"
+                                      : game.result.points < 0
+                                        ? "bg-bg-tertiary text-accent-danger"
+                                        : "bg-bg-tertiary text-text-secondary"
+                                  }`}
+                                >
+                                  {signed(game.result.points)}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                        </>
+                      ) : (
+                        row.roundPoints.map((points, i) => (
+                          <td
+                            key={i}
+                            className={`hidden py-3 pr-3 text-center tabular-nums sm:table-cell ${i === lastRoundIndex ? "font-bold" : ""} ${
+                              points === null
+                                ? "text-text-tertiary"
+                                : points < 0
+                                  ? "text-accent-danger"
+                                  : i === lastRoundIndex
+                                    ? "text-text-primary"
+                                    : "text-text-secondary"
+                            }`}
+                          >
+                            {points === null ? "–" : points}
+                          </td>
+                        ))
+                      )}
                       <td className="hidden py-3 pr-3 text-right tabular-nums text-text-secondary sm:table-cell">
                         {row.totalKills}
                       </td>
@@ -1356,7 +1488,7 @@ function Leaderboard({
                     {isOpen && (
                       <tr className="border-b border-bg-tertiary">
                         <td
-                          colSpan={scrim.rounds.length + 6}
+                          colSpan={(perTeamGames ? 2 : scrim.rounds.length) + 6}
                           className="bg-bg-primary p-3"
                         >
                           <div className="grid gap-2 sm:grid-cols-2">
@@ -1394,6 +1526,8 @@ function Leaderboard({
         <p className="text-xs text-text-tertiary">
           팀 이름을 누르면 팀원 목록이 펼쳐집니다. 빨간 숫자는 감점으로
           마이너스가 된 점수입니다.
+          {perTeamGames &&
+            " 판 기록은 그 팀이 치른 순서대로이고 노란 칸은 치킨입니다."}
         </p>
       </CardContent>
     </Card>
@@ -1402,6 +1536,8 @@ function Leaderboard({
 
 function RoundRow({
   round,
+  order,
+  timedStartsAt,
   isHost,
   busy,
   editing,
@@ -1415,6 +1551,10 @@ function RoundRow({
   pointRule,
 }: {
   round: ScrimRound;
+  /** 화면에 놓인 순서(1부터). 킬내기에서 "N번째 기록" 번호로 쓴다. */
+  order: number;
+  /** 킬내기 시작 시각. 있으면 "라운드" 대신 "N번째 기록 · 시작 후 몇 분"으로 적는다. */
+  timedStartsAt?: string | null;
   isHost: boolean;
   busy: boolean;
   editing: boolean;
@@ -1445,22 +1585,43 @@ function RoundRow({
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-text-primary">
-            {round.roundNumber} 라운드
+        {/* 배지가 많아 폰에서는 줄을 바꿔야 화면 밖으로 넘치지 않는다 */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="whitespace-nowrap font-bold text-text-primary">
+            {timedStartsAt !== undefined && timedStartsAt !== null
+              ? `${order}번째 기록`
+              : `${round.roundNumber} 라운드`}
           </span>
+          {/* 킬내기는 팀마다 판이 달라 번호보다 "언제 끝난 판인지"가 기준이다 */}
+          {timedStartsAt && round.endedAt && (
+            <span className="whitespace-nowrap text-xs text-text-secondary">
+              {Math.max(
+                0,
+                Math.round(
+                  (Date.parse(round.endedAt) - Date.parse(timedStartsAt)) /
+                    60_000,
+                ),
+              )}
+              분에 끝남
+            </span>
+          )}
+          {round.afterGoal && (
+            <Badge variant="secondary" className="whitespace-nowrap">
+              목표 달성 뒤 · 점수 제외
+            </Badge>
+          )}
           <Badge
             variant={round.status === "COMPLETED" ? "primary" : "secondary"}
           >
             {statusLabel}
           </Badge>
           {round.pubgMatchId && (
-            <span className="text-[11px] text-text-tertiary">
+            <span className="whitespace-nowrap text-[11px] text-text-tertiary">
               매치 {round.pubgMatchId.slice(0, 12)}…
             </span>
           )}
           {round.resultSource && (
-            <span className="text-[11px] text-text-tertiary">
+            <span className="whitespace-nowrap text-[11px] text-text-tertiary">
               {round.resultSource === "AUTO" ? "자동 수집" : "직접 입력"}
             </span>
           )}
@@ -1488,13 +1649,18 @@ function RoundRow({
       </div>
 
       {round.results.length > 0 && !editing && (
-        <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+        <div
+          className={`mt-3 grid gap-1.5 ${
+            // 킬내기는 보통 한 판에 한 팀뿐이다. 반쪽 칸으로 두면 오른쪽이 빈다.
+            round.results.length > 1 ? "sm:grid-cols-2" : ""
+          }`}
+        >
           {[...round.results]
             .sort((a, b) => a.placement - b.placement)
             .map((result) => (
               <div
                 key={`${result.teamId ?? result.teamName}`}
-                className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ${
+                className={`flex min-w-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ${
                   // 1위(치킨)만 옅은 강조 바탕. 나머지는 같은 바탕으로 둔다.
                   result.placement === 1
                     ? "bg-accent-primary/[0.1]"

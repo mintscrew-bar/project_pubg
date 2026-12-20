@@ -28,7 +28,7 @@ import type { ScrimLeaderboardRow } from "@nexus/types";
  * **순서를 섞거나 색을 더 만들지 않는다.** 인접 쌍 기준으로 검증한
  * 배열이라 순서가 곧 안전성이다.
  */
-const SERIES_COLORS = [
+export const SERIES_COLORS = [
   "#3987e5",
   "#d95926",
   "#199e70",
