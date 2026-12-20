@@ -1,4 +1,9 @@
-import { DEFAULT_GAME, gameFromSlug, type GameTitle } from "@nexus/types";
+import {
+  DEFAULT_GAME,
+  GAMES,
+  gameFromSlug,
+  type GameTitle,
+} from "@nexus/types";
 
 /**
  * 마지막으로 본 게임.
@@ -29,9 +34,13 @@ export function readLastGame(): GameTitle | null {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
     // 슬러그가 아니라 GameTitle 을 저장하지만, 옛 값이 섞여도 걸러낸다.
-    return raw === "LOL" || raw === "PUBG"
-      ? (raw as GameTitle)
-      : gameFromSlug(raw.toLowerCase());
+    const title =
+      raw === "LOL" || raw === "PUBG"
+        ? (raw as GameTitle)
+        : gameFromSlug(raw.toLowerCase());
+    // 꺼진 게임(롤)이 남아 있으면 고른 적 없는 것으로 본다. 넥서스와 같은 저장소 키
+    // (`nexus:last-game`)를 물려받았고, 그대로 돌려주면 `/lol/...` 로 보내져 404 를 만난다.
+    return title && GAMES[title].enabled ? title : null;
   } catch {
     return null;
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { GAMES, GAME_TITLES, type GameTitle } from "@nexus/types";
+import { GAMES, enabledGames, type GameTitle } from "@nexus/types";
 import { cn } from "@/lib/utils";
 import { useNavigationGame } from "@/hooks/useCurrentGame";
 import {
@@ -36,6 +36,10 @@ export function GameSwitcher({ className }: { className?: string }) {
     router.push(`/${GAMES[title].slug}`);
   };
 
+  // 고를 게임이 하나뿐이면 스위처를 그리지 않는다 (이 서비스는 배그 전용이다)
+  const games = enabledGames();
+  if (games.length < 2) return null;
+
   return (
     <div
       className={cn(
@@ -45,8 +49,8 @@ export function GameSwitcher({ className }: { className?: string }) {
       role="group"
       aria-label="게임 선택"
     >
-      {GAME_TITLES.map((title) => {
-        const game = GAMES[title];
+      {games.map((game) => {
+        const title = game.title;
         const active = title === current;
         return (
           <button

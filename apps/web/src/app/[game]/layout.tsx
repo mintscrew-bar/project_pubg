@@ -1,11 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  DEFAULT_GAME,
-  GAMES,
-  GAME_TITLES,
-  gameFromSlug,
-} from "@nexus/types";
+import { GAMES, enabledGames, gameFromSlug } from "@nexus/types";
 
 /**
  * 이 세그먼트가 받을 수 있는 게임 슬러그를 못박는다.
@@ -19,7 +13,8 @@ import {
  * 단계에서 404 로 끊는다. 아래 `notFound()` 는 이중 방어로 남겨 둔다.
  */
 export function generateStaticParams() {
-  return GAME_TITLES.map((title) => ({ game: GAMES[title].slug }));
+  // 꺼진 게임(롤 — 이 서비스는 배그 전용이다)은 목록에서 빼서 `/lol/...` 를 404 로 끊는다.
+  return enabledGames().map((game) => ({ game: game.slug }));
 }
 
 export const dynamicParams = false;
@@ -47,31 +42,10 @@ export default async function GameLayout({
 
   const game = GAMES[title];
 
-  // 정의는 있지만 아직 열지 않은 게임. 롤 화면을 그대로 렌더하면 URL 과 내용이
-  // 어긋나므로 안내로 대체한다.
-  if (!game.enabled) {
-    return (
-      <div className="flex w-full flex-grow items-center justify-center px-5 py-20">
-        <div className="text-center">
-          <p className="text-sm font-semibold tracking-wider text-accent-primary">
-            {game.label}
-          </p>
-          <h1 className="mt-3 text-2xl font-bold text-text-primary">
-            아직 준비 중입니다
-          </h1>
-          <p className="mt-2 text-sm text-text-secondary">
-            {game.label} 내전은 곧 열립니다.
-          </p>
-          <Link
-            href={`/${GAMES[DEFAULT_GAME].slug}/tournaments`}
-            className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-accent-primary px-4 font-semibold text-accent-on transition-colors hover:bg-accent-hover"
-          >
-            {GAMES[DEFAULT_GAME].label} 내전 보러 가기
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // 꺼진 게임. 롤은 이 서비스에 없다 — "준비 중" 안내는 다시 열 게임에만 맞는
+  // 문구라, 꺼진 게임은 모르는 게임과 똑같이 없는 페이지로 둔다.
+  // (generateStaticParams 에서 이미 빠지므로 여기는 이중 방어다.)
+  if (!game.enabled) notFound();
 
   return <>{children}</>;
 }

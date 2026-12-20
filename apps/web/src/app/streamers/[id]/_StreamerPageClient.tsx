@@ -245,7 +245,7 @@ export function StreamerPageClient({ streamerId }: { streamerId: string }) {
                       </span>
                       {data.ranking.globalRank ? (
                         <Link
-                          href={`/lol/ranking?q=${encodeURIComponent(streamer.username)}`}
+                          href={`/pubg/ranking?q=${encodeURIComponent(streamer.username)}`}
                           className="inline-flex items-center gap-1 rounded-md bg-accent-gold/15 px-2 py-1 text-xs font-black text-accent-gold transition-colors hover:bg-accent-gold/25"
                         >
                           <Trophy className="h-3.5 w-3.5" />

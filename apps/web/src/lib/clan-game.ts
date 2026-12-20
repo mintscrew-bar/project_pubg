@@ -8,7 +8,7 @@ export type ClanGameTitle = "LOL" | "PUBG";
 
 /** Resolve the selected clan game on routes that are not game-prefixed. */
 export function clanGameFromLocation(): ClanGameTitle {
-  if (typeof window === "undefined") return "LOL";
+  if (typeof window === "undefined") return "PUBG";
 
   const pathGame = window.location.pathname.split("/")[1]?.toLowerCase();
   const queryGame = new URLSearchParams(window.location.search)
@@ -16,8 +16,8 @@ export function clanGameFromLocation(): ClanGameTitle {
     ?.toLowerCase();
   const selectedGame = queryGame || pathGame;
 
+  // 롤은 이 서비스에 없다 — `?game=lol` 이어도 배그 클랜을 본다
   if (selectedGame === "pubg") return "PUBG";
-  if (selectedGame === "lol") return "LOL";
   return lastGameOrDefault();
 }
 
@@ -41,10 +41,11 @@ export function useClanGame(): ClanGameTitle {
 
   // 하이드레이션이 끝난 뒤에만 저장소를 읽는다(효과에서 setState 하지 않고 그릴 때 읽기)
   const isClient = useIsClient();
-  const remembered: ClanGameTitle =
-    isClient && lastGameOrDefault() === "PUBG" ? "PUBG" : "LOL";
+  // 켜진 게임이 배그 하나라 기억된 값도 배그뿐이다. 서버 렌더와 첫 렌더가 같은
+  // 값이어야 하이드레이션이 어긋나지 않으므로 isClient 분기는 그대로 둔다.
+  const remembered: ClanGameTitle = isClient ? lastGameOrDefault() : "PUBG";
 
+  // `?game=lol` 은 따르지 않는다 (롤은 이 서비스에 없다)
   if (param === "pubg") return "PUBG";
-  if (param === "lol") return "LOL";
   return remembered;
 }

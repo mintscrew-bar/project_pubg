@@ -61,7 +61,7 @@ import { useGamePrefix, useNavigationGame } from "@/hooks/useCurrentGame";
 import {
   DEFAULT_GAME,
   GAMES,
-  GAME_TITLES,
+  enabledGames,
   gameFromSlug,
   type GameTitle,
 } from "@nexus/types";
@@ -306,10 +306,12 @@ export default function UserProfilePage() {
    * 탭이 하나면 아예 안 그리므로 화면에는 롤 구획만 보인다.
    */
   const availableGames = useMemo<GameTitle[]>(() => {
-    if (isOwnProfile) return [...GAME_TITLES];
+    // 꺼진 게임(롤)은 탭에 올리지 않는다 — 이 서비스는 배그 전용이다
+    const open = enabledGames().map((game) => game.title);
+    if (isOwnProfile) return open;
     const linked = profile?.linkedGames;
     if (!linked) return [DEFAULT_GAME];
-    const games = GAME_TITLES.filter((title) => linked[title]);
+    const games = open.filter((title) => linked[title]);
     return games.length > 0 ? games : [DEFAULT_GAME];
   }, [isOwnProfile, profile?.linkedGames]);
   // 사용자가 누른 탭(없으면 null). 실제로 보일 탭은 아래에서 계산한다
@@ -636,7 +638,7 @@ export default function UserProfilePage() {
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {nexusRanking?.globalRank ? (
               <Link
-                href={`/lol/ranking?q=${encodeURIComponent(profile.username)}`}
+                href={`/pubg/ranking?q=${encodeURIComponent(profile.username)}`}
                 title={`내전 ${nexusRanking.totalGames}전 ${nexusRanking.wins}승 ${nexusRanking.losses}패 · 랭킹에서 보기`}
                 className="inline-flex items-center gap-1 rounded-md bg-accent-gold/15 px-1.5 py-0.5 text-[11px] font-black text-accent-gold hover:bg-accent-gold/25"
               >

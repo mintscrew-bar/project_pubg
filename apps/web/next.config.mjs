@@ -254,7 +254,8 @@ const nextConfig = {
   async redirects() {
     // 게임별 화면이 `/lol/*` 아래로 옮겨졌다(배그 확장). 옮기기 전 링크가
     // 검색 색인·디스코드 공지·북마크에 이미 퍼져 있어 리다이렉트 없이 배포하면
-    // 그 링크가 전부 404 가 된다. 게임을 특정할 수 없는 옛 경로는 기본 게임(롤)으로 보낸다.
+    // 그 링크가 전부 404 가 된다. 게임을 특정할 수 없는 옛 경로는 기본 게임(배그)으로 보낸다.
+    // 이 서비스는 배그 전용이다 — `/lol/...` 는 넘기지 않고 404 로 둔다.
     const MOVED_TO_GAME = [
       "matches",
       "ranking",
@@ -265,10 +266,10 @@ const nextConfig = {
       "role-selection",
     ];
     const gameRedirects = MOVED_TO_GAME.flatMap((path) => [
-      { source: `/${path}`, destination: `/lol/${path}`, permanent: true },
+      { source: `/${path}`, destination: `/pubg/${path}`, permanent: true },
       {
         source: `/${path}/:rest*`,
-        destination: `/lol/${path}/:rest*`,
+        destination: `/pubg/${path}/:rest*`,
         permanent: true,
       },
     ]);
@@ -284,28 +285,28 @@ const nextConfig = {
       },
       {
         source: "/profile/:id",
-        destination: "/users/:id?game=lol",
+        destination: "/users/:id?game=pubg",
         permanent: false,
       },
       {
-        source: "/:game(lol|pubg)/profile/:id",
+        source: "/:game(pubg)/profile/:id",
         destination: "/users/:id?game=:game",
         permanent: false,
       },
       {
-        source: "/:game(lol|pubg)/profile",
+        source: "/:game(pubg)/profile",
         destination: "/me?game=:game",
         permanent: false,
       },
       ...gameRedirects,
       {
         source: "/lab",
-        destination: "/lol/matches",
+        destination: "/pubg/matches",
         permanent: false,
       },
       {
         source: "/lab/:path*",
-        destination: "/lol/matches",
+        destination: "/pubg/matches",
         permanent: false,
       },
     ];

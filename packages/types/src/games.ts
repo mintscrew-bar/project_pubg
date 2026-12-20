@@ -85,7 +85,10 @@ const LOL: GameDefinition = {
   resultShape: "BRACKET",
   // 정원이 덜 차도 대진표는 만들어진다. 테스트 로비를 막을 이유가 없다.
   requiresFullRoomForTeams: false,
-  enabled: true,
+  // 2026-12-20 이 저장소(project_pubg)는 넥서스에서 갈라져 나온 배그 전용 서비스다.
+  // 롤은 넥서스(project_nexus)에 남았다. 꺼진 게임의 화면(`/lol/...`)은 404 다.
+  // 정의 자체와 롤 전용 코드는 다음 단계에서 지운다.
+  enabled: false,
   comingSoonSections: [],
 };
 
@@ -115,17 +118,31 @@ const PUBG: GameDefinition = {
 
 export const GAMES: Record<GameTitle, GameDefinition> = { LOL, PUBG };
 
-/** 기본 게임. 게임을 특정할 수 없는 경로에서 이 값으로 떨어진다. */
-export const DEFAULT_GAME: GameTitle = "LOL";
+/**
+ * 기본 게임. 게임을 특정할 수 없는 경로에서 이 값으로 떨어진다.
+ *
+ * 이 서비스에서 켜진 게임은 배그 하나다. 기본값이 꺼진 롤이면 게임을 못 박지 않은
+ * 링크(헤더 메뉴, 404 화면의 돌아가기, 옛 `/tournaments` 주소)가 전부 `/lol/...`
+ * 로 가서 404 를 만난다.
+ */
+export const DEFAULT_GAME: GameTitle = "PUBG";
 
 export function getGame(title: GameTitle): GameDefinition {
   return GAMES[title];
 }
 
-/** URL 프리픽스(`lol`, `pubg`)로 게임을 찾는다. 모르는 값이면 null. */
+/**
+ * URL 프리픽스(`pubg`)로 게임을 찾는다. 모르는 값이면 null.
+ *
+ * 꺼진 게임(`enabled: false`)도 null 이다 — 롤은 이 서비스에 없으므로, 옛 링크
+ * (`/lol/...`, `?game=lol`)가 롤 화면·롤 테마·롤 게시판 요청을 고르지 않고
+ * 모르는 게임과 똑같이 404·기본 게임으로 떨어져야 한다.
+ */
 export function gameFromSlug(slug: string | undefined | null): GameTitle | null {
   if (!slug) return null;
-  const found = GAME_TITLES.find((title) => GAMES[title].slug === slug);
+  const found = GAME_TITLES.find(
+    (title) => GAMES[title].slug === slug && GAMES[title].enabled,
+  );
   return found ?? null;
 }
 
