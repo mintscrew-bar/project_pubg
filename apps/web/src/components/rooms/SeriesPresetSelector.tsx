@@ -1,10 +1,7 @@
 "use client";
 
 import { Swords } from "lucide-react";
-import {
-  getSeriesPresetsForTeamCount,
-  type SeriesPreset,
-} from "@nexus/types";
+import { getSeriesPresetsForTeamCount, type SeriesPreset } from "@nexus/types";
 
 /** 게임당 평균 소요 시간(시간). 예상 시간 표시에만 쓴다. */
 const HOURS_PER_GAME = 0.5;
@@ -34,11 +31,14 @@ export function SeriesPresetSelector({
   value,
   onChange,
   disabled = false,
+  wide = false,
 }: {
   teamCount: number;
   value: SeriesPreset;
   onChange: (preset: SeriesPreset) => void;
   disabled?: boolean;
+  /** 넓은 자리(방 만들기 창)에서는 세 칸으로 편다 — 기본은 두 칸 */
+  wide?: boolean;
 }) {
   const presets = getSeriesPresetsForTeamCount(teamCount);
 
@@ -50,7 +50,13 @@ export function SeriesPresetSelector({
         <Swords className="mr-2 inline h-4 w-4" />
         경기 방식
       </label>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div
+        className={
+          wide
+            ? "grid grid-cols-1 gap-2 sm:grid-cols-3"
+            : "grid grid-cols-1 gap-2 sm:grid-cols-2"
+        }
+      >
         {presets.map((preset) => {
           const selected = preset.key === value;
           return (

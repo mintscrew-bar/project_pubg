@@ -248,9 +248,10 @@ export default function TournamentsPage({
         <Modal
           isOpen={isCreatingRoom}
           onClose={() => setIsCreatingRoom(false)}
-          title="새 내전 방 생성"
-          // 설정을 좌우 두 칸으로 펴려면 md(448px)로는 좁다.
+          title="새 내전 방"
+          // 세 단계로 나눈 폼 — 한 단계의 칸들이 편하게 들어가는 폭(760px)
           size="full"
+          className="max-w-[760px]"
         >
           <RoomCreationForm
             gameTitle={gameTitle}
