@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_GAME, GAMES } from "@nexus/types";
 import { Coins, ScrollText, Users } from "lucide-react";
 import { Card } from "@/components/ui";
 import { Avatar } from "@/components/ui";
@@ -36,16 +37,21 @@ const userIdOf = (value: any) => value?.id ?? value?.userId;
 export function BroadcastTeamSummary({
   teams,
   auctionState,
+  teamSize = GAMES[DEFAULT_GAME].teamSize,
 }: {
   teams: any[];
   auctionState: any;
+  /** 한 팀의 정원(배그 4인 스쿼드) */
+  teamSize?: number;
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="mb-2 flex h-10 shrink-0 items-center justify-between rounded-lg border border-bg-tertiary bg-bg-secondary px-3">
         <div className="flex items-center gap-1.5">
           <Users className="h-3.5 w-3.5 text-accent-primary" />
-          <span className="text-sm font-semibold text-text-primary">팀 요약</span>
+          <span className="text-sm font-semibold text-text-primary">
+            팀 요약
+          </span>
         </div>
         <span className="rounded bg-bg-elevated px-1.5 py-0.5 text-[10px] font-bold text-text-tertiary">
           {teams.length}
@@ -59,11 +65,12 @@ export function BroadcastTeamSummary({
           const captain = members.find(
             (m: any) => userIdOf(m) === team.captainId,
           );
-          const captainName = captain?.username ?? team.captainName ?? team.name;
+          const captainName =
+            captain?.username ?? team.captainName ?? team.name;
           const isCurrentBidder =
             auctionState?.currentHighestBidder === team.id ||
             auctionState?.currentHighestBidder === team.captainId;
-          const isFull = members.length >= 5;
+          const isFull = members.length >= teamSize;
 
           return (
             <Card
@@ -115,7 +122,7 @@ export function BroadcastTeamSummary({
                     )}
                   </div>
                   <p className="truncate text-[11px] text-text-tertiary">
-                    {team.name} · {members.length}/5
+                    {team.name} · {members.length}/{teamSize}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -129,13 +136,18 @@ export function BroadcastTeamSummary({
                     {budget.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-text-muted">
-                    {isFull ? "만석" : `${5 - members.length}자리`}
+                    {isFull ? "만석" : `${teamSize - members.length}자리`}
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-5 gap-1 p-2">
-                {Array.from({ length: 5 }).map((_, idx) => {
+              <div
+                className="grid gap-1 p-2"
+                style={{
+                  gridTemplateColumns: `repeat(${teamSize}, minmax(0, 1fr))`,
+                }}
+              >
+                {Array.from({ length: teamSize }).map((_, idx) => {
                   const member = members[idx];
                   if (!member) {
                     return (
@@ -216,7 +228,9 @@ export function BroadcastRemainingPlayers({
   className?: string;
 }) {
   return (
-    <Card className={cn("flex min-h-0 flex-col overflow-hidden p-0", className)}>
+    <Card
+      className={cn("flex min-h-0 flex-col overflow-hidden p-0", className)}
+    >
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-bg-tertiary/70 bg-bg-tertiary/20 px-3">
         <Users className="h-3.5 w-3.5 text-accent-primary" />
         <span className="flex-1 text-sm font-semibold text-text-primary">
@@ -335,7 +349,10 @@ export function BroadcastBidHistory({
         ) : (
           entries.map((entry, idx) =>
             entry.isSeparator ? (
-              <div key={`${entry.playerLabel}-${idx}`} className="flex items-center gap-2 py-1">
+              <div
+                key={`${entry.playerLabel}-${idx}`}
+                className="flex items-center gap-2 py-1"
+              >
                 <div className="h-px flex-1 bg-bg-tertiary" />
                 <span className="rounded bg-accent-primary/10 px-2 py-0.5 text-[10px] font-bold text-accent-primary">
                   {entry.playerLabel}

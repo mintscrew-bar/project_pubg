@@ -6,6 +6,7 @@
  * 경매 페이지(page.tsx)와 레이아웃 미리보기(/dev/auction-layout)가 같은 컴포넌트를
  * 쓰도록 페이지 파일에서 분리했다. Next 페이지 파일은 default 외 export 를 둘 수 없다.
  */
+import { DEFAULT_GAME, GAMES } from "@nexus/types";
 import Image from "next/image";
 import React, { useRef, useState, useCallback } from "react";
 import {
@@ -311,15 +312,18 @@ export function BidLog({
   );
 }
 
-/** 방송/운영용 팀 요약 패널 — 팀장, 예산, 5인 슬롯을 압축 표시 */
+/** 방송/운영용 팀 요약 패널 — 팀장, 예산, 팀 정원만큼의 슬롯을 압축 표시 */
 export function TeamSummaryPanel({
   teams,
   currentUserId,
   auctionState,
+  teamSize = GAMES[DEFAULT_GAME].teamSize,
 }: {
   teams: any[];
   currentUserId?: string;
   auctionState: any;
+  /** 한 팀의 정원(배그 4인 스쿼드). 5로 박아 두면 빈 칸이 하나 더 보이고 만석 표시도 어긋난다. */
+  teamSize?: number;
 }) {
   const [hoveredPlayer, setHoveredPlayer] = useState<{
     userId: string;
@@ -376,7 +380,7 @@ export function TeamSummaryPanel({
           const isCurrentBidder =
             auctionState?.currentHighestBidder === team.id ||
             auctionState?.currentHighestBidder === team.captainId;
-          const isFull = members.length >= 5;
+          const isFull = members.length >= teamSize;
 
           return (
             <Card
@@ -442,7 +446,7 @@ export function TeamSummaryPanel({
                     )}
                   </div>
                   <p className="truncate text-[11px] text-text-tertiary">
-                    {team.name} · {members.length}/5
+                    {team.name} · {members.length}/{teamSize}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -456,13 +460,18 @@ export function TeamSummaryPanel({
                     {budget.toLocaleString()}
                   </div>
                   <p className="text-[10px] text-text-muted">
-                    {isFull ? "만석" : `${5 - members.length}자리`}
+                    {isFull ? "만석" : `${teamSize - members.length}자리`}
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-5 gap-1 p-2">
-                {Array.from({ length: 5 }).map((_, idx) => {
+              <div
+                className="grid gap-1 p-2"
+                style={{
+                  gridTemplateColumns: `repeat(${teamSize}, minmax(0, 1fr))`,
+                }}
+              >
+                {Array.from({ length: teamSize }).map((_, idx) => {
                   const member = members[idx];
                   if (!member) {
                     return (

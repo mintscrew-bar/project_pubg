@@ -549,8 +549,8 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
             const isHighest =
               team.id === auctionState.currentHighestBidder ||
               team.captainId === auctionState.currentHighestBidder;
-            // 팀장 포함 5명이면 만석 — 더 이상 입찰에 참여할 수 없음을 시각적으로 표시
-            const isFull = (team.members?.length ?? 0) >= 5;
+            // 팀장 포함 정원이 차면 만석 — 더 이상 입찰에 참여할 수 없음을 시각적으로 표시
+            const isFull = (team.members?.length ?? 0) >= teamSize;
             return (
               <div
                 key={team.id}
@@ -603,7 +603,7 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                       {budget.toLocaleString()}
                     </span>
                     <span className="text-text-muted">
-                      ({team.members?.length ?? 0}/5)
+                      ({team.members?.length ?? 0}/{teamSize})
                     </span>
                   </>
                 )}
@@ -1004,7 +1004,7 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                     </span>
                   ) : (
                     <span className="text-xs text-text-muted">
-                      ({members.length}/5)
+                      ({members.length}/{teamSize})
                     </span>
                   )}
                   <div className="ml-auto flex items-center gap-1.5">

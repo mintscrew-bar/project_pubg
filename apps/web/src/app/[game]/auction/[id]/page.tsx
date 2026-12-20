@@ -1097,6 +1097,7 @@ export default function AuctionRoomPage() {
               teams={sortedTeamsForLayout}
               currentUserId={user?.id}
               auctionState={auctionState}
+              teamSize={GAMES[game].teamSize}
             />
           }
           chat={
