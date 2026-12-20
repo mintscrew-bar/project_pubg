@@ -1,6 +1,6 @@
 {
   "name": "@nexus/web",
-  "version": "1.122.6",
+  "version": "1.122.7",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
