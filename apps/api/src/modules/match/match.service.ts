@@ -806,8 +806,6 @@ export class MatchService {
       select: {
         id: true,
         roomId: true,
-        // 기록과 입력된 승패를 대조한 결과(고쳤음·불일치) — 경기 창이 알려 준다
-        resultCheck: true,
         round: true,
         matchNumber: true,
         bracketRound: true,
