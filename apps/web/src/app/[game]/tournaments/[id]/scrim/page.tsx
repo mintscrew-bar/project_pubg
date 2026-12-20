@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ScrimProgressChart } from "./_components/ScrimProgressChart";
 import {
   KillMatchGameSheet,
+  KillMatchLeader,
   KillMatchRaceTrack,
   isRowResult,
 } from "./_components/KillMatchRaceTrack";
@@ -699,7 +700,15 @@ export default function ScrimPage() {
         )}
 
         {!scrim.ready && <FinalResultSummary scrim={scrim} />}
-        {!scrim.ready && <ScrimStatStrip scrim={scrim} sharp={isKillMatch} />}
+        {/* 킬내기는 요약 타일 대신 지금 1위를 보여준다. 확정 뒤에는 위의 최종 결과가 그 역할을 한다. */}
+        {!scrim.ready && isKillMatch && scrim.status !== "COMPLETED" && (
+          <KillMatchLeader
+            leaderboard={scrim.leaderboard}
+            targetScore={scrim.targetScore ?? null}
+            goal={scrim.goal ?? null}
+          />
+        )}
+        {!scrim.ready && !isKillMatch && <ScrimStatStrip scrim={scrim} />}
         {/* 킬내기는 팀마다 다른 판을 돌아 라운드 축이 없다. 꺾은선 대신
             "목표까지 누가 얼마나 왔나"를 보여주는 트랙을 표보다 먼저 둔다. */}
         {!scrim.ready && isKillMatch && (
@@ -1245,14 +1254,7 @@ const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
  * 리더보드는 팀마다 한 줄이라 "이번 판 최다 킬은 누구였지" 같은 질문은
  * 열을 훑어야 답이 나온다. 많이 묻는 네 가지를 숫자 하나씩으로 먼저 보여준다.
  */
-function ScrimStatStrip({
-  scrim,
-  sharp = false,
-}: {
-  scrim: Scrim;
-  /** 킬내기 화면: 각진 보더리스 타일에 숫자와 팀 이름을 한 줄로 (높이를 줄인다) */
-  sharp?: boolean;
-}) {
+function ScrimStatStrip({ scrim }: { scrim: Scrim }) {
   const done = scrim.rounds.filter((round) => round.status === "COMPLETED");
   if (done.length === 0 || scrim.leaderboard.length === 0) return null;
 
@@ -1277,8 +1279,8 @@ function ScrimStatStrip({
 
   const tiles: { label: string; value: string; sub: string }[] = [
     {
-      label: sharp ? "총 매치" : "진행한 판",
-      value: sharp ? `${done.length}매치` : `${done.length}판`,
+      label: "진행한 판",
+      value: `${done.length}판`,
       sub: `전체 ${totalKills}킬`,
     },
     {
@@ -1287,7 +1289,7 @@ function ScrimStatStrip({
       sub: mostKills.teamName,
     },
     {
-      label: sharp ? "최고 매치" : "한 판 최고 점수",
+      label: "한 판 최고 점수",
       value: bestGame ? `${bestGame.points}점` : "–",
       // 킬내기는 기록 번호가 라운드가 아니라서 팀 이름만 적는다
       sub: bestGame
@@ -1302,30 +1304,6 @@ function ScrimStatStrip({
       sub: mostWins.wins > 0 ? mostWins.teamName : "아직 1위 기록 없음",
     },
   ];
-
-  if (sharp)
-    return (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        {tiles.map((tile) => (
-          <div
-            key={tile.label}
-            className="m-no-bleed min-w-0 rounded-none bg-bg-secondary px-3 py-2.5 sm:px-4"
-          >
-            <p className="whitespace-nowrap text-[11px] text-text-tertiary">
-              {tile.label}
-            </p>
-            <p className="flex items-baseline gap-2">
-              <span className="whitespace-nowrap text-lg font-black tabular-nums text-text-primary sm:text-xl">
-                {tile.value}
-              </span>
-              <span className="min-w-0 truncate text-xs text-text-secondary">
-                {tile.sub.replace(/\s*팀$/, "")}
-              </span>
-            </p>
-          </div>
-        ))}
-      </div>
-    );
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">

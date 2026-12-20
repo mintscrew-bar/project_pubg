@@ -147,6 +147,84 @@ function SectionHead({ title, note }: { title: string; note?: string }) {
   );
 }
 
+/**
+ * 지금 1위 — 화면을 열자마자 "누가 이기고 있나"가 보이게 맨 위에 둔다.
+ *
+ * 예전엔 이 자리에 요약 타일 네 개(총 매치·최다 킬·최고 매치·최다 치킨)가 있었는데,
+ * 세 개는 팀 스탯에 이미 있는 숫자였다. 킬내기에서 제일 궁금한 건 지금 선두다.
+ */
+export function KillMatchLeader({
+  leaderboard,
+  targetScore,
+  goal,
+}: {
+  leaderboard: ScrimLeaderboardRow[];
+  targetScore: number | null;
+  goal: RaceGoal;
+}) {
+  const leader = leaderboard[0];
+  // 기록이 하나도 없으면 1위라고 부를 팀이 없다
+  if (
+    !leader ||
+    leaderboard.every((row) => row.roundPoints.every((p) => p === null))
+  )
+    return null;
+
+  const color = teamColorOf(leaderboard)(leader);
+  const label = shortName(leader.teamName);
+  const tied = leaderboard.filter(
+    (row) => row.totalPoints === leader.totalPoints,
+  ).length;
+  const second = leaderboard[1];
+  const games = leader.roundPoints.filter((p) => p !== null).length;
+  const reached =
+    !!goal || (!!targetScore && leader.totalPoints >= targetScore);
+
+  return (
+    <div className="m-no-bleed flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-none bg-bg-secondary px-3 py-3 sm:px-5 sm:py-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          aria-hidden
+          className="grid h-11 w-11 shrink-0 place-items-center text-xl font-black text-[#0c0c0c] sm:h-12 sm:w-12"
+          style={{ background: color }}
+        >
+          {[...label][0]?.toUpperCase() ?? "?"}
+        </span>
+        <div className="min-w-0">
+          <p className="whitespace-nowrap text-xs font-bold text-accent-primary">
+            {reached ? "승리" : tied > 1 ? `공동 1위 · ${tied}팀` : "현재 1위"}
+          </p>
+          <p className="truncate text-xl font-black text-text-primary sm:text-2xl">
+            {label}
+          </p>
+          <p className="break-keep text-xs text-text-secondary">
+            {games}매치 · {leader.totalKills}킬 {leader.totalDeaths}데스
+            {leader.wins > 0 && ` · 치킨 ${leader.wins}회`}
+          </p>
+        </div>
+      </div>
+      <div className="ml-auto text-right">
+        <p className="whitespace-nowrap text-3xl font-black leading-none tabular-nums text-text-primary sm:text-4xl">
+          {leader.totalPoints}
+          <span className="ml-0.5 text-base font-bold text-text-secondary">
+            점
+          </span>
+        </p>
+        <p className="mt-1 whitespace-nowrap text-xs text-text-secondary">
+          {/* 목표가 있으면 남은 점수, 그리고 2위와의 차이 */}
+          {targetScore &&
+            (reached
+              ? `목표 ${targetScore}점 달성`
+              : `목표까지 ${targetScore - leader.totalPoints}점`)}
+          {second &&
+            tied === 1 &&
+            `${targetScore ? " · " : ""}2위와 ${leader.totalPoints - second.totalPoints}점 차`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function KillMatchRaceTrack({
   leaderboard,
   rounds,
