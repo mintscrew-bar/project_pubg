@@ -3,6 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { enabledGames, type GameTitle } from "@nexus/types";
+
+/**
+ * 이 서비스가 받는 방송 게임만 남긴다. 넥서스에서 갈라져 나와 기본값·옛 프로필에
+ * LOL 이 남아 있으면, 화면엔 배그 체크박스만 보이는데 숨은 LOL 이 같이 저장 요청으로
+ * 가서 서버가 「유효한 방송 게임을 선택해주세요」로 막았다. 비면 첫 게임(배그)으로.
+ */
+function activeGames(games?: GameTitle[] | null): GameTitle[] {
+  const allowed = enabledGames().map((game) => game.title);
+  const kept = (games ?? []).filter((game) => allowed.includes(game));
+  return kept.length ? kept : allowed.slice(0, 1);
+}
 import {
   ExternalLink,
   Loader2,
@@ -83,7 +94,7 @@ export function StreamerSettingsSection() {
       addToast("방송 설정을 불러오지 못했습니다.", "error");
   }, [streamerQuery.isError, addToast]);
   const [saving, setSaving] = useState(false);
-  const [games, setGames] = useState<GameTitle[]>(["LOL"]);
+  const [games, setGames] = useState<GameTitle[]>(() => activeGames());
   const [platform, setPlatform] = useState<StreamerPlatform>("CHZZK");
   const [channelUrl, setChannelUrl] = useState("");
   const [channelName, setChannelName] = useState("");
@@ -224,7 +235,7 @@ export function StreamerSettingsSection() {
     profile: StreamerProfile,
     game: GameTitle,
   ) => {
-    const current = profile.games ?? ["LOL"];
+    const current = activeGames(profile.games);
     const next = current.includes(game)
       ? current.filter((item) => item !== game)
       : [...current, game];
@@ -391,7 +402,7 @@ export function StreamerSettingsSection() {
                     >
                       <input
                         type="checkbox"
-                        checked={(profile.games ?? ["LOL"]).includes(
+                        checked={activeGames(profile.games).includes(
                           game.title,
                         )}
                         disabled={saving}

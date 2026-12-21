@@ -129,7 +129,8 @@ export class ChzzkOAuthService {
         create: {
           userId,
           platform: StreamerPlatform.CHZZK,
-          ...(games ? { games } : {}),
+          // 게임을 안 넘겼으면 배그로 — DB 기본값(LOL)은 넥서스 시절 것이다
+          games: games ?? [GameTitle.PUBG],
           channelUrl: `https://chzzk.naver.com/${channel.channelId}`,
           channelId: channel.channelId,
           channelName: channel.channelName,

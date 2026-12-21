@@ -518,7 +518,8 @@ export class UserService {
         platform: data.platform,
         channelUrl,
         channelName,
-        games: data.games ?? [GameTitle.LOL],
+        // 배그 전용 서비스 — 게임을 안 고르면 배그로 둔다(DB 기본값은 넥서스 시절 LOL)
+        games: data.games ?? [GameTitle.PUBG],
         isActive: true,
       },
       update: {
