@@ -619,8 +619,12 @@ export default function BroadcastPage() {
     <RoomScene snapshot={snapshot} />
   );
 
-  const sceneOverlay = killMatch ? (
-    // 킬내기는 하단바를 쓰지 않는다(HUD 가 게임 화면을 덜 가리게). 공지만 띄운다
+  // 킬내기 진행 중(HUD)에는 왼쪽 패널만 — 공지·선수 카드도 띄우지 않는다
+  const hudOnly =
+    killMatchView === "hud" &&
+    (killMatch?.mode ?? "KILL_MATCH") === "KILL_MATCH";
+  const sceneOverlay = hudOnly ? null : killMatch ? (
+    // 배그 방은 하단바를 쓰지 않는다(게임 화면을 덜 가리게). 공지만 띄운다
     <BroadcastAnnouncement text={snapshot?.broadcast?.announcement} />
   ) : rpsActive ||
     draftActive ||
@@ -641,7 +645,7 @@ export default function BroadcastPage() {
   const persistent = (
     <>
       {sceneOverlay}
-      {spotlight && token && (
+      {spotlight && token && !hudOnly && (
         <div className="absolute bottom-20 left-1/2 z-30 w-[1560px] -translate-x-1/2">
           <PlayerSpotlightCard
             key={spotlight.at}

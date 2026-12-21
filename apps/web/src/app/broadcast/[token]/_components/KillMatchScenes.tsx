@@ -115,6 +115,14 @@ export function killMatchViewOf(
   roomStatus?: string,
 ): KillMatchView {
   const scrim = km.scrim;
+  // 킬내기는 시작하면 끝날 때까지 게임 위 왼쪽 패널(HUD)만 — 조작 패널에서 휴식·결과 등을
+  // 골라도 바꾸지 않는다(사용자 결정 2026-12-21). 경기 화면을 가리지 않는 게 먼저다.
+  if (
+    (km.mode ?? "KILL_MATCH") === "KILL_MATCH" &&
+    scrim?.status === "IN_PROGRESS"
+  ) {
+    return "hud";
+  }
   // 팀 구성 중 — 경매·스네이크 드래프트는 실시간 화면으로
   if (controlScene === "auction" && km.teamMode === "AUCTION") return "auction";
   if (controlScene === "auto" || controlScene === "control") {
