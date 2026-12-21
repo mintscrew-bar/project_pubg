@@ -99,6 +99,7 @@ describe("자동 확정", () => {
     const tx: any = {
       scrim: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       room: { update: jest.fn() },
+      scrimRound: { deleteMany: jest.fn() },
     };
     const db: any = {
       scrim: {
@@ -132,6 +133,10 @@ describe("자동 확정", () => {
     expect(tx.room.update).toHaveBeenCalledWith({
       where: { id: "room" },
       data: { status: "COMPLETED" },
+    });
+    // PUBG 로 확인되지 않은 수기 결과는 확정 때 빠진다
+    expect(tx.scrimRound.deleteMany).toHaveBeenCalledWith({
+      where: { scrimId: "s", resultSource: "PROVISIONAL" },
     });
   });
 

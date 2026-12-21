@@ -490,6 +490,18 @@ export default function ScrimPage() {
    * 형식이라 다음 라운드라는 개념이 없다 — 판마다 기록이 쌓이고 총점만 본다.
    */
   const isTimed = !!scrim.cutoffAt;
+  // 내가 속한 팀 — 수기 결과는 자기 팀 것만 적고 지운다(방장은 모든 팀)
+  const myTeamId =
+    (
+      teams as {
+        id: string;
+        members?: { userId?: string; user?: { id?: string } }[];
+      }[]
+    ).find((team) =>
+      team.members?.some(
+        (member) => !!user && (member.userId ?? member.user?.id) === user.id,
+      ),
+    )?.id ?? null;
   // 내가 팀장인 팀 — 제한시간 뒤 「마지막 판 끝남」을 누를 수 있다
   const myCaptainTeamId =
     (teams as { id: string; captainId?: string | null }[]).find(
@@ -699,6 +711,19 @@ export default function ScrimPage() {
         {/* 킬내기는 현황 장 맨 위 카드가 최종 결과를 보여주므로 시상대를 겹쳐 띄우지 않는다 */}
         {!scrim.ready && !isTimed && <FinalResultSummary scrim={scrim} />}
         {/* 킬내기: 현황·팀원 기록·매치 기록·점수 추이를 좌우로 넘기는 화면 */}
+        {/* 판 끝나자마자 수기 입력 — PUBG 기록(10~15분 뒤)이 오면 그 값으로 바뀐다 */}
+        {!scrim.ready &&
+          isTimed &&
+          scrim.status === "IN_PROGRESS" &&
+          (myTeamId || isHost) && (
+            <ProvisionalEntry
+              roomId={roomId}
+              teams={teams}
+              myTeamId={myTeamId}
+              isHost={isHost}
+              onSaved={load}
+            />
+          )}
         {/* 제한시간 뒤 팀장에게만 — 「마지막 판 끝남」 */}
         {!scrim.ready &&
           isTimed &&
@@ -728,6 +753,29 @@ export default function ScrimPage() {
             winRule={winRule}
             collectorEnabled={collectorEnabled}
             canEdit={isHost && scrim.status !== "COMPLETED"}
+            onRemoveProvisional={
+              scrim.status === "IN_PROGRESS"
+                ? async (teamId, roundNumber) => {
+                    if (!isHost && teamId !== myTeamId) {
+                      addToast(
+                        "자기 팀 수기 결과만 지울 수 있습니다.",
+                        "error",
+                      );
+                      return;
+                    }
+                    if (!window.confirm("이 수기 결과를 지울까요?")) return;
+                    try {
+                      await scrimApi.removeProvisional(roomId, roundNumber);
+                      await load();
+                    } catch (err: any) {
+                      addToast(
+                        err?.response?.data?.message || "지우지 못했습니다.",
+                        "error",
+                      );
+                    }
+                  }
+                : undefined
+            }
             editingRound={editingRound}
             onEditRound={setEditingRound}
             renderEditor={(roundNumber) => {
@@ -1962,5 +2010,145 @@ function ResultReturnCountdown({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * 킬내기 수기 결과 입력 — 판이 끝나자마자 순위·킬·사망을 적는다.
+ *
+ * PUBG 공개 API 는 판이 끝나고 10~15분 뒤에야 기록을 줘서, 그동안 점수가 멈춰
+ * 보였다. 적은 값은 「수기 · 확인 대기」로 바로 점수에 오르고, PUBG 기록이 들어오면
+ * 그 값으로 바뀐다. 끝까지 확인되지 않은 수기 결과는 확정 때 빠지고, 목표 선착·동점
+ * 판정에는 쓰지 않는다(PUBG 기록 시각으로만 가린다).
+ */
+function ProvisionalEntry({
+  roomId,
+  teams,
+  myTeamId,
+  isHost,
+  onSaved,
+}: {
+  roomId: string;
+  teams: { id: string; name: string }[];
+  myTeamId: string | null;
+  isHost: boolean;
+  onSaved: () => Promise<unknown> | void;
+}) {
+  const { addToast } = useToast();
+  const [teamId, setTeamId] = useState(myTeamId ?? teams[0]?.id ?? "");
+  const [placement, setPlacement] = useState("");
+  const [kills, setKills] = useState("");
+  const [deaths, setDeaths] = useState("0");
+  const [saving, setSaving] = useState(false);
+  const valid =
+    /^\d+$/.test(placement) &&
+    Number(placement) >= 1 &&
+    Number(placement) <= 100 &&
+    /^\d+$/.test(kills) &&
+    Number(kills) <= 100;
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!valid) return;
+    setSaving(true);
+    try {
+      await scrimApi.addProvisional(roomId, {
+        // 방장이 다른 팀을 고른 경우만 팀을 보낸다 — 팀원은 서버가 내 팀으로 잡는다
+        ...(isHost && teamId !== myTeamId ? { teamId } : {}),
+        placement: Number(placement),
+        kills: Number(kills),
+        deaths: Number(deaths),
+      });
+      addToast(
+        "수기 결과를 올렸습니다. PUBG 기록이 오면 그 값으로 바뀝니다.",
+        "success",
+      );
+      setPlacement("");
+      setKills("");
+      setDeaths("0");
+      await onSaved();
+    } catch (err: any) {
+      addToast(err?.response?.data?.message || "올리지 못했습니다.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const field = "input h-10 w-full text-center tabular-nums sm:w-20";
+  return (
+    <form
+      onSubmit={submit}
+      className="m-keep-border flex flex-col gap-3 rounded-lg border border-bg-tertiary bg-bg-secondary p-4 lg:flex-row lg:items-end lg:justify-between"
+    >
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-text-primary">
+          방금 끝난 판 바로 올리기
+        </p>
+        <p className="mt-0.5 break-keep text-xs text-text-tertiary">
+          PUBG 기록은 10~15분 뒤에 들어옵니다. 먼저 적으면 점수에 바로 오르고,
+          기록이 오면 그 값으로 바뀝니다. 확인되지 않은 수기 결과는 확정 때
+          빠집니다.
+        </p>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-end">
+        {isHost && (
+          <label className="col-span-3 text-xs text-text-secondary sm:col-span-1">
+            팀
+            <select
+              value={teamId}
+              onChange={(e) => setTeamId(e.target.value)}
+              className="input mt-1 h-10 w-full sm:w-40"
+            >
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="text-xs text-text-secondary">
+          순위
+          <input
+            inputMode="numeric"
+            value={placement}
+            onChange={(e) => setPlacement(e.target.value.replace(/\D/g, ""))}
+            placeholder="#"
+            className={`mt-1 ${field}`}
+          />
+        </label>
+        <label className="text-xs text-text-secondary">
+          팀 킬
+          <input
+            inputMode="numeric"
+            value={kills}
+            onChange={(e) => setKills(e.target.value.replace(/\D/g, ""))}
+            placeholder="0"
+            className={`mt-1 ${field}`}
+          />
+        </label>
+        <label className="text-xs text-text-secondary">
+          사망
+          <select
+            value={deaths}
+            onChange={(e) => setDeaths(e.target.value)}
+            className={`mt-1 ${field}`}
+          >
+            {[0, 1, 2, 3, 4].map((n) => (
+              <option key={n} value={n}>
+                {n}명
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button
+          type="submit"
+          disabled={!valid || saving}
+          className="col-span-3 h-10 whitespace-nowrap sm:col-span-1"
+        >
+          올리기
+        </Button>
+      </div>
+    </form>
   );
 }

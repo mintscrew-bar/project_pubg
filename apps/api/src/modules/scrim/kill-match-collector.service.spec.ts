@@ -50,6 +50,9 @@ describe("시간제 킬내기 자동 집계", () => {
         findUnique: jest.fn().mockResolvedValue(null),
         aggregate: jest.fn().mockResolvedValue({ _max: { roundNumber: 0 } }),
         create: jest.fn(),
+        // 바꿀 수기 결과 — 기본은 없음
+        findFirst: jest.fn().mockResolvedValue(null),
+        delete: jest.fn(),
       },
     };
     db.$transaction = (fn: any) => fn(db);
@@ -180,6 +183,24 @@ describe("시간제 킬내기 자동 집계", () => {
       });
       await service.tick();
       expect(db.scrimRound.create).not.toHaveBeenCalled();
+    });
+  });
+  it("진짜 기록이 들어오면 그 팀이 판 시작 뒤 적은 수기 결과를 지운다", async () => {
+    const { service, db } = fixture(startsAt.toISOString());
+    db.scrimRound.findFirst.mockResolvedValue({ id: "prov-1" });
+    await service.tick();
+    expect(db.scrimRound.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          resultSource: "PROVISIONAL",
+          createdAt: { gte: startsAt },
+          results: { some: { teamId: "team" } },
+        }),
+        orderBy: { createdAt: "asc" },
+      }),
+    );
+    expect(db.scrimRound.delete).toHaveBeenCalledWith({
+      where: { id: "prov-1" },
     });
   });
   it("다른 참가자 목록에서 같은 경기 발견 시 중복 생성하지 않는다", async () => {
@@ -315,6 +336,9 @@ describe("사이클당 여러 콜", () => {
         findUnique: jest.fn().mockResolvedValue(null),
         aggregate: jest.fn().mockResolvedValue({ _max: { roundNumber: 0 } }),
         create: jest.fn(),
+        // 바꿀 수기 결과 — 기본은 없음
+        findFirst: jest.fn().mockResolvedValue(null),
+        delete: jest.fn(),
       },
     };
     db.$transaction = (fn: any) => fn(db);
@@ -444,7 +468,10 @@ describe("킬내기 확정과 자동 수집", () => {
         }),
         update: jest.fn(),
       },
-      scrimRound: { count: jest.fn().mockResolvedValue(2) },
+      scrimRound: {
+        count: jest.fn().mockResolvedValue(2),
+        deleteMany: jest.fn(),
+      },
       // 확정이 통과했을 때 이어지는 호출들 — 여기서 막히면 안 된다.
       scrim: {
         update: jest.fn(),

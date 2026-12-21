@@ -28,11 +28,16 @@ import { Interval } from "@nestjs/schedule";
 import { PrismaService } from "../prisma/prisma.service";
 import { isTestBotUser } from "../common/test-bot.util";
 import type { RoomProgressScrim } from "../discord/room-progress-panel";
-import { CreateScrimDto, SubmitRoundResultDto } from "./dto";
+import {
+  CreateScrimDto,
+  ProvisionalResultDto,
+  SubmitRoundResultDto,
+} from "./dto";
 import {
   COLLECT_GRACE_AFTER_CUTOFF_MS,
   type KillMatchCollectionState,
   killMatchFinalizeAt,
+  PROVISIONAL_SOURCE,
   TICK_MS,
 } from "./kill-match-collector.service";
 import { PubgApiService } from "../pubg/pubg-api.service";
@@ -414,6 +419,125 @@ export class ScrimService {
   }
 
   /**
+   * 킬내기 수기 결과 입력.
+   *
+   * PUBG 공개 API 는 판이 끝나고 10~15분 뒤에야 기록을 준다. 그동안 순위표·방송
+   * 패널이 멈춰 있지 않게, 팀원(또는 방장)이 적은 값을 「임시」 라운드로 먼저 올린다.
+   *  - 자동 수집이 그 팀의 진짜 기록을 가져오면 수기 라운드를 지우고 바꾼다
+   *  - 끝까지 확인되지 않은 수기 라운드는 확정 때 빠진다(거짓 입력 방지)
+   *  - 목표 선착·동점 판정에는 쓰지 않는다 — 끝난 시각(finishedAt)이 없어서
+   *    `findTargetReach` 가 건너뛴다. 판정은 PUBG 기록 시각으로만 한다
+   *    (사용자 결정 2026-12-21)
+   */
+  async addProvisionalResult(
+    userId: string,
+    roomId: string,
+    dto: ProvisionalResultDto,
+  ) {
+    const { room, scrim } = await this.findKillMatchForEntry(roomId);
+    const isHost = room.hostId === userId;
+    const myTeamId = room.teams.find((team) =>
+      team.members.some((member) => member.userId === userId),
+    )?.id;
+    const teamId = dto.teamId ?? myTeamId;
+    if (!teamId) throw new BadRequestException("팀을 골라주세요.");
+    // 팀원은 자기 팀만, 방장은 어느 팀이든
+    if (!isHost && teamId !== myTeamId) {
+      throw new ForbiddenException("자기 팀 결과만 입력할 수 있습니다.");
+    }
+    const team = room.teams.find((t) => t.id === teamId);
+    if (!team) throw new NotFoundException("팀을 찾을 수 없습니다.");
+
+    const rule = this.readPointRule(scrim.pointRule);
+    await this.prisma.$transaction(async (tx) => {
+      const last = await tx.scrimRound.aggregate({
+        where: { scrimId: scrim.id },
+        _max: { roundNumber: true },
+      });
+      await tx.scrimRound.create({
+        data: {
+          scrimId: scrim.id,
+          roundNumber: (last._max.roundNumber ?? 0) + 1,
+          endedAt: new Date(),
+          status: ScrimRoundStatus.COMPLETED,
+          resultSource: PROVISIONAL_SOURCE,
+          results: {
+            create: [
+              {
+                teamId,
+                teamName: team.name,
+                placement: dto.placement,
+                kills: dto.kills,
+                deaths: dto.deaths,
+                points: calculateScrimPoints(
+                  dto.placement,
+                  dto.kills,
+                  rule,
+                  dto.deaths,
+                ),
+                // finishedAt 은 비워 둔다 — 목표 선착·동점 판정에서 빠지게
+              },
+            ],
+          },
+        },
+      });
+    });
+    return this.getScrimByRoom(roomId);
+  }
+
+  /** 수기 결과 지우기 — 잘못 적었을 때. 그 팀 팀원이나 방장만 */
+  async removeProvisionalResult(
+    userId: string,
+    roomId: string,
+    roundNumber: number,
+  ) {
+    const { room, scrim } = await this.findKillMatchForEntry(roomId);
+    const round = await this.prisma.scrimRound.findUnique({
+      where: { scrimId_roundNumber: { scrimId: scrim.id, roundNumber } },
+      include: { results: { select: { teamId: true } } },
+    });
+    if (!round || round.resultSource !== PROVISIONAL_SOURCE) {
+      throw new NotFoundException("지울 수기 결과가 없습니다.");
+    }
+    const teamId = round.results[0]?.teamId;
+    const isMember = room.teams.some(
+      (team) =>
+        team.id === teamId &&
+        team.members.some((member) => member.userId === userId),
+    );
+    if (room.hostId !== userId && !isMember) {
+      throw new ForbiddenException("자기 팀 결과만 지울 수 있습니다.");
+    }
+    await this.prisma.scrimRound.delete({ where: { id: round.id } });
+    return this.getScrimByRoom(roomId);
+  }
+
+  /** 수기 입력을 받을 수 있는 킬내기인지 — 시간제(자동 수집)이고 확정 전 */
+  private async findKillMatchForEntry(roomId: string) {
+    const room = await this.prisma.room.findUnique({
+      where: { id: roomId },
+      include: {
+        scrim: true,
+        teams: {
+          select: {
+            id: true,
+            name: true,
+            members: { select: { userId: true } },
+          },
+        },
+      },
+    });
+    if (!room) throw new NotFoundException("방을 찾을 수 없습니다.");
+    const scrim = room.scrim;
+    if (!scrim?.cutoffAt || scrim.status !== ScrimStatus.IN_PROGRESS) {
+      throw new BadRequestException(
+        "진행 중인 킬내기에서만 입력할 수 있습니다.",
+      );
+    }
+    return { room, scrim };
+  }
+
+  /**
    * 팀장 「마지막 판 끝남」 — 제한시간 뒤, 우리 팀이 더 끝날 판이 없다는 표시.
    *
    * PUBG 는 지금 게임 중인지 알려주지 않는다(공개 API 는 끝난 판만 준다). 그래서
@@ -516,6 +640,10 @@ export class ScrimService {
         data: { status: ScrimStatus.COMPLETED },
       });
       if (!changed.count) return false;
+      // 끝까지 PUBG 기록으로 확인되지 않은 수기 결과는 결과에 넣지 않는다(거짓 입력 방지)
+      await tx.scrimRound.deleteMany({
+        where: { scrimId, resultSource: PROVISIONAL_SOURCE },
+      });
       await tx.room.update({
         where: { id: roomId },
         data: { status: RoomStatus.COMPLETED },
@@ -886,8 +1014,17 @@ export class ScrimService {
       }
     }
 
+    // 끝까지 PUBG 기록으로 확인되지 않은 수기 결과는 결과에 넣지 않는다
     const completed = await this.prisma.scrimRound.count({
-      where: { scrimId: scrim.id, status: ScrimRoundStatus.COMPLETED },
+      where: {
+        scrimId: scrim.id,
+        status: ScrimRoundStatus.COMPLETED,
+        // resultSource 는 비어 있을 수 있다 — not 만 쓰면 NULL 행이 같이 빠진다
+        OR: [
+          { resultSource: null },
+          { resultSource: { not: PROVISIONAL_SOURCE } },
+        ],
+      },
     });
     if (!scrim.cutoffAt && completed !== scrim.totalRounds)
       throw new BadRequestException(
@@ -900,6 +1037,9 @@ export class ScrimService {
     }
 
     await this.prisma.$transaction([
+      this.prisma.scrimRound.deleteMany({
+        where: { scrimId: scrim.id, resultSource: PROVISIONAL_SOURCE },
+      }),
       this.prisma.scrim.update({
         where: { id: scrim.id },
         data: { status: ScrimStatus.COMPLETED },

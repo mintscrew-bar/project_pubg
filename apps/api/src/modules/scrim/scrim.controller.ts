@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -10,7 +11,11 @@ import {
 } from "@nestjs/common";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
-import { CreateScrimDto, SubmitRoundResultDto } from "./dto";
+import {
+  CreateScrimDto,
+  ProvisionalResultDto,
+  SubmitRoundResultDto,
+} from "./dto";
 import { PointRuleDto } from "./dto/create-scrim.dto";
 import { ScrimService } from "./scrim.service";
 import { ScrimGateway } from "./scrim.gateway";
@@ -121,6 +126,37 @@ export class ScrimController {
       dto,
     );
     this.scrimGateway.broadcastScrimUpdate(roomId, "round-completed", scrim);
+    return scrim;
+  }
+
+  /** 킬내기 수기 결과 — 판이 끝나자마자 팀원(또는 방장)이 적는다 */
+  @Post("provisional")
+  async addProvisionalResult(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+    @Body() dto: ProvisionalResultDto,
+  ) {
+    const scrim = await this.scrimService.addProvisionalResult(
+      userId,
+      roomId,
+      dto,
+    );
+    this.scrimGateway.broadcastScrimUpdate(roomId, "round-completed", scrim);
+    return scrim;
+  }
+
+  @Delete("provisional/:roundNumber")
+  async removeProvisionalResult(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+    @Param("roundNumber", ParseIntPipe) roundNumber: number,
+  ) {
+    const scrim = await this.scrimService.removeProvisionalResult(
+      userId,
+      roomId,
+      roundNumber,
+    );
+    this.scrimGateway.broadcastScrimUpdate(roomId, "scrim-updated", scrim);
     return scrim;
   }
 

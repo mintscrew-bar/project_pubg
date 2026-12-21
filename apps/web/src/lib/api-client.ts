@@ -1721,6 +1721,23 @@ export const scrimApi = {
     return response.data;
   },
 
+  /** 킬내기 수기 결과 — 판이 끝나자마자 적는다. PUBG 기록이 오면 바뀐다 */
+  addProvisional: async (
+    roomId: string,
+    data: { teamId?: string; placement: number; kills: number; deaths: number },
+  ) => {
+    const response = await apiClient.post(
+      `/rooms/${roomId}/scrim/provisional`,
+      data,
+    );
+    return response.data;
+  },
+  removeProvisional: async (roomId: string, roundNumber: number) => {
+    const response = await apiClient.delete(
+      `/rooms/${roomId}/scrim/provisional/${roundNumber}`,
+    );
+    return response.data;
+  },
   /** 킬내기 팀장 「마지막 판 끝남」 — 제한시간 뒤 */
   markFinished: async (roomId: string) => {
     const response = await apiClient.post(`/rooms/${roomId}/scrim/finished`);

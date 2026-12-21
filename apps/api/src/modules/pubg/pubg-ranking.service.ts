@@ -111,6 +111,14 @@ export class PubgRankingService {
           },
         },
         rounds: {
+          // 진행 중 킬내기의 수기 입력(PUBG 확인 전)은 랭킹에 넣지 않는다.
+          // resultSource 는 비어 있을 수 있어 NULL 도 명시적으로 남긴다
+          where: {
+            OR: [
+              { resultSource: null },
+              { resultSource: { not: "PROVISIONAL" } },
+            ],
+          },
           select: {
             results: {
               select: {

@@ -33,6 +33,12 @@ import { ConfigService } from "@nestjs/config";
 export const TICK_MS = 60_000;
 
 /**
+ * 팀이 판 끝나자마자 직접 적은 수기(임시) 결과의 `ScrimRound.resultSource`.
+ * 진짜 기록(AUTO)이 들어오면 지우고 바꾼다 — `ScrimService.addProvisionalResult` 참고.
+ */
+export const PROVISIONAL_SOURCE = "PROVISIONAL";
+
+/**
  * 종료된 방을 보는 주기.
  *
  * 종료 뒤에 새로 들어올 수 있는 건 제한시간 안에 시작해 종료를 넘겨 끝난
@@ -374,6 +380,22 @@ export class KillMatchCollectorService {
                 results: { create: rows },
               },
             });
+            // 이 판에 기록이 잡힌 팀마다 수기 결과 하나를 진짜 기록으로 바꾼다.
+            // 판이 시작된 뒤 적은 것 중 가장 이른 것 = 이 판을 보고 적은 것이다.
+            for (const row of rows) {
+              const provisional = await tx.scrimRound.findFirst({
+                where: {
+                  scrimId: scrim.id,
+                  resultSource: PROVISIONAL_SOURCE,
+                  createdAt: { gte: started },
+                  results: { some: { teamId: row.teamId } },
+                },
+                orderBy: { createdAt: "asc" },
+                select: { id: true },
+              });
+              if (provisional)
+                await tx.scrimRound.delete({ where: { id: provisional.id } });
+            }
             if (playerRows.length) {
               await tx.scrimPlayerResult.createMany({
                 data: playerRows.map((row) => ({ ...row, roundId: round.id })),

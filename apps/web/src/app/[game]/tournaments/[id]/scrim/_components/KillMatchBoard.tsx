@@ -39,6 +39,8 @@ export type KillMatchRound = {
   id: string;
   roundNumber: number;
   status: string;
+  /** "PROVISIONAL" 이면 팀이 직접 적은 수기 결과 — PUBG 기록이 오면 바뀐다 */
+  resultSource?: string | null;
   results: KillMatchResult[];
 };
 
@@ -144,7 +146,12 @@ type TeamView = {
   rank: number;
   row: ScrimLeaderboardRow;
   /** 이 팀이 치른 매치 — 끝난 순서대로 */
-  matches: { roundNumber: number; result: KillMatchResult }[];
+  matches: {
+    roundNumber: number;
+    result: KillMatchResult;
+    /** 수기(임시) 결과 — PUBG 확인 전 */
+    provisional: boolean;
+  }[];
   chickens: number;
   reached: boolean;
 };
@@ -187,6 +194,7 @@ export function KillMatchBoard({
   editingRound,
   onEditRound,
   renderEditor,
+  onRemoveProvisional,
 }: {
   scrim: KillMatchScrim;
   teams: KillMatchRoomTeam[];
@@ -195,6 +203,8 @@ export function KillMatchBoard({
   collectorEnabled: boolean;
   /** 방장이고 아직 확정 전이면 매치 기록 줄을 눌러 결과를 고칠 수 있다 */
   canEdit: boolean;
+  /** 수기 결과 지우기 — 그 팀 팀원이나 방장만 넘긴다(팀 id 로 판단) */
+  onRemoveProvisional?: (teamId: string | null, roundNumber: number) => void;
   editingRound: number | null;
   onEditRound: (roundNumber: number | null) => void;
   /** 고치는 중인 매치의 입력창 (page.tsx 의 RoundResultForm) */
@@ -220,9 +230,15 @@ export function KillMatchBoard({
                 ? result.teamId === row.teamId
                 : result.teamName === row.teamName,
             )
-            .map((result) => ({ roundNumber: round.roundNumber, result })),
+            .map((result) => ({
+              roundNumber: round.roundNumber,
+              result,
+              provisional: round.resultSource === "PROVISIONAL",
+            })),
         )
         .sort((a, b) => {
+          // 수기 결과는 PUBG 로 확인된 매치 뒤에, 적은 순서대로
+          if (a.provisional !== b.provisional) return a.provisional ? 1 : -1;
           const at = a.result.finishedAt ? Date.parse(a.result.finishedAt) : 0;
           const bt = b.result.finishedAt ? Date.parse(b.result.finishedAt) : 0;
           return at - bt || a.roundNumber - b.roundNumber;
@@ -335,6 +351,7 @@ export function KillMatchBoard({
             editingRound={editingRound}
             onEditRound={onEditRound}
             renderEditor={renderEditor}
+            onRemoveProvisional={onRemoveProvisional}
           />
         )}
         {tab === 3 && <TrendSlide scrim={scrim} views={views} now={now} />}
@@ -869,6 +886,7 @@ function MatchesSlide({
   editingRound,
   onEditRound,
   renderEditor,
+  onRemoveProvisional,
 }: {
   scrim: KillMatchScrim;
   views: TeamView[];
@@ -876,6 +894,7 @@ function MatchesSlide({
   editingRound: number | null;
   onEditRound: (roundNumber: number | null) => void;
   renderEditor: (roundNumber: number) => ReactNode;
+  onRemoveProvisional?: (teamId: string | null, roundNumber: number) => void;
 }) {
   const startMs = scrim.startsAt ? Date.parse(scrim.startsAt) : null;
   const rows = Math.max(0, ...views.map((view) => view.matches.length));
@@ -889,7 +908,7 @@ function MatchesSlide({
   return (
     <Slide
       title="매치 기록"
-      note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치${canEdit ? " · 줄을 누르면 결과 수정" : ""}`}
+      note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치 · 수기 = PUBG 기록이 오면 바뀜${canEdit ? " · 줄을 누르면 결과 수정" : ""}`}
       className="h-[max(30rem,calc(100dvh-17rem))]"
     >
       {rows === 0 ? (
@@ -954,7 +973,7 @@ function MatchesSlide({
                           style={tint(view, 9)}
                         />
                       );
-                    const { result, roundNumber } = match;
+                    const { result, roundNumber, provisional } = match;
                     const chicken = result.placement === 1;
                     const editing = editingRound === roundNumber;
                     const style = chicken
@@ -963,14 +982,24 @@ function MatchesSlide({
                             "color-mix(in srgb, rgb(var(--color-accent-primary)) 30%, rgb(var(--color-bg-secondary)))",
                         }
                       : tint(view, 9);
-                    const click = canEdit
-                      ? {
-                          onClick: () =>
-                            onEditRound(editing ? null : roundNumber),
-                          role: "button",
-                          title: "눌러서 이 매치 결과 수정",
-                        }
-                      : {};
+                    // 수기 결과는 고치지 않고 지운다 — 잘못 적었으면 지우고 다시 적는다
+                    const click = provisional
+                      ? onRemoveProvisional
+                        ? {
+                            onClick: () =>
+                              onRemoveProvisional(view.teamId, roundNumber),
+                            role: "button",
+                            title: "수기 결과 — 눌러서 지우기",
+                          }
+                        : {}
+                      : canEdit
+                        ? {
+                            onClick: () =>
+                              onEditRound(editing ? null : roundNumber),
+                            role: "button",
+                            title: "눌러서 이 매치 결과 수정",
+                          }
+                        : {};
                     const base = `${cell} ${canEdit ? "cursor-pointer" : ""} ${
                       editing
                         ? "outline outline-1 -outline-offset-1 outline-accent-primary"
@@ -983,9 +1012,18 @@ function MatchesSlide({
                         style={style}
                         {...click}
                       >
-                        {startMs !== null && result.finishedAt
-                          ? `${minutesFrom(startMs, result.finishedAt)}분`
-                          : "–"}
+                        {provisional ? (
+                          <span
+                            className="rounded-sm bg-white/10 px-1 py-px text-[10px] font-bold text-text-secondary"
+                            title="팀이 직접 적은 결과 — PUBG 기록이 들어오면 바뀝니다"
+                          >
+                            수기 · 확인 대기
+                          </span>
+                        ) : startMs !== null && result.finishedAt ? (
+                          `${minutesFrom(startMs, result.finishedAt)}분`
+                        ) : (
+                          "–"
+                        )}
                       </td>,
                       <td
                         key={`${view.key}-p`}
