@@ -254,6 +254,19 @@ export default function ScrimPage() {
     useLobbyStore.getState().disconnect({ skipLeave: true });
     router.push(`${gamePrefix}/tournaments/${roomId}/lobby`);
   }, [ending, roomId, router, gamePrefix]);
+
+  /** 결과 화면에서 「나가기」 — 방을 떠나 내전 목록으로 (넥서스 결과 화면과 같다) */
+  const leaveAfterResult = useCallback(async () => {
+    if (ending) return;
+    setEnding(true);
+    try {
+      await roomApi.leaveRoom(roomId);
+    } catch {
+      /* 이미 나갔거나 방이 정리됐어도 이동은 계속한다 */
+    }
+    useLobbyStore.getState().disconnect({ skipLeave: true });
+    router.push(`${gamePrefix}/tournaments`);
+  }, [ending, roomId, router, gamePrefix]);
   // 방 정보가 오기 전에 설정 화면을 그리면 경기 모드가 기본값(배틀로얄)으로 잡힌다
   const loading = scrimQuery.isLoading || (!room && roomQuery.isLoading);
   useEffect(() => {
@@ -549,7 +562,8 @@ export default function ScrimPage() {
           </div>
           {/* 폰에서는 버튼 셋이 한 줄에 안 들어가 화면을 옆으로 밀었다 — 줄을 바꾼다 */}
           <div className="flex flex-wrap items-center gap-2">
-            {isHost && (
+            {/* 결과 단계에서는 길게 눌러 종료가 필요 없다 — 아래 띠의 「로비로 돌아가기」·「나가기」로 */}
+            {isHost && !scrimDone && (
               <HoldToEndButton
                 onConfirm={handleEnd}
                 isBusy={ending}
@@ -651,6 +665,7 @@ export default function ScrimPage() {
             seconds={RESULT_RETURN_SECONDS}
             busy={ending}
             onExpire={returnAfterResult}
+            onLeave={leaveAfterResult}
           />
         )}
         {/* 킬내기는 현황 장 맨 위 카드가 최종 결과를 보여주므로 시상대를 겹쳐 띄우지 않는다 */}
@@ -1832,22 +1847,24 @@ function RoundResultForm({
   );
 }
 
-/** 결과 화면을 보여 주는 시간 — 넥서스 결과 화면과 같은 30초 */
-const RESULT_RETURN_SECONDS = 30;
+/** 결과 화면을 보여 주는 시간 — 킬내기는 볼 장이 넷이라 넥서스(30초)보다 길게 60초 */
+const RESULT_RETURN_SECONDS = 60;
 
 /**
  * 「N초 후 로비로 돌아갑니다」 띠.
- * 이 띠가 처음 그려진 때부터 센다 — 결과를 늦게 연 사람도 30초는 본다.
- * 시간이 다 되거나 「지금 로비로」를 누르면 onExpire 를 한 번 부른다.
+ * 이 띠가 처음 그려진 때부터 센다 — 결과를 늦게 연 사람도 끝까지 본다.
+ * 시간이 다 되거나 「로비로 돌아가기」를 누르면 onExpire, 「나가기」는 onLeave.
  */
 function ResultReturnCountdown({
   seconds,
   busy,
   onExpire,
+  onLeave,
 }: {
   seconds: number;
   busy: boolean;
   onExpire: () => void;
+  onLeave: () => void;
 }) {
   const [left, setLeft] = useState(seconds);
   useEffect(() => {
@@ -1863,22 +1880,33 @@ function ResultReturnCountdown({
 
   return (
     <div className="mt-4 rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3">
-      <div className="flex items-center justify-between gap-3">
+      {/* 폰(360px)에서는 버튼 둘이 글자 옆에 안 들어가 아래 줄로 내린다 */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <p className="break-keep text-sm text-text-secondary">
           <span className="font-mono font-bold tabular-nums text-accent-primary">
             {left}초
           </span>{" "}
           후 모두 로비로 돌아갑니다
         </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          onClick={onExpire}
-          className="whitespace-nowrap"
-        >
-          지금 로비로
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onLeave}
+            className="whitespace-nowrap"
+          >
+            나가기
+          </Button>
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={onExpire}
+            className="whitespace-nowrap"
+          >
+            로비로 돌아가기
+          </Button>
+        </div>
       </div>
       {/* 남은 시간 막대 */}
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-bg-tertiary">
