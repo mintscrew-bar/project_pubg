@@ -44,6 +44,10 @@ const CONTROL_KEYS: (keyof BroadcastSettings)[] = [
 ];
 
 const PREVIEW_SCENES = [
+  // 배그 킬내기 — 진행 중 게임 위 HUD · 시작 전/휴식 전체 현황 · 확정 뒤 결과
+  { key: "killHud", label: "킬내기 HUD" },
+  { key: "killBoard", label: "킬내기 현황" },
+  { key: "killResult", label: "킬내기 결과" },
   { key: "auction", label: "경매" },
   { key: "waiting", label: "대기실" },
   { key: "teamReveal", label: "팀 확정" },
@@ -358,7 +362,7 @@ export default function BroadcastSettingsEditor({
   );
 
   // ── 미리보기 iframe ──
-  const [scene, setScene] = useState<string>("auction");
+  const [scene, setScene] = useState<string>("killHud");
   const frameRef = useRef<HTMLIFrameElement>(null);
   const post = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage(
@@ -487,6 +491,67 @@ export default function BroadcastSettingsEditor({
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* ── 설정 ── */}
         <div className="order-2 min-w-0 space-y-2 xl:max-h-[calc(100dvh-210px)] xl:overflow-y-auto xl:pr-1">
+          <Section title="킬내기 HUD · 게임 위 자리" defaultOpen>
+            <p className="mb-3 text-xs leading-relaxed text-text-tertiary">
+              킬내기가 진행 중일 때 게임 화면 위에 뜨는 순위판입니다. 내 방송
+              주소는 내가 참가한 방을 따라가고, 내 팀에 「MY」 와 팀원 기록이
+              붙습니다. 배그 팀원 체력(왼쪽 아래)·미니맵(오른쪽 아래)을 가리지
+              않게 맞추세요.
+            </p>
+            <p className="mb-1.5 text-sm text-text-secondary">위치</p>
+            <Choice
+              options={
+                [
+                  ["left", "왼쪽"],
+                  ["right", "오른쪽"],
+                ] as const
+              }
+              value={draft.killMatchHud.side}
+              onChange={(v) => {
+                setScene("killHud");
+                set("killMatchHud", { ...draft.killMatchHud, side: v });
+              }}
+            />
+            <RangeRow
+              label="위에서 거리"
+              min={40}
+              max={700}
+              step={10}
+              value={draft.killMatchHud.top}
+              display={`${draft.killMatchHud.top}px`}
+              onChange={(v) => {
+                setScene("killHud");
+                set("killMatchHud", { ...draft.killMatchHud, top: v });
+              }}
+            />
+            <RangeRow
+              label="크기"
+              min={0.7}
+              max={1.4}
+              step={0.05}
+              value={draft.killMatchHud.scale}
+              display={`${Math.round(draft.killMatchHud.scale * 100)}%`}
+              onChange={(v) => {
+                setScene("killHud");
+                set("killMatchHud", {
+                  ...draft.killMatchHud,
+                  scale: Math.round(v * 20) / 20,
+                });
+              }}
+            />
+            <ToggleRow
+              label="내 팀 기록 칸 (팀원 K·D·A)"
+              checked={draft.killMatchHud.showMyTeam}
+              onChange={(v) => {
+                setScene("killHud");
+                set("killMatchHud", { ...draft.killMatchHud, showMyTeam: v });
+              }}
+            />
+            <p className="mt-2 text-xs text-text-tertiary">
+              기준은 1920×1080 방송 화면입니다. 위치는 화면 끝에서 18px
+              떨어집니다.
+            </p>
+          </Section>
           <Section
             title={`이 장면 · ${PREVIEW_SCENES.find((item) => item.key === scene)?.label ?? "경매"}`}
             defaultOpen

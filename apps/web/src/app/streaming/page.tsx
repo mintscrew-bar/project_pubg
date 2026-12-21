@@ -18,12 +18,21 @@ import { StreamersClient } from "@/app/streamers/_StreamersClient";
 // 「방송」 = 스트리머 목록(보는 쪽) + 방송 도구(하는 쪽). 예전 웹 메뉴 「스트리머」·설정 「방송」 탭을
 // 여기로 합쳤다(2026-12-10). 이름은 앱 왼쪽 메뉴처럼 두 글자 「방송」.
 // streamerOnly — 방송 채널을 등록한(연동한) 사용자에게만 보이는 탭.
+// memberOnly  — 로그인한 사용자 누구에게나 보이는 탭.
 // 「연결」은 채널을 등록하는 곳이라 누구에게나 보인다.
+// 「꾸미기」는 스트리머 킬내기 때문에 연다(2026-12-21) — 참가자마다 자기 방송 주소로
+// 자기 팀 기준 HUD 를 띄우고, HUD 자리·크기를 맞춰야 한다.
+// 「조작」은 방 단위로 장면을 바꾸는 도구라 그대로 스트리머(방송 진행자)만.
 const TABS = [
-  { key: "streamers", label: "스트리머", streamerOnly: false },
-  { key: "control", label: "조작", streamerOnly: true },
-  { key: "appearance", label: "꾸미기", streamerOnly: true },
-  { key: "connection", label: "연결", streamerOnly: false },
+  {
+    key: "streamers",
+    label: "스트리머",
+    streamerOnly: false,
+    memberOnly: false,
+  },
+  { key: "control", label: "조작", streamerOnly: true, memberOnly: false },
+  { key: "appearance", label: "꾸미기", streamerOnly: false, memberOnly: true },
+  { key: "connection", label: "연결", streamerOnly: false, memberOnly: false },
 ] as const;
 
 function StreamingWorkspace() {
@@ -44,15 +53,17 @@ function StreamingWorkspace() {
   const isStreamer =
     isAuthenticated &&
     (myProfiles ?? []).some((profile) => profile.isActive !== false);
-  const visibleTabs = TABS.filter((item) => !item.streamerOnly || isStreamer);
+  const allowed = (item: (typeof TABS)[number]) =>
+    item.streamerOnly ? isStreamer : item.memberOnly ? isAuthenticated : true;
+  const visibleTabs = TABS.filter(allowed);
   // 스트리머 전용 탭을 주소로 열었을 때만 채널 목록을 기다린다(그 전엔 탭을 정할 수 없다)
   const deciding =
-    !!urlTab?.streamerOnly &&
-    (isLoading || (isAuthenticated && profilesLoading));
+    (!!urlTab?.streamerOnly &&
+      (isLoading || (isAuthenticated && profilesLoading))) ||
+    (!!urlTab?.memberOnly && isLoading);
   // 처음 열 탭은 누구나 「스트리머」 목록. 연동 안 된 사용자가 「조작」·「꾸미기」 주소로
   // 들어오면 「스트리머」로 돌린다.
-  const tab =
-    urlTab && (!urlTab.streamerOnly || isStreamer) ? urlTab.key : "streamers";
+  const tab = urlTab && allowed(urlTab) ? urlTab.key : "streamers";
   const preview =
     process.env.NODE_ENV !== "production" && params.get("preview") === "1";
   const selectTab = (key: string) => {
@@ -106,14 +117,14 @@ function StreamingWorkspace() {
         {/* 조작·꾸미기는 탭을 오가도 고치던 내용이 남도록 숨김으로 두되,
             연동 안 된 사용자에게는 아예 그리지 않는다(쓸모없는 요청도 막는다) */}
         {isStreamer && (
-          <>
-            <div hidden={deciding || tab !== "control"}>
-              <BroadcastControlPanel embedded />
-            </div>
-            <div hidden={deciding || tab !== "appearance"}>
-              <BroadcastSettingsEditor embedded />
-            </div>
-          </>
+          <div hidden={deciding || tab !== "control"}>
+            <BroadcastControlPanel embedded />
+          </div>
+        )}
+        {isAuthenticated && (
+          <div hidden={deciding || tab !== "appearance"}>
+            <BroadcastSettingsEditor embedded />
+          </div>
         )}
         {tab === "connection" &&
           (isLoading ? (
@@ -137,6 +148,11 @@ function StreamingWorkspace() {
                 <p className="mt-2 text-sm text-text-secondary">
                   방송 채널을 등록하고 방송 주소를 OBS 브라우저 소스에
                   연결하세요.
+                </p>
+                <p className="mt-1.5 text-sm text-text-tertiary">
+                  킬내기는 참가자 누구나 자기 방송 주소를 띄우면 됩니다 — 내가
+                  들어간 방을 따라가고, 내 팀 기준 순위판(HUD)이 나옵니다.
+                  자리·크기는 「꾸미기」에서 맞추세요.
                 </p>
               </div>
               <StreamerSettingsSection />

@@ -1,5 +1,12 @@
 "use client";
 
+import { normalizeBroadcastSettings } from "@nexus/types";
+import {
+  KillMatchBoardScene,
+  KillMatchHud,
+  KillMatchResultScene,
+} from "../[token]/_components/KillMatchScenes";
+import { KILL_MATCH_MOCK_TEAMS, killMatchMock } from "./_killMatchMock";
 import { useState } from "react";
 import { BroadcastShell } from "../[token]/_components/BroadcastShell";
 import { PlayerSpotlightCard } from "../[token]/_components/LotProfilePanel";
@@ -1430,6 +1437,56 @@ export function PreviewStage({
   };
 
   const withSettings = (snap: any) => (settings ? { ...snap, settings } : snap);
+
+  // 배그 킬내기 — 꾸미기 미리보기용. HUD 는 게임 화면 대신 회색 바탕 위에 띄워 자리를 가늠하게 한다
+  if (sceneKey.startsWith("kill")) {
+    const km = killMatchMock(
+      sceneKey === "killResult" ? "COMPLETED" : "IN_PROGRESS",
+    );
+    const look = normalizeBroadcastSettings(settings).killMatchHud;
+    const node =
+      sceneKey === "killHud" ? (
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, #6d7a83 0%, #8b8f7c 45%, #5d6248 46%, #49503a 100%)",
+          }}
+        >
+          {/* 배그 팀원 체력 자리(왼쪽 아래) — HUD 가 가리지 않는지 보라고 점선으로 */}
+          <div className="absolute bottom-[30px] left-[26px] h-[150px] w-[300px] rounded border-2 border-dashed border-white/40 p-2 text-sm font-bold text-white/70">
+            게임 팀원 체력 자리
+          </div>
+          <div className="absolute bottom-[26px] right-[26px] h-[250px] w-[250px] rounded border-2 border-dashed border-white/40 p-2 text-sm font-bold text-white/70">
+            미니맵 자리
+          </div>
+          <KillMatchHud km={km} teams={KILL_MATCH_MOCK_TEAMS} look={look} />
+        </div>
+      ) : sceneKey === "killResult" ? (
+        <KillMatchResultScene
+          km={km}
+          teams={KILL_MATCH_MOCK_TEAMS}
+          title="토요일 스트리머 킬내기"
+        />
+      ) : (
+        <KillMatchBoardScene
+          km={km}
+          teams={KILL_MATCH_MOCK_TEAMS}
+          title="토요일 스트리머 킬내기"
+        />
+      );
+    return (
+      <BroadcastShell
+        bg={bg}
+        settings={settings}
+        theme={snapshot.theme}
+        scene={node}
+        persistent={null}
+        transitionKey={sceneKey}
+      />
+    );
+  }
+
   const sceneNode = snapshot.idle ? (
     <IdleScene snapshot={snapshot} />
   ) : sceneKey === "break" || sceneKey === "breakCountdown" ? (
