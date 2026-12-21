@@ -918,7 +918,19 @@ function MatchesSlide({
       ) : (
         // 표 안에서만 스크롤한다 — 팀 이름 줄·합계 줄은 고정
         <div className="min-h-0 flex-1 overflow-auto" data-no-swipe>
-          <table className="h-full w-full min-w-[56rem] border-collapse text-[13px]">
+          {/*
+            칸 너비를 고정한다 — 자동 너비면 「수기」 배지·긴 팀 이름이 든 팀만 칸이 넓어져
+            팀마다 간격이 달라 보였다. # 칸만 좁게 두고 나머지는 모두 같은 너비로 나눈다.
+          */}
+          <table className="h-full w-full min-w-[56rem] table-fixed border-collapse text-[13px]">
+            <colgroup>
+              <col className="w-8" />
+              {views.flatMap((view) =>
+                [0, 1, 2, 3].map((index) => (
+                  <col key={`${view.key}-${index}`} />
+                )),
+              )}
+            </colgroup>
             <thead>
               <tr>
                 <th className="sticky left-0 top-0 z-20 w-8 bg-bg-secondary" />
@@ -931,8 +943,8 @@ function MatchesSlide({
                   >
                     <span className="flex items-center text-sm font-extrabold text-text-primary">
                       <TeamChip view={view} />
-                      <span className="truncate">{view.name}</span>
-                      <small className="ml-auto pl-2 text-[11px] font-semibold text-text-secondary">
+                      <span className="min-w-0 truncate">{view.name}</span>
+                      <small className="ml-auto shrink-0 pl-2 text-[11px] font-semibold text-text-secondary">
                         {view.matches.length}매치
                       </small>
                     </span>
@@ -1017,7 +1029,7 @@ function MatchesSlide({
                             className="rounded-sm bg-white/10 px-1 py-px text-[10px] font-bold text-text-secondary"
                             title="팀이 직접 적은 결과 — PUBG 기록이 들어오면 바뀝니다"
                           >
-                            수기 · 확인 대기
+                            수기
                           </span>
                         ) : startMs !== null && result.finishedAt ? (
                           `${minutesFrom(startMs, result.finishedAt)}분`
