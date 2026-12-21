@@ -92,22 +92,24 @@ export default function ScrimPage() {
   const roomId = params.id as string;
   const { addToast } = useToast();
   const { user } = useAuthStore();
-  // 로비 스토어의 방은 로비 화면을 거쳐 왔을 때만 있다. 경매·드래프트 화면은
-  // 로비 연결을 끊으면서 방을 비우므로, 그 길로 오거나 새로고침하면 방이 없다 —
-  // 그러면 방장도 방장으로 인식되지 않아 「아직 스크림이 시작되지 않았습니다」에서
-  // 시작 버튼 없이 멈췄다. 스토어에 이 방이 없으면 직접 불러온다.
+  // 방 정보는 서버에서 직접 받는다. 예전에는 로비 스토어의 방에만 기댔는데,
+  //  - 경매·드래프트 화면은 로비 연결을 끊으며 방을 비워서, 그 길로 오거나
+  //    새로고침하면 방이 없어 방장도 방장으로 인식되지 않았고
+  //    (「아직 스크림이 시작되지 않았습니다」에서 시작 버튼 없이 멈춤),
+  //  - 로비에서 곧장 넘어온 경우(자동 밸런스·자유 팀 선택)에는 로비를 떠난 뒤
+  //    갱신이 멈춘 옛 방(편성 전 팀·상태)을 그대로 썼다.
+  // 스토어의 방은 응답이 오기 전 잠깐 보여줄 값으로만 쓴다.
   const storeRoom = useLobbyStore((state) => state.room);
-  const hasStoreRoom = storeRoom?.id === roomId;
   const roomQuery = useQuery({
     queryKey: ["scrim-room", roomId],
     queryFn: () => roomApi.getRoom(roomId),
-    enabled: !!roomId && !hasStoreRoom,
-    staleTime: 30_000,
+    enabled: !!roomId,
+    staleTime: 10_000,
   });
   // 직접 불러온 방도 스토어의 방과 같은 모양이다(같은 서버 응답)
-  const room: typeof storeRoom = hasStoreRoom
-    ? storeRoom
-    : ((roomQuery.data as typeof storeRoom | undefined) ?? null);
+  const room: typeof storeRoom =
+    (roomQuery.data as typeof storeRoom | undefined) ??
+    (storeRoom?.id === roomId ? storeRoom : null);
 
   const [busy, setBusy] = useState(false);
   const [editingRound, setEditingRound] = useState<number | null>(null);
@@ -143,9 +145,11 @@ export default function ScrimPage() {
   }, [scrimQuery.isError, addToast]);
   // 처리 뒤·소켓 알림 뒤 새로고침 — 예전 이름 그대로 둔다
   const refetchScrim = scrimQuery.refetch;
+  const refetchRoom = roomQuery.refetch;
   const load = useCallback(async () => {
-    await refetchScrim();
-  }, [refetchScrim]);
+    // 팀·방 상태도 함께 다시 받는다 (경기 시작·완료로 바뀐다)
+    await Promise.all([refetchScrim(), refetchRoom()]);
+  }, [refetchScrim, refetchRoom]);
 
   useEffect(() => {
     void scrimApi
