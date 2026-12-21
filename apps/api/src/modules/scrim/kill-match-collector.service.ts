@@ -36,9 +36,10 @@ export const TICK_MS = 60_000;
  * 종료된 방을 보는 주기.
  *
  * 종료 뒤에 새로 들어올 수 있는 건 제한시간 안에 시작해 종료를 넘겨 끝난
- * 경기뿐이고, 그 사이엔 아무도 화면을 보고 있지 않다.
+ * 경기뿐이다. 그래도 그 판이 우승을 가르므로 진행 중과 같은 1분으로 본다
+ * (사용자 결정 2026-12-21 — 예전 10분은 결과 확인을 너무 늦췄다).
  */
-export const POST_CUTOFF_INTERVAL_MS = 10 * 60_000;
+export const POST_CUTOFF_INTERVAL_MS = TICK_MS;
 
 /**
  * 한 사이클에 허용하는 PUBG 호출 수.
@@ -60,11 +61,43 @@ export const MAX_CALLS_PER_CYCLE = 3;
  * 제한시간 안에 **시작한** 경기는 종료 시각을 넘겨 끝나고, PUBG 매치 상세는
  * 경기가 끝난 뒤에야 나온다. 종료 즉시 멈추면 마지막 판을 놓친다.
  *
- * 길이는 **예산이 아니라 경기 길이가 정한다.** 비용은 위의 느린 주기가
- * 누르기 때문이다 — 창 전체가 45/10 = 4~5 사이클, 최대 15콜이다.
- * 킬내기는 핫드랍 급사가 잦아 판이 짧게 끝나므로 45분이면 넉넉하다.
+ * 길이는 **예산이 아니라 경기 길이가 정한다.** 종료 직전에 시작한 판이 끝까지
+ * 가면 25~30분, PUBG 공개 API 반영이 10~15분 더 걸린다(2026-12-21 실측).
+ * 그래서 60분. 이 시간이 지나면 결과를 자동으로 확정한다.
  */
-export const COLLECT_GRACE_AFTER_CUTOFF_MS = 45 * 60_000;
+export const COLLECT_GRACE_AFTER_CUTOFF_MS = 60 * 60_000;
+
+/**
+ * 모든 팀장이 「마지막 판 끝남」을 누른 뒤 기다리는 시간.
+ *
+ * 끝난 판이 PUBG 공개 API 에 올라오기까지 10~15분이 걸린다. 그만큼 더 받아 본 뒤
+ * 확정한다 — 그래서 모두가 일찍 끝내면 60분을 다 기다리지 않아도 된다.
+ */
+export const FINISH_CONFIRM_LAG_MS = 20 * 60_000;
+
+/**
+ * 킬내기 결과를 자동 확정하는 시각.
+ *
+ * - 기본: 종료 + 60분 (`COLLECT_GRACE_AFTER_CUTOFF_MS`)
+ * - 모든 팀이 「마지막 판 끝남」을 눌렀으면: 마지막으로 누른 시각 + 20분 중 이른 쪽
+ *
+ * @param finishedAt 팀마다 끝남을 누른 시각. 봇 팀장 팀은 종료 시각으로 넣는다
+ */
+export function killMatchFinalizeAt(
+  cutoffAt: Date,
+  teamIds: string[],
+  finishedAt: Record<string, string | undefined>,
+): Date {
+  const hard = cutoffAt.getTime() + COLLECT_GRACE_AFTER_CUTOFF_MS;
+  if (!teamIds.length || teamIds.some((id) => !finishedAt[id])) {
+    return new Date(hard);
+  }
+  const lastPressed = Math.max(
+    cutoffAt.getTime(),
+    ...teamIds.map((id) => Date.parse(finishedAt[id]!)),
+  );
+  return new Date(Math.min(hard, lastPressed + FINISH_CONFIRM_LAG_MS));
+}
 
 export interface KillMatchCollectionState {
   roster: {
@@ -76,6 +109,8 @@ export interface KillMatchCollectionState {
     userId?: string;
   }[];
   cursor: number;
+  /** 팀장이 「마지막 판 끝남」을 누른 시각 (teamId → ISO). 종료 뒤에만 받는다 */
+  finished?: Record<string, string>;
   pending: { id: string; platform: PubgPlatform }[];
   seen: string[];
 }

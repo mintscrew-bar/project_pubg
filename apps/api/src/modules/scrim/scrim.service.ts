@@ -24,6 +24,7 @@ import {
   type ScrimLeaderboardRow,
 } from "@nexus/types";
 import { Inject, Optional } from "@nestjs/common";
+import { Interval } from "@nestjs/schedule";
 import { PrismaService } from "../prisma/prisma.service";
 import { isTestBotUser } from "../common/test-bot.util";
 import type { RoomProgressScrim } from "../discord/room-progress-panel";
@@ -31,6 +32,8 @@ import { CreateScrimDto, SubmitRoundResultDto } from "./dto";
 import {
   COLLECT_GRACE_AFTER_CUTOFF_MS,
   type KillMatchCollectionState,
+  killMatchFinalizeAt,
+  TICK_MS,
 } from "./kill-match-collector.service";
 import { PubgApiService } from "../pubg/pubg-api.service";
 import { ConfigService } from "@nestjs/config";
@@ -371,7 +374,162 @@ export class ScrimService {
         scrim.status === ScrimStatus.PENDING
           ? await this.getReadyState(roomId)
           : null,
+      // 킬내기 종료 뒤 — 팀장 「마지막 판 끝남」과 자동 확정 시각
+      finish:
+        scrim.cutoffAt && scrim.status === ScrimStatus.IN_PROGRESS
+          ? await this.killMatchFinishState(scrim)
+          : null,
     };
+  }
+
+  /**
+   * 킬내기 종료 뒤 상태 — 어느 팀이 「마지막 판 끝남」을 눌렀고 언제 자동 확정하나.
+   *
+   * 봇 팀장 팀(관리자 테스트방)은 누를 사람이 없으니 종료 시각에 누른 것으로 친다.
+   */
+  private async killMatchFinishState(scrim: {
+    roomId: string;
+    cutoffAt: Date | null;
+    collectorState: unknown;
+  }) {
+    const teams = await this.prisma.team.findMany({
+      where: { roomId: scrim.roomId },
+      select: { id: true, captain: { select: { username: true } } },
+    });
+    const state = scrim.collectorState as KillMatchCollectionState | null;
+    const finished: Record<string, string> = { ...(state?.finished ?? {}) };
+    for (const team of teams) {
+      if (!finished[team.id] && team.captain && isTestBotUser(team.captain)) {
+        finished[team.id] = scrim.cutoffAt!.toISOString();
+      }
+    }
+    return {
+      finishedTeamIds: teams.map((t) => t.id).filter((id) => finished[id]),
+      finalizeAt: killMatchFinalizeAt(
+        scrim.cutoffAt!,
+        teams.map((t) => t.id),
+        finished,
+      ).toISOString(),
+    };
+  }
+
+  /**
+   * 팀장 「마지막 판 끝남」 — 제한시간 뒤, 우리 팀이 더 끝날 판이 없다는 표시.
+   *
+   * PUBG 는 지금 게임 중인지 알려주지 않는다(공개 API 는 끝난 판만 준다). 그래서
+   * 마지막 판이 언제 들어올지 서버가 알 수 없어, 팀장의 확인으로 확정을 당긴다.
+   * 모든 팀이 누르면 20분 더 받아 보고 확정한다(PUBG 반영 지연 몫).
+   * 아직 진행 중인 판이 있는데 먼저 누르면, 그 판은 확정 뒤에 들어와 빠질 수 있다.
+   */
+  async markTeamFinished(userId: string, roomId: string) {
+    const room = await this.prisma.room.findUnique({
+      where: { id: roomId },
+      include: {
+        scrim: true,
+        teams: { select: { id: true, captainId: true } },
+      },
+    });
+    if (!room?.scrim) throw new NotFoundException("시작된 킬내기가 없습니다.");
+    const scrim = room.scrim;
+    if (!scrim.cutoffAt || scrim.status !== ScrimStatus.IN_PROGRESS) {
+      throw new BadRequestException("진행 중인 킬내기가 아닙니다.");
+    }
+    if (Date.now() < scrim.cutoffAt.getTime()) {
+      throw new BadRequestException("제한시간이 끝난 뒤에 누를 수 있습니다.");
+    }
+    const team = room.teams.find((t) => t.captainId === userId);
+    if (!team) throw new ForbiddenException("팀장만 누를 수 있습니다.");
+
+    // 수집기도 같은 JSON 을 고친다 — 갱신 시각이 그대로일 때만 쓰고, 어긋나면 다시 읽는다
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await this.prisma.scrim.findUnique({
+        where: { id: scrim.id },
+        select: { collectorState: true, updatedAt: true },
+      });
+      const state = (current?.collectorState ??
+        {}) as unknown as KillMatchCollectionState;
+      if (state.finished?.[team.id]) break;
+      const next = {
+        ...state,
+        finished: {
+          ...(state.finished ?? {}),
+          [team.id]: new Date().toISOString(),
+        },
+      };
+      const written = await this.prisma.scrim.updateMany({
+        where: {
+          id: scrim.id,
+          status: ScrimStatus.IN_PROGRESS,
+          updatedAt: current?.updatedAt,
+        },
+        data: { collectorState: next as unknown as Prisma.InputJsonValue },
+      });
+      if (written.count) break;
+      if (attempt === 2)
+        throw new BadRequestException("잠시 후 다시 눌러주세요.");
+    }
+    return this.getScrimByRoom(roomId);
+  }
+
+  /**
+   * 킬내기 자동 확정 — 확정 시각이 지난 시간제 킬내기를 1분마다 확정한다.
+   *
+   * 방장이 종료 직후 서둘러 확정하면 PUBG 에 아직 안 올라온 마지막 판이 빠져
+   * 우승자가 바뀔 수 있었다(사용자 결정 2026-12-21). 그래서 시간제는 방장 확정
+   * 대신 이 자동 확정만 쓴다. 상태를 조건으로 걸어 갱신하므로 겹쳐 돌아도 한 번만 된다.
+   */
+  @Interval(TICK_MS)
+  async autoFinalizeKillMatches(now = new Date()) {
+    const due = await this.prisma.scrim.findMany({
+      where: {
+        status: ScrimStatus.IN_PROGRESS,
+        cutoffAt: { lte: now },
+        room: { status: RoomStatus.IN_PROGRESS },
+      },
+      select: { id: true, roomId: true, cutoffAt: true, collectorState: true },
+      take: 20,
+    });
+    for (const scrim of due) {
+      try {
+        const { finalizeAt } = await this.killMatchFinishState(scrim);
+        const state = scrim.collectorState as KillMatchCollectionState | null;
+        const hardStop =
+          now.getTime() >=
+          scrim.cutoffAt!.getTime() + COLLECT_GRACE_AFTER_CUTOFF_MS;
+        // 일찍 확정할 때는 읽다 만 판이 없어야 한다. 60분이 지나면 그대로 확정
+        if (now < new Date(finalizeAt)) continue;
+        if (!hardStop && state?.pending?.length) continue;
+        await this.finalizeScrim(scrim.id, scrim.roomId);
+      } catch (error) {
+        this.logger.warn(
+          `킬내기 자동 확정 실패 ${scrim.id}: ${(error as Error).message}`,
+        );
+      }
+    }
+  }
+
+  /** 확정 — 스크림·방을 끝내고 디스코드 공지 패널을 결과로 바꾼다 */
+  private async finalizeScrim(scrimId: string, roomId: string) {
+    const done = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.scrim.updateMany({
+        where: { id: scrimId, status: ScrimStatus.IN_PROGRESS },
+        data: { status: ScrimStatus.COMPLETED },
+      });
+      if (!changed.count) return false;
+      await tx.room.update({
+        where: { id: roomId },
+        data: { status: RoomStatus.COMPLETED },
+      });
+      return true;
+    });
+    if (!done) return;
+    // 결과는 새 메시지로 보내지 않고 모집 공지 패널을 "종료" 카드로 바꿔 보여준다
+    // (운영자 결정, 2026-09-22). 공지 실패로 확정이 막히면 안 되므로 붙잡지 않는다.
+    void this.discordBot
+      ?.updateRoomNotification(roomId)
+      .catch((error: Error) =>
+        this.logger.warn(`스크림 결과 패널 갱신 실패: ${error.message}`),
+      );
   }
 
   /**
@@ -717,6 +875,16 @@ export class ScrimService {
         "수집 중인 경기 기록이 있습니다. 자동 수집이 끝난 뒤 확정해주세요.",
       );
     }
+    // 시간제 킬내기는 최종 집계 시각 전에는 확정하지 않는다 — 마지막 판이 PUBG 에
+    // 아직 안 올라왔을 수 있다. 그 시각이 되면 자동 확정(autoFinalizeKillMatches)이 한다.
+    if (scrim.cutoffAt && collectorRunning) {
+      const { finalizeAt } = await this.killMatchFinishState(scrim);
+      if (Date.now() < Date.parse(finalizeAt)) {
+        throw new BadRequestException(
+          "최종 집계 중입니다. 모든 팀장이 「마지막 판 끝남」을 누르면 20분 뒤, 아니면 종료 60분 뒤 자동으로 확정됩니다.",
+        );
+      }
+    }
 
     const completed = await this.prisma.scrimRound.count({
       where: { scrimId: scrim.id, status: ScrimRoundStatus.COMPLETED },
@@ -977,6 +1145,22 @@ export class ScrimService {
     for (const row of rows.values()) {
       const at = row.teamId ? reach.get(row.teamId) : undefined;
       if (at !== undefined) row.targetReachedAt = new Date(at).toISOString();
+    }
+    // 킬내기(시간제) — 지금 점수에 처음 닿은 시각. 총점 동점을 플레이 시간으로 가른다.
+    // 목표 도달과 같은 계산(판 시작 + 가장 오래 산 팀원)을 팀마다 「지금 총점」을 목표로 돌린다.
+    if (scrim.cutoffAt) {
+      const results = scrim.rounds.flatMap((round) =>
+        round.results.map((r) => ({ ...r, finishedAt: r.finishedAt ?? null })),
+      );
+      for (const row of rows.values()) {
+        if (!row.teamId) continue;
+        const mine = results.filter((r) => r.teamId === row.teamId);
+        const at = mine.length
+          ? findTargetReach(mine, row.totalPoints).get(row.teamId)
+          : undefined;
+        row.scoreReachedAt =
+          at !== undefined ? new Date(at).toISOString() : null;
+      }
     }
     return sortScrimLeaderboard([...rows.values()]);
   }

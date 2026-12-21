@@ -190,6 +190,12 @@ export interface ScrimLeaderboardRow {
    * 목표 선착 규칙에서는 이 값이 있는 팀이 점수와 상관없이 위로 간다.
    */
   targetReachedAt?: string | null;
+  /**
+   * 킬내기(시간제) — 지금 점수에 처음 닿은 시각(ISO, PUBG 기록 기준).
+   * 총점이 같으면 이 시각이 이른 팀이 이긴다(사용자 결정 2026-12-21 — 판정 시비는
+   * 팀 이름순 같은 임의 기준이 아니라 플레이 시간으로 가린다). 기록이 없으면 null.
+   */
+  scoreReachedAt?: string | null;
 }
 
 /**
@@ -213,6 +219,12 @@ export function sortScrimLeaderboard(
       if (aReach !== bReach) return aReach - bReach;
     }
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    // 킬내기 동점 — 그 점수에 먼저 닿은 팀(플레이 시간 기준)이 위
+    if (a.scoreReachedAt !== undefined || b.scoreReachedAt !== undefined) {
+      const aAt = a.scoreReachedAt ? Date.parse(a.scoreReachedAt) : Infinity;
+      const bAt = b.scoreReachedAt ? Date.parse(b.scoreReachedAt) : Infinity;
+      if (aAt !== bAt) return aAt - bAt;
+    }
     // SUPER v5.0.5: 누적 순위 점수 → 마지막 판 점수 → 마지막 순위 → 마지막 데미지.
     if (
       a.totalPlacementPoints !== undefined &&

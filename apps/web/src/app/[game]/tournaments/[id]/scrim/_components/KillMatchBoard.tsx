@@ -65,11 +65,14 @@ export type KillMatchScrim = {
   targetPoints?: number | null;
   targetWinner?: { teamId: string; teamName: string; reachedAt: string } | null;
   teamPlayers?: { teamId: string; players: KillMatchPlayer[] }[];
+  /** 제한시간 뒤 — 자동 확정 시각과 「마지막 판 끝남」 누른 팀 */
+  finish?: { finishedTeamIds: string[]; finalizeAt: string } | null;
 };
 
 export type KillMatchRoomTeam = {
   id: string;
   name: string;
+  captainId?: string | null;
   members?: {
     id: string;
     userId?: string;
@@ -491,7 +494,8 @@ function StatusSlide({
                 아직 기록된 매치가 없습니다
               </p>
               <p className="mt-1 text-xs text-text-secondary sm:text-sm">
-                4명이 같은 스쿼드로 플레이한 매치를 3분마다 자동으로 가져옵니다.
+                4명이 같은 스쿼드로 플레이한 매치를 1분마다 자동으로 가져옵니다.
+                PUBG 반영에 10~15분 걸립니다.
               </p>
             </>
           )}
@@ -514,6 +518,22 @@ function StatusSlide({
               </p>
               <p className="text-xs text-text-tertiary">
                 {clockTime(scrim.cutoffAt!)} 전에 시작한 매치까지
+              </p>
+            </>
+          ) : scrim.finish ? (
+            // 제한시간 뒤 — 마지막 판이 PUBG 에 올라올 때까지 받고 자동 확정한다
+            <>
+              <p className="whitespace-nowrap text-xs text-text-tertiary">
+                최종 집계 · 자동 확정까지
+              </p>
+              <p className="text-3xl font-black tabular-nums text-text-primary sm:text-4xl">
+                {formatRemaining(
+                  Math.max(0, Date.parse(scrim.finish.finalizeAt) - now),
+                )}
+              </p>
+              <p className="whitespace-nowrap text-xs text-text-tertiary">
+                {clockTime(scrim.finish.finalizeAt)} 확정 · 팀장 끝남{" "}
+                {scrim.finish.finishedTeamIds.length}/{views.length}
               </p>
             </>
           ) : (

@@ -74,6 +74,8 @@ export type KillMatchSnapshot = {
           readyCount: number;
           requiredCount: number;
         } | null;
+        /** 킬내기 종료 뒤 — 자동 확정 시각과 「마지막 판 끝남」 누른 팀 */
+        finish?: { finishedTeamIds: string[]; finalizeAt: string } | null;
       })
     | null;
   rule: {
@@ -208,10 +210,24 @@ function remainingOf(km: KillMatchSnapshot, now: number) {
   if (km.mode && km.mode !== "KILL_MATCH") return null;
   if (scrim?.status === "COMPLETED") return null;
   if (scrim?.cutoffAt && scrim.status === "IN_PROGRESS") {
-    return Date.parse(scrim.cutoffAt) - now;
+    // 제한시간이 지나면 남은 시간 대신 「최종 집계」로 (finalizingOf)
+    const left = Date.parse(scrim.cutoffAt) - now;
+    return left > 0 ? left : null;
   }
   if (km.rule.winRule === "TARGET") return null;
   return (km.rule.durationMinutes ?? 60) * 60_000;
+}
+
+/**
+ * 제한시간이 끝나고 자동 확정을 기다리는 중이면 확정까지 남은 시간(ms).
+ * PUBG 는 판이 끝나고 10~15분 뒤에야 기록을 줘서, 마지막 판을 받아 우승자를 정할
+ * 때까지 결과가 바뀔 수 있다 — 시청자가 그걸 알 수 있게 띄운다.
+ */
+function finalizingOf(km: KillMatchSnapshot, now: number) {
+  const scrim = km.scrim;
+  if (!scrim?.cutoffAt || scrim.status !== "IN_PROGRESS") return null;
+  if (Date.parse(scrim.cutoffAt) > now || !scrim.finish) return null;
+  return Math.max(0, Date.parse(scrim.finish.finalizeAt) - now);
 }
 
 /** 배틀로얄 진행 — 끝난 매치 수 / 정한 매치 수 */
@@ -296,6 +312,7 @@ export function KillMatchHud({
   const rows = km.scrim?.leaderboard ?? [];
   const target = targetOf(km);
   const remaining = remainingOf(km, now);
+  const finalizing = finalizingOf(km, now);
   // 배틀로얄은 라운드를 미리 다 만들어 둔다 — 결과가 들어온 라운드 수로 새 매치를 잰다
   const flash = useMatchFlash(rows, roundProgress(km).done);
   const members = myMembers(km, teams);
@@ -361,6 +378,15 @@ export function KillMatchHud({
             </b>
             / {progress.total} 매치
           </div>
+        ) : finalizing !== null ? (
+          <>
+            <div className="px-3.5 text-sm font-black text-[#EDEDED]">
+              최종 집계
+            </div>
+            <div className="flex-1 text-sm text-[#D0D0D0]">
+              확정까지 {clock(finalizing)}
+            </div>
+          </>
         ) : remaining !== null ? (
           <>
             <div className="px-3.5 text-[23px] font-black">

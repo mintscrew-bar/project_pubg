@@ -124,6 +124,17 @@ export class ScrimController {
     return scrim;
   }
 
+  /** 팀장 「마지막 판 끝남」 — 킬내기 제한시간 뒤 */
+  @Post("finished")
+  async markTeamFinished(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+  ) {
+    const scrim = await this.scrimService.markTeamFinished(userId, roomId);
+    this.scrimGateway.broadcastScrimUpdate(roomId, "scrim-updated", scrim);
+    return scrim;
+  }
+
   @Patch("point-rule")
   async updatePointRule(
     @CurrentUser("sub") userId: string,

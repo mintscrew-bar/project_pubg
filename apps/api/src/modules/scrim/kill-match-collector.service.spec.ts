@@ -406,22 +406,17 @@ describe("수집 주기와 전역 예산", () => {
     expect(MAX_CALLS_PER_CYCLE).toBeGreaterThanOrEqual(2);
   });
 
-  it("종료 뒤에는 더 느리게 본다", () => {
-    expect(POST_CUTOFF_INTERVAL_MS).toBeGreaterThan(TICK_MS);
+  it("종료 뒤에도 진행 중과 같은 1분으로 본다 — 마지막 판이 우승을 가른다", () => {
+    // 사용자 결정 2026-12-21. 사이클이 방 하나만 보므로 예산은 진행 중과 같다
+    expect(POST_CUTOFF_INTERVAL_MS).toBe(TICK_MS);
     const after = perMinute(MAX_CALLS_PER_CYCLE, POST_CUTOFF_INTERVAL_MS);
-    expect(after / BUDGET_PER_MIN).toBeLessThan(1 / 20);
-  });
-
-  it("여유 시간 전체가 쓰는 콜 수는 한 줌이다", () => {
-    const cycles = COLLECT_GRACE_AFTER_CUTOFF_MS / POST_CUTOFF_INTERVAL_MS;
-    expect(cycles).toBeLessThanOrEqual(5);
-    expect(cycles * MAX_CALLS_PER_CYCLE).toBeLessThanOrEqual(15);
+    expect(after / BUDGET_PER_MIN).toBeLessThanOrEqual(1 / 3);
   });
 
   it("여유 시간은 마지막 한 판이 들어올 만큼 길다", () => {
-    // 킬내기는 핫드랍 급사가 잦아 판이 짧게 끝난다. 종료 직전에 시작한
-    // 판이 넉넉잡아 30분 뒤 상세로 나오고, 목록·상세 두 사이클이 더 든다.
-    const lastMatchVisibleMs = 30 * 60_000 + POST_CUTOFF_INTERVAL_MS;
+    // 종료 직전에 시작한 판이 끝까지 가면 30분, PUBG 공개 API 반영이
+    // 15분 더 걸린다(2026-12-21 실측). 목록·상세 사이클이 더 든다.
+    const lastMatchVisibleMs = 45 * 60_000 + 2 * POST_CUTOFF_INTERVAL_MS;
     expect(COLLECT_GRACE_AFTER_CUTOFF_MS).toBeGreaterThanOrEqual(
       lastMatchVisibleMs,
     );
@@ -474,6 +469,25 @@ describe("킬내기 확정과 자동 수집", () => {
     await expect(
       new ScrimService(prisma).completeScrim("host", "room"),
     ).rejects.toThrow("수집 중인 경기 기록이 있습니다");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("읽다 만 판이 없어도 최종 집계 시각 전에는 방장이 확정하지 못한다", async () => {
+    const prisma = db(new Date("2026-09-08T02:10:00Z"));
+    prisma.room.findUnique.mockResolvedValue({
+      hostId: "host",
+      teams: [],
+      scrim: {
+        id: "s",
+        roomId: "room",
+        status: "IN_PROGRESS",
+        cutoffAt,
+        collectorState: { pending: [] },
+      },
+    });
+    await expect(
+      new ScrimService(prisma).completeScrim("host", "room"),
+    ).rejects.toThrow("최종 집계 중");
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 

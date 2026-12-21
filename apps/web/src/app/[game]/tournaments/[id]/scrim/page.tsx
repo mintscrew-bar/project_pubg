@@ -97,6 +97,8 @@ type Scrim = {
    * 직접 입력한 라운드나 이 기능 이전에 수집한 경기는 비어 있다.
    */
   teamPlayers?: { teamId: string; players: ScrimPlayerTotal[] }[];
+  /** 제한시간 뒤 — 자동 확정 시각과 「마지막 판 끝남」 누른 팀 */
+  finish?: { finishedTeamIds: string[]; finalizeAt: string } | null;
   /** 시작 전 팀장 준비 현황. 시작한 뒤에는 null. */
   ready: {
     captains: {
@@ -398,6 +400,26 @@ export default function ScrimPage() {
     }
   };
 
+  // 팀장 「마지막 판 끝남」 — 모든 팀이 누르면 20분 더 받아 보고 자동 확정된다
+  const handleFinished = async () => {
+    if (
+      !window.confirm(
+        "우리 팀이 제한시간 안에 시작한 판이 모두 끝났나요? 아직 진행 중인 판이 있는데 누르면, 그 판은 확정 뒤에 들어와 빠질 수 있습니다.",
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      await scrimApi.markFinished(roomId);
+      addToast("마지막 판 끝남을 알렸습니다.", "success");
+      await load();
+    } catch (err: any) {
+      addToast(err?.response?.data?.message || "알리지 못했습니다.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleComplete = async () => {
     if (
       scrim?.cutoffAt &&
@@ -468,6 +490,11 @@ export default function ScrimPage() {
    * 형식이라 다음 라운드라는 개념이 없다 — 판마다 기록이 쌓이고 총점만 본다.
    */
   const isTimed = !!scrim.cutoffAt;
+  // 내가 팀장인 팀 — 제한시간 뒤 「마지막 판 끝남」을 누를 수 있다
+  const myCaptainTeamId =
+    (teams as { id: string; captainId?: string | null }[]).find(
+      (team) => !!user && team.captainId === user.id,
+    )?.id ?? null;
   const runningRound = scrim.rounds.find(
     (round) => round.status === "IN_PROGRESS",
   );
@@ -584,16 +611,13 @@ export default function ScrimPage() {
                 >
                   포인트 규칙
                 </Button>
-                <Button
-                  onClick={handleComplete}
-                  disabled={
-                    busy ||
-                    !!(scrim.cutoffAt && now < Date.parse(scrim.cutoffAt))
-                  }
-                >
-                  <Flag className="mr-1.5 h-4 w-4" />
-                  {isKillMatch ? "킬내기 확정" : "스크림 확정"}
-                </Button>
+                {/* 시간제 킬내기는 최종 집계가 끝나면 자동 확정된다 — 방장 확정 버튼이 없다 */}
+                {!scrim.cutoffAt && (
+                  <Button onClick={handleComplete} disabled={busy}>
+                    <Flag className="mr-1.5 h-4 w-4" />
+                    {isKillMatch ? "킬내기 확정" : "스크림 확정"}
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -675,6 +699,27 @@ export default function ScrimPage() {
         {/* 킬내기는 현황 장 맨 위 카드가 최종 결과를 보여주므로 시상대를 겹쳐 띄우지 않는다 */}
         {!scrim.ready && !isTimed && <FinalResultSummary scrim={scrim} />}
         {/* 킬내기: 현황·팀원 기록·매치 기록·점수 추이를 좌우로 넘기는 화면 */}
+        {/* 제한시간 뒤 팀장에게만 — 「마지막 판 끝남」 */}
+        {!scrim.ready &&
+          isTimed &&
+          myCaptainTeamId &&
+          scrim.finish &&
+          !scrim.finish.finishedTeamIds.includes(myCaptainTeamId) && (
+            <div className="m-keep-border flex flex-col gap-3 rounded-lg border border-accent-primary/40 bg-accent-primary/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="break-keep text-sm text-text-secondary">
+                제한시간이 끝났습니다. 우리 팀이 시간 안에 시작한 판이 모두
+                끝났으면 눌러주세요. 모든 팀이 누르면 20분 뒤, 아니면 종료 60분
+                뒤 자동으로 확정됩니다.
+              </p>
+              <Button
+                onClick={handleFinished}
+                disabled={busy}
+                className="whitespace-nowrap"
+              >
+                마지막 판 끝남
+              </Button>
+            </div>
+          )}
         {!scrim.ready && isTimed && (
           <KillMatchBoard
             scrim={scrim}
