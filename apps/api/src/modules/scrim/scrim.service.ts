@@ -22,6 +22,7 @@ import {
 } from "@nexus/types";
 import { Inject, Optional } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { isTestBotUser } from "../common/test-bot.util";
 import type { RoomProgressScrim } from "../discord/room-progress-panel";
 import { CreateScrimDto, SubmitRoundResultDto } from "./dto";
 import {
@@ -148,6 +149,11 @@ export class ScrimService {
       const roster: KillMatchCollectionState["roster"] = [];
       for (const team of teams)
         for (const member of team.members) {
+          // 테스트 봇은 배그 계정이 없다. 봇을 채워 기능을 시험하는 방이 여기서
+          // 막히면 킬내기를 끝까지 돌려볼 수 없으므로 봇은 수집 명단에서만 뺀다.
+          // 봇이 낀 팀은 네 계정이 다 모이지 않아 자동 집계에 잡히지 않는다
+          // (실제 경기가 없으니 잡힐 것도 없다). 사람 참가자는 그대로 검사한다.
+          if (isTestBotUser(member.user)) continue;
           const account = member.user.pubgAccounts[0];
           if (
             !account?.playerId ||
@@ -279,10 +285,32 @@ export class ScrimService {
     });
   }
 
+  /**
+   * 테스트 봇 팀장은 늘 준비된 것으로 친다.
+   *
+   * 봇은 준비 버튼을 누를 수 없어, 봇을 채워 시험하는 방이 "전원 준비"에서
+   * 영영 멈췄다. 사람 팀장의 준비는 그대로 받는다.
+   */
+  private readyWithBots(
+    captains: { captainId: string; captain: { username: string } | null }[],
+    pressed: Set<string>,
+  ) {
+    const ready = new Set(pressed);
+    for (const team of captains) {
+      if (team.captain && isTestBotUser(team.captain)) {
+        ready.add(team.captainId);
+      }
+    }
+    return ready;
+  }
+
   /** 준비 현황. 화면이 누가 남았는지 보여준다. */
   async getReadyState(roomId: string) {
     const captains = await this.loadCaptains(roomId);
-    const ready = this.readyCaptains.get(roomId) ?? new Set<string>();
+    const ready = this.readyWithBots(
+      captains,
+      this.readyCaptains.get(roomId) ?? new Set<string>(),
+    );
     return {
       captains: captains.map((team) => ({
         teamId: team.id,
@@ -314,14 +342,29 @@ export class ScrimService {
 
     const captains = await this.loadCaptains(roomId);
     const isCaptain = captains.some((team) => team.captainId === userId);
-    if (!isCaptain) {
+    // 팀장이 전부 테스트 봇이면 누를 사람이 없다 — 그때만 방장이 대신 시작한다.
+    const allBotCaptains =
+      captains.length > 0 &&
+      captains.every((team) => team.captain && isTestBotUser(team.captain));
+    let hostStartsForBots = false;
+    if (!isCaptain && allBotCaptains) {
+      const room = await this.prisma.room.findUnique({
+        where: { id: roomId },
+        select: { hostId: true },
+      });
+      hostStartsForBots = room?.hostId === userId;
+    }
+    if (!isCaptain && !hostStartsForBots) {
       throw new ForbiddenException("팀장만 준비할 수 있습니다.");
     }
 
-    const ready = this.readyCaptains.get(roomId) ?? new Set<string>();
-    if (ready.has(userId)) ready.delete(userId);
-    else ready.add(userId);
-    this.readyCaptains.set(roomId, ready);
+    const pressed = this.readyCaptains.get(roomId) ?? new Set<string>();
+    if (isCaptain) {
+      if (pressed.has(userId)) pressed.delete(userId);
+      else pressed.add(userId);
+      this.readyCaptains.set(roomId, pressed);
+    }
+    const ready = this.readyWithBots(captains, pressed);
 
     const allReady =
       captains.length > 0 &&

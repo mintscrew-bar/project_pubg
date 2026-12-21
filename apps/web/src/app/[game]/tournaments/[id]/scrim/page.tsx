@@ -680,6 +680,13 @@ function KillMatchReady({
           >
             {mine.ready ? "준비 취소" : "준비"}
           </Button>
+        ) : ready.requiredCount > 0 &&
+          ready.readyCount === ready.requiredCount ? (
+          // 팀장이 전부 테스트 봇인 방 — 봇은 누를 수 없어 방장이 대신 시작한다
+          // (방장이 아니면 서버가 거절한다)
+          <Button className="w-full" disabled={busy} onClick={toggle}>
+            경기 시작 (방장)
+          </Button>
         ) : (
           <p className="text-xs text-text-tertiary">
             팀장이 모두 준비하면 자동으로 시작합니다.

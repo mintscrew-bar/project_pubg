@@ -168,6 +168,8 @@ export class KillMatchCollectorService {
         const anchors = [...new Set(state.roster.map((p) => p.teamId))].map(
           (teamId) => state.roster.find((p) => p.teamId === teamId)!,
         );
+        // 전원이 테스트 봇인 방은 조회할 계정이 없다 — 수집할 것도 없다.
+        if (anchors.length === 0) return false;
         const account = anchors[state.cursor % anchors.length];
         const ids = await this.api.getPlayerMatchIds(
           account.platform,
