@@ -548,7 +548,7 @@ export default function ScrimPage() {
       ? `사망 ${killPts(scrim.pointRule.deathPoints ?? 0)}`
       : null,
     `치킨 ${killPts(scrim.pointRule.placementPoints[0] ?? 0)}`,
-    "3분마다 전적 자동 집계",
+    "1분마다 전적 자동 집계",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -2092,7 +2092,7 @@ function ProvisionalEntry({
       </div>
       <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-end">
         {isHost && (
-          <label className="col-span-3 text-xs text-text-secondary sm:col-span-1">
+          <label className="col-span-3 flex flex-col text-xs text-text-secondary sm:col-span-1">
             팀
             <select
               value={teamId}
@@ -2107,7 +2107,7 @@ function ProvisionalEntry({
             </select>
           </label>
         )}
-        <label className="text-xs text-text-secondary">
+        <label className="flex flex-col text-xs text-text-secondary">
           순위
           <input
             inputMode="numeric"
@@ -2117,7 +2117,7 @@ function ProvisionalEntry({
             className={`mt-1 ${field}`}
           />
         </label>
-        <label className="text-xs text-text-secondary">
+        <label className="flex flex-col text-xs text-text-secondary">
           팀 킬
           <input
             inputMode="numeric"
@@ -2127,7 +2127,7 @@ function ProvisionalEntry({
             className={`mt-1 ${field}`}
           />
         </label>
-        <label className="text-xs text-text-secondary">
+        <label className="flex flex-col text-xs text-text-secondary">
           사망
           <select
             value={deaths}
