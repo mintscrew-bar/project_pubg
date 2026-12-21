@@ -1081,9 +1081,12 @@ export class BroadcastService {
       const viewer = (room.participants ?? []).find(
         (p: any) => p.userId === streamer.id,
       );
-      // 자유 매치는 결과를 남기지 않는다 — 스크림이 없다
+      // 자유 매치는 결과를 남기지 않는다 — 스크림이 없다.
+      // 경기 중·끝난 방에서만 스크림을 읽는다. 로비로 돌아간 방(WAITING)에는 지난 판의
+      // 확정 스크림이 남아 있어서, 그대로 넘기면 새 판 대기실 대신 지난 결과가 뜬다.
       const scrim =
-        room.pubgGameMode === "FREE_MATCH"
+        room.pubgGameMode === "FREE_MATCH" ||
+        (room.status !== "IN_PROGRESS" && room.status !== "COMPLETED")
           ? null
           : ((await this.scrims?.getScrimByRoom(room.id)) ?? null);
       return {

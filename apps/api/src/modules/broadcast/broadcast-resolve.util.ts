@@ -97,7 +97,7 @@ export function broadcastStreamerWhere(
  * 스트리머가 지금 송출 중인 방 id를 해석한다.
  * 1) 수동 오버라이드(broadcastLiveRoomId)가 여전히 내 방이고 종료 전이면 그 방
  * 2) 아니면 내가 호스트인 가장 최근 활성(미종료) 방
- * 3) 그것도 없으면 내가 참가한 가장 최근 방 (끝난 방은 끝난 지 15분 안만 — 결과 화면용.
+ * 3) 그것도 없으면 내가 참가했거나 방장인 가장 최근 방 (끝난 방은 끝난 지 15분 안만 — 결과 화면용.
  *    킬내기 확정은 completedAt 을 적지 않아 updatedAt 으로 잰다)
  * 활성 방이 없으면(대기 상태) null.
  */
@@ -130,13 +130,21 @@ export async function activeRoomIdForUser(
 
   // 방장이 아니어도 참가자면 그 방을 띄운다 — 스트리머 킬내기는 팀마다 스트리머가
   // 자기 방송에 자기 팀 기준 화면을 띄운다. 끝난 방(결과 화면)은 잠깐만 따라간다.
+  // 참가하지 않고 진행만 한 방장도 끝난 직후 결과 화면을 띄워야 해서 방장도 같이 본다.
   const recentlyCompleted = new Date(Date.now() - KILL_MATCH_RESULT_HOLD_MS);
   const joined = await prisma.room.findFirst({
     where: {
-      participants: { some: { userId } },
-      OR: [
-        { status: { not: RoomStatus.COMPLETED } },
-        { status: RoomStatus.COMPLETED, updatedAt: { gte: recentlyCompleted } },
+      AND: [
+        { OR: [{ participants: { some: { userId } } }, { hostId: userId }] },
+        {
+          OR: [
+            { status: { not: RoomStatus.COMPLETED } },
+            {
+              status: RoomStatus.COMPLETED,
+              updatedAt: { gte: recentlyCompleted },
+            },
+          ],
+        },
       ],
     },
     orderBy: { createdAt: "desc" },

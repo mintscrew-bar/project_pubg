@@ -64,7 +64,18 @@ export type KillMatchSnapshot = {
   mode?: PubgMode;
   /** 대기실 명단 */
   players?: PubgLobbyPlayer[];
-  scrim: (KillMatchScrim & { status: string; totalRounds?: number }) | null;
+  scrim:
+    | (KillMatchScrim & {
+        status: string;
+        totalRounds?: number;
+        /** 시간제 킬내기 시작 전 — 팀장 준비 현황 */
+        ready?: {
+          captains: { teamId: string; userId: string; ready: boolean }[];
+          readyCount: number;
+          requiredCount: number;
+        } | null;
+      })
+    | null;
   rule: {
     winRule: string;
     targetPoints: number | null;
@@ -277,7 +288,8 @@ export function KillMatchHud({
   const rows = km.scrim?.leaderboard ?? [];
   const target = targetOf(km);
   const remaining = remainingOf(km, now);
-  const flash = useMatchFlash(rows, km.scrim?.rounds.length ?? 0);
+  // 배틀로얄은 라운드를 미리 다 만들어 둔다 — 결과가 들어온 라운드 수로 새 매치를 잰다
+  const flash = useMatchFlash(rows, roundProgress(km).done);
   const members = myMembers(km, teams);
   const myIndex = rows.findIndex((row) => row.teamId === km.viewerTeamId);
   const myRow = myIndex >= 0 ? rows[myIndex] : null;
@@ -1173,6 +1185,18 @@ function avgScore(members: PubgLobbyPlayer[]) {
  *  - 팀이 정해진 뒤     : 「팀 확정」, 등급
  */
 function lobbyPhaseOf(roomStatus: string | undefined, km: KillMatchSnapshot) {
+  // 시간제 킬내기 — 스크림은 만들었고 팀장들이 준비를 누르는 중
+  if (km.scrim?.status === "PENDING") {
+    const ready = km.scrim.ready;
+    return {
+      label: "시작 준비",
+      badge: ready
+        ? `팀장 준비 ${ready.readyCount}/${ready.requiredCount}`
+        : "시작 준비",
+      showScore: false,
+      showGrade: false,
+    };
+  }
   const formed =
     roomStatus === "DRAFT_COMPLETED" ||
     roomStatus === "ROLE_SELECTION" ||
@@ -1250,6 +1274,14 @@ export function PubgLobbyScene({
   const target = targetOf(km);
   const max = maxParticipants ?? players.length;
   const phase = lobbyPhaseOf(roomStatus, km);
+  // 준비 표시 — 킬내기 시작 준비 중이면 팀장 준비, 아니면 대기실 준비
+  const readyCaptains = km.scrim?.ready
+    ? new Set(
+        km.scrim.ready.captains.filter((c) => c.ready).map((c) => c.userId),
+      )
+    : null;
+  const readyOf = (member: PubgLobbyPlayer) =>
+    readyCaptains ? readyCaptains.has(member.userId) : member.isReady;
   const status = phase.badge ?? lobbyStatusOf(roomStatus, km);
   const fill = max > 0 ? Math.min(100, (players.length / max) * 100) : 0;
 
@@ -1434,7 +1466,7 @@ export function PubgLobbyScene({
                                 : "–"}
                             </span>
                           ) : (
-                            member.isReady && (
+                            readyOf(member) && (
                               <span
                                 className={`flex-none font-black ${compact ? "text-[11px]" : "text-sm"}`}
                                 style={{ color: YELLOW }}
