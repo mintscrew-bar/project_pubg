@@ -760,7 +760,14 @@ export class StreamerService {
     }));
   }
 
-  /** 관리자 수동 검증 — 코드 대조가 어려운 경우의 예외 경로 */
+  /**
+   * 관리자 수동 검증 — 코드 대조가 어려운 경우의 예외 경로.
+   *
+   * 라이브 확인은 채널 id 로 한다. 채널 id 는 원래 스트리머가 「인증 코드 받기」를
+   * 누를 때만 채워져서, 관리자가 인증만 켜 주면 인증 표시는 붙어도 방송을 못 불러왔다.
+   * 그래서 인증을 켤 때 등록된 채널 주소에서 채널 id 를 뽑아 같이 저장하고,
+   * 채널 이름·사진·팔로워 수도 가져온다(못 가져와도 인증은 진행).
+   */
   async setVerified(profileId: string, verified: boolean) {
     const profile = await this.prisma.streamerProfile.findUnique({
       where: { id: profileId },
@@ -768,13 +775,74 @@ export class StreamerService {
     if (!profile)
       throw new NotFoundException("스트리머 프로필을 찾을 수 없습니다.");
 
-    return this.prisma.streamerProfile.update({
-      where: { id: profileId },
-      data: {
-        verifiedAt: verified ? new Date() : null,
-        verificationCode: null,
-        verificationExpiresAt: null,
+    // 인증 해제 — 채널 id 는 남겨 둔다(다시 켤 때 그대로 쓴다)
+    if (!verified) {
+      return this.prisma.streamerProfile.update({
+        where: { id: profileId },
+        data: {
+          verifiedAt: null,
+          verificationCode: null,
+          verificationExpiresAt: null,
+        },
+      });
+    }
+
+    const provider = this.providers.get(profile.platform);
+    const channelId =
+      provider?.parseChannelId(profile.channelUrl) ?? profile.channelId;
+    if (!channelId) {
+      throw new BadRequestException(
+        "채널 주소에서 채널 아이디를 읽지 못했습니다. 채널 홈 주소인지 확인해주세요.",
+      );
+    }
+
+    // 같은 채널을 다른 계정이 이미 인증했으면 막는다 (사칭 방지)
+    const others = await this.prisma.streamerProfile.findMany({
+      where: {
+        platform: profile.platform,
+        channelId,
+        NOT: { id: profile.id },
       },
+      select: { id: true, verifiedAt: true },
+    });
+    if (others.some((other) => other.verifiedAt)) {
+      throw new BadRequestException("이미 다른 계정이 인증한 채널입니다.");
+    }
+
+    // 채널 이름·사진 — 못 가져와도 인증은 한다(관리자가 확인한 것이므로)
+    const identity = provider
+      ? await provider.fetchIdentity(channelId).catch(() => null)
+      : null;
+
+    return this.prisma.$transaction(async (tx) => {
+      // 인증 안 된 다른 계정이 코드만 받아 둔 채로 이 채널을 쥐고 있으면 풀어 준다
+      // (채널 id 는 플랫폼마다 하나만 저장될 수 있다)
+      if (others.length > 0) {
+        await tx.streamerProfile.updateMany({
+          where: { id: { in: others.map((other) => other.id) } },
+          data: {
+            channelId: null,
+            verificationCode: null,
+            verificationExpiresAt: null,
+          },
+        });
+      }
+      return tx.streamerProfile.update({
+        where: { id: profileId },
+        data: {
+          channelId,
+          verifiedAt: new Date(),
+          verificationCode: null,
+          verificationExpiresAt: null,
+          ...(identity
+            ? {
+                channelName: identity.channelName ?? profile.channelName,
+                channelImageUrl: identity.channelImageUrl,
+                followerCount: identity.followerCount,
+              }
+            : {}),
+        },
+      });
     });
   }
 
