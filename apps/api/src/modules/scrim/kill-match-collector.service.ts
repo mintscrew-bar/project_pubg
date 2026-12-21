@@ -70,6 +70,8 @@ export interface KillMatchCollectionState {
     teamName: string;
     playerId: string;
     platform: PubgPlatform;
+    /** 이 계정을 등록한 유저 — 개인 기록을 유저와 잇는다. 예전에 시작한 방에는 없다 */
+    userId?: string;
   }[];
   cursor: number;
   pending: { id: string; platform: PubgPlatform }[];
@@ -215,6 +217,11 @@ export class KillMatchCollectorService {
         deaths: number;
         points: number;
       }[] = [];
+      // 팀 합계의 재료가 된 개인 기록 — 「그 팀에서 누가 몇 킬」을 보여주는 데 쓴다
+      const playerRows: Omit<
+        Prisma.ScrimPlayerResultCreateManyInput,
+        "roundId"
+      >[] = [];
       if (
         started >= scrim.startsAt &&
         started < scrim.cutoffAt &&
@@ -233,6 +240,22 @@ export class KillMatchCollectorService {
               members.every((p) => t.playerIds.includes(p.playerId)),
           );
           if (!team || team.placement < 1) continue;
+          for (const player of team.players ?? []) {
+            playerRows.push({
+              teamId,
+              userId:
+                members.find((p) => p.playerId === player.playerId)?.userId ??
+                null,
+              playerId: player.playerId,
+              playerName: player.name,
+              kills: player.kills,
+              assists: player.assists,
+              knocks: player.knocks,
+              damage: player.damage,
+              died: player.died,
+              survivedSec: player.survivedSec,
+            });
+          }
           rows.push({
             teamId,
             teamName: members[0].teamName,
@@ -275,7 +298,7 @@ export class KillMatchCollectorService {
               where: { scrimId: scrim.id },
               _max: { roundNumber: true },
             });
-            await tx.scrimRound.create({
+            const round = await tx.scrimRound.create({
               data: {
                 scrimId: scrim.id,
                 roundNumber: (last._max.roundNumber ?? 0) + 1,
@@ -287,6 +310,12 @@ export class KillMatchCollectorService {
                 results: { create: rows },
               },
             });
+            if (playerRows.length) {
+              await tx.scrimPlayerResult.createMany({
+                data: playerRows.map((row) => ({ ...row, roundId: round.id })),
+                skipDuplicates: true,
+              });
+            }
             await tx.scrim.update({
               where: { id: scrim.id },
               data: { totalRounds: { increment: 1 } },

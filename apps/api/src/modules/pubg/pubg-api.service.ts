@@ -435,6 +435,19 @@ export class PubgApiService {
 }
 
 /** 매치 한 건에서 뽑아낸 팀 성적 */
+/** 한 경기에서 한 사람이 낸 성적 */
+export interface PubgMatchPlayerResult {
+  playerId: string;
+  name: string;
+  kills: number;
+  assists: number;
+  /** 기절시킨 횟수 */
+  knocks: number;
+  damage: number;
+  died: boolean;
+  survivedSec: number;
+}
+
 export interface PubgMatchTeamResult {
   /** 로스터 ID. 팀을 식별하는 값이지만 매치마다 새로 생긴다. */
   rosterId: string;
@@ -452,6 +465,8 @@ export interface PubgMatchTeamResult {
   /** 실제 참가자 닉네임. 로스터 인원이 팀 정원과 다를 수 있다(Task 1 주의). */
   playerNames: string[];
   playerIds: string[];
+  /** 팀원 개인 기록 (팀 합계의 재료) */
+  players: PubgMatchPlayerResult[];
   damage: number;
 }
 
@@ -484,6 +499,9 @@ interface PubgMatchResponse {
         playerId?: string;
         damageDealt?: number;
         kills?: number;
+        assists?: number;
+        DBNOs?: number;
+        timeSurvived?: number;
         /** `alive` 면 생존, 그 외("byplayer"·"suicide"·"logout")는 사망 */
         deathType?: string;
       };
@@ -524,6 +542,20 @@ function parseMatch(body: PubgMatchResponse): PubgMatchDetail {
           .length,
         playerNames: members.map((s) => s.name ?? "").filter(Boolean),
         playerIds: members.map((s) => s.playerId ?? "").filter(Boolean),
+        // 개인 기록. 계정 ID 가 없는 참가자는 누구인지 알 수 없어 뺀다.
+        players: members
+          .filter((s) => !!s.playerId)
+          .map((s) => ({
+            playerId: s.playerId!,
+            name: s.name ?? "",
+            kills: s.kills ?? 0,
+            assists: s.assists ?? 0,
+            knocks: s.DBNOs ?? 0,
+            damage: Math.round((s.damageDealt ?? 0) * 10) / 10,
+            // `deathType` 이 없으면 판단할 수 없으므로 사망으로 세지 않는다
+            died: !!s.deathType && s.deathType !== "alive",
+            survivedSec: Math.round(s.timeSurvived ?? 0),
+          })),
         damage: members.reduce((sum, s) => sum + (s.damageDealt ?? 0), 0),
       };
     })

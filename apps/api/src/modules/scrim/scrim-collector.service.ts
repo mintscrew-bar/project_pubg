@@ -255,12 +255,28 @@ export class ScrimCollectorService {
     // 로스터는 인게임 파티 단위라 우리 팀 구성과 어긋날 수 있어, 닉네임이
     // 가장 많이 겹치는 팀에 붙이고 한 팀이 두 번 붙는 것은 막는다.
     const nameToTeam = new Map<string, string>();
+    // 개인 기록을 유저와 잇는 데 쓴다 (닉네임 → 유저)
+    const nameToUser = new Map<string, string>();
     for (const participant of room.participants) {
       const name = participant.user.pubgAccounts[0]?.playerName;
       if (name && participant.teamId) {
         nameToTeam.set(name.trim().toLowerCase(), participant.teamId);
+        nameToUser.set(name.trim().toLowerCase(), participant.userId);
       }
     }
+    // 팀 합계의 재료가 된 개인 기록
+    const playerRows: {
+      teamId: string;
+      userId: string | null;
+      playerId: string;
+      playerName: string;
+      kills: number;
+      assists: number;
+      knocks: number;
+      damage: number;
+      died: boolean;
+      survivedSec: number;
+    }[] = [];
 
     // 깐부킬내기(7대7~8대8)는 한 팀이 인게임 스쿼드 두 개로 갈라져 들어간다.
     // 로스터 하나당 팀 하나로 못 박으면 우리 팀의 절반이 통째로 빠진다.
@@ -288,6 +304,21 @@ export class ScrimCollectorService {
       if (!winner) continue;
       if (!splitSquad && (winner[1] !== 4 || roster.playerNames.length !== 4))
         continue;
+
+      for (const player of roster.players ?? []) {
+        playerRows.push({
+          teamId: winner[0],
+          userId: nameToUser.get(player.name.trim().toLowerCase()) ?? null,
+          playerId: player.playerId,
+          playerName: player.name,
+          kills: player.kills,
+          assists: player.assists,
+          knocks: player.knocks,
+          damage: player.damage,
+          died: player.died,
+          survivedSec: player.survivedSec,
+        });
+      }
 
       const current = merged.get(winner[0]);
       if (!current) {
@@ -345,6 +376,14 @@ export class ScrimCollectorService {
           ),
         })),
       });
+      // 다시 수집하면 개인 기록도 새로 쓴다
+      await tx.scrimPlayerResult.deleteMany({ where: { roundId: round.id } });
+      if (playerRows.length) {
+        await tx.scrimPlayerResult.createMany({
+          data: playerRows.map((row) => ({ ...row, roundId: round.id })),
+          skipDuplicates: true,
+        });
+      }
       await tx.scrimRound.update({
         where: { id: round.id },
         data: {

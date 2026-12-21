@@ -2172,6 +2172,7 @@ model ScrimRound {
   updatedAt    DateTime          @updatedAt
   scrim        Scrim             @relation(fields: [scrimId], references: [id], onDelete: Cascade)
   results      ScrimTeamResult[]
+  playerResults ScrimPlayerResult[]
 
   @@unique([scrimId, roundNumber])
   @@unique([scrimId, pubgMatchId])
@@ -2182,6 +2183,37 @@ enum ScrimRoundStatus {
   PENDING
   IN_PROGRESS
   COMPLETED
+}
+
+/// 한 라운드에서 한 사람이 낸 성적 (자동 수집한 라운드만 있다).
+///
+/// 팀 합계(`ScrimTeamResult`)만으로는 "그 팀에서 누가 몇 킬을 했는지"를 보여줄 수 없다.
+/// 팀·유저가 지워져도 기록은 읽을 수 있어야 해서 teamId·userId 는 FK 없이 값만 둔다.
+model ScrimPlayerResult {
+  id          String     @id @default(cuid())
+  roundId     String
+  teamId      String?
+  /// 이 PUBG 계정을 등록한 유저. 계정을 못 찾았으면 null (닉네임으로만 보인다)
+  userId      String?
+  /// PUBG 계정 ID (`account.xxx`)
+  playerId    String
+  /// 경기 당시 닉네임
+  playerName  String
+  kills       Int        @default(0)
+  assists     Int        @default(0)
+  /// 기절시킨 횟수 (DBNOs)
+  knocks      Int        @default(0)
+  damage      Float      @default(0)
+  /// 이 판에서 죽었는지. 킬내기는 사망이 감점이다
+  died        Boolean    @default(false)
+  survivedSec Int        @default(0)
+  createdAt   DateTime   @default(now())
+  round       ScrimRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+
+  @@unique([roundId, playerId])
+  @@index([roundId])
+  @@index([userId])
+  @@map("scrim_player_results")
 }
 
 /// 한 라운드에서 한 팀이 낸 성적.

@@ -59,6 +59,21 @@ type ScrimRound = {
   }[];
 };
 
+type ScrimPlayerTotal = {
+  playerId: string;
+  playerName: string;
+  userId: string | null;
+  username: string | null;
+  rounds: number;
+  kills: number;
+  assists: number;
+  knocks: number;
+  damage: number;
+  deaths: number;
+  /** 킬 점수 + 사망 점수 (순위 점수는 팀 몫이라 들어가지 않는다) */
+  points: number;
+};
+
 type Scrim = {
   startsAt: string | null;
   cutoffAt: string | null;
@@ -70,6 +85,11 @@ type Scrim = {
   pointRule: PubgPointRule;
   rounds: ScrimRound[];
   leaderboard: ScrimLeaderboardRow[];
+  /**
+   * 팀별 구성원 누적 기록. 자동 수집한 경기만 개인 기록이 있다 —
+   * 직접 입력한 라운드나 이 기능 이전에 수집한 경기는 비어 있다.
+   */
+  teamPlayers?: { teamId: string; players: ScrimPlayerTotal[] }[];
   /** 시작 전 팀장 준비 현황. 시작한 뒤에는 null. */
   ready: {
     captains: {
@@ -479,6 +499,7 @@ export default function ScrimPage() {
         {!scrim.ready && (
           <FinalResultSummary scrim={scrim} />
         )}
+        {!scrim.ready && <TeamPlayerScores scrim={scrim} />}
         {!scrim.ready && (
           <Leaderboard scrim={scrim} lastRoundIndex={lastRoundIndex} teams={teams} />
         )}
@@ -612,6 +633,97 @@ function FinalResultSummary({ scrim }: { scrim: Scrim }) {
         </div>
         <p className="mt-4 text-xs text-text-secondary">
           전체 {scrim.leaderboard.length}팀의 라운드별 기록과 순위 변동은 아래에서 확인할 수 있습니다.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** 구성원 한 줄 — 이름, 개인 점수, 킬·어시·사망, 딜량 */
+function PlayerScoreRow({ player }: { player: ScrimPlayerTotal }) {
+  return (
+    <li className="flex items-center justify-between gap-3 rounded-lg bg-bg-primary/50 px-3 py-2">
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-semibold text-text-primary">
+          {player.playerName}
+        </span>
+        <span className="block whitespace-nowrap text-[11px] text-text-tertiary">
+          {player.kills}킬 · {player.assists}어시 · {player.deaths}사망 · 딜{" "}
+          {player.damage.toLocaleString()}
+        </span>
+      </span>
+      <span
+        className={`whitespace-nowrap text-sm font-black tabular-nums ${
+          player.points < 0 ? "text-accent-danger" : "text-accent-primary"
+        }`}
+      >
+        {player.points > 0 ? `+${player.points}` : player.points}점
+      </span>
+    </li>
+  );
+}
+
+/**
+ * 팀별 구성원 점수.
+ *
+ * 팀 합계만 보면 누가 점수를 벌고 누가 깎았는지 알 수 없다. 순위대로 팀을 놓고
+ * 그 안에서 개인 점수가 높은 순으로 적는다. 개인 점수는 킬·사망만 센다 —
+ * 순위 점수(치킨 보너스)는 팀이 받는 것이라 나누지 않는다.
+ */
+function TeamPlayerScores({ scrim }: { scrim: Scrim }) {
+  const byTeam = new Map(
+    (scrim.teamPlayers ?? []).map((team) => [team.teamId, team.players]),
+  );
+  const rows = scrim.leaderboard.filter(
+    (row) => row.teamId && (byTeam.get(row.teamId)?.length ?? 0) > 0,
+  );
+  // 개인 기록이 하나도 없으면(직접 입력만 했거나 아직 집계 전) 그리지 않는다
+  if (rows.length === 0) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>팀별 구성원 점수</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {rows.map((row) => {
+            const rank =
+              scrim.leaderboard.findIndex((r) => r.teamId === row.teamId) + 1;
+            return (
+              <div
+                key={row.teamId}
+                className={`rounded-xl border p-3 ${
+                  rank === 1
+                    ? "border-accent-warning/50 bg-accent-warning/[0.08]"
+                    : "border-bg-tertiary bg-bg-secondary/50"
+                }`}
+              >
+                <div className="mb-2 flex items-baseline justify-between gap-2">
+                  <p className="min-w-0 truncate font-bold text-text-primary">
+                    <span className="mr-1.5 text-xs text-text-tertiary">
+                      {rank}위
+                    </span>
+                    {row.teamName}
+                  </p>
+                  <p className="whitespace-nowrap text-sm font-black text-text-primary">
+                    {row.totalPoints}점
+                  </p>
+                </div>
+                <ul className="space-y-1.5">
+                  {byTeam.get(row.teamId!)!.map((player) => (
+                    <PlayerScoreRow key={player.playerId} player={player} />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-xs text-text-tertiary">
+          개인 점수는 킬 {scrim.pointRule.killPoints}점
+          {(scrim.pointRule.deathPoints ?? 0) !== 0 &&
+            ` · 사망 ${scrim.pointRule.deathPoints}점`}
+          으로 계산합니다. 순위 점수는 팀 점수에만 들어갑니다. 자동 집계한
+          경기만 개인 기록이 있습니다.
         </p>
       </CardContent>
     </Card>
@@ -932,6 +1044,9 @@ function Leaderboard({
   const [expanded, setExpanded] = useState<string | null>(null);
   const before = previousRanks(scrim, lastRoundIndex);
   const teamMembers = new Map(teams.map((team) => [team.id, team.members ?? []]));
+  const teamPlayers = new Map(
+    (scrim.teamPlayers ?? []).map((team) => [team.teamId, team.players]),
+  );
   return (
     <Card>
       <CardHeader>
@@ -954,11 +1069,11 @@ function Leaderboard({
                 <td className="py-2.5 pr-3"><button type="button" onClick={() => setExpanded(isOpen ? null : key)} aria-expanded={isOpen} className="text-left font-semibold text-text-primary hover:text-accent-primary">{row.teamName}<span className="ml-2 text-xs text-text-tertiary">{isOpen ? "접기" : "팀원 보기"}</span></button>{row.wins > 0 && <Badge variant="primary" className="ml-2">치킨 {row.wins}회</Badge>}</td>
                 {row.roundPoints.map((points, i) => <td key={i} className={`py-2.5 pr-3 text-center ${i === lastRoundIndex ? "font-bold text-accent-primary" : "text-text-secondary"}`}>{points === null ? "–" : points}</td>)}
                 <td className="py-2.5 pr-3 text-right text-text-secondary">{row.totalKills}</td><td className="py-2.5 pr-3 text-right text-text-secondary">{row.totalDeaths}</td><td className="py-2.5 text-right font-black">{row.totalPoints}</td>
-              </tr>{isOpen && <tr className="border-b border-bg-tertiary"><td colSpan={scrim.rounds.length + 5} className="bg-bg-primary p-3"><div className="grid gap-2 sm:grid-cols-2">{members.length > 0 ? members.map((member) => <div key={member.id} className="flex items-center justify-between rounded-md border border-bg-tertiary bg-bg-secondary px-4 py-3"><span className="truncate font-semibold">{member.user?.nickname ?? member.user?.username ?? "참가자"}</span><span className="text-xs text-text-tertiary">K/D/A · 딜량 수집 대기</span></div>) : <p className="px-2 py-3 text-xs text-text-tertiary">팀원 정보가 아직 없습니다.</p>}</div></td></tr>}</Fragment>;
+              </tr>{isOpen && <tr className="border-b border-bg-tertiary"><td colSpan={scrim.rounds.length + 5} className="bg-bg-primary p-3">{(teamPlayers.get(row.teamId ?? "")?.length ?? 0) > 0 ? <ul className="grid gap-2 sm:grid-cols-2">{teamPlayers.get(row.teamId ?? "")!.map((player) => <PlayerScoreRow key={player.playerId} player={player} />)}</ul> : <div className="grid gap-2 sm:grid-cols-2">{members.length > 0 ? members.map((member) => <div key={member.id} className="flex items-center justify-between rounded-md border border-bg-tertiary bg-bg-secondary px-4 py-3"><span className="truncate font-semibold">{member.user?.nickname ?? member.user?.username ?? "참가자"}</span><span className="text-xs text-text-tertiary">개인 기록 없음</span></div>) : <p className="px-2 py-3 text-xs text-text-tertiary">팀원 정보가 아직 없습니다.</p>}</div>}</td></tr>}</Fragment>;
             })}</tbody>
           </table>
         </div>
-        <p className="text-xs text-text-tertiary">팀 행을 클릭하면 팀원 목록이 펼쳐집니다. 선수별 K/D/A·딜량 데이터가 연결되면 같은 카드에 표시됩니다.</p>
+        <p className="text-xs text-text-tertiary">팀 행을 클릭하면 팀원별 킬·어시·사망·딜량이 펼쳐집니다. 자동 집계한 경기만 개인 기록이 있습니다.</p>
       </CardContent>
     </Card>
   );

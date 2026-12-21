@@ -35,6 +35,94 @@ import { ConfigService } from "@nestjs/config";
 /** 결과를 어디서 받았는지. 자동 수집이 붙기 전에는 전부 수동이다. */
 const RESULT_SOURCE_MANUAL = "MANUAL";
 
+/** 한 사람의 누적 기록 */
+export interface ScrimPlayerTotal {
+  playerId: string;
+  playerName: string;
+  userId: string | null;
+  username: string | null;
+  avatar: string | null;
+  /** 기록이 있는 판 수 */
+  rounds: number;
+  kills: number;
+  assists: number;
+  knocks: number;
+  damage: number;
+  deaths: number;
+  /**
+   * 개인 점수 — 킬 점수 + 사망 점수.
+   * 순위 점수(치킨 보너스)는 팀이 받는 것이라 개인에게 나누지 않는다.
+   */
+  points: number;
+}
+
+/**
+ * 개인 기록을 팀별로 묶어 누적한다.
+ *
+ * 팀 안에서는 개인 점수 → 킬 → 딜량 순으로 줄 세운다.
+ */
+export function buildTeamPlayers(
+  results: {
+    teamId: string | null;
+    userId: string | null;
+    playerId: string;
+    playerName: string;
+    kills: number;
+    assists: number;
+    knocks: number;
+    damage: number;
+    died: boolean;
+  }[],
+  users: { id: string; username: string; avatar: string | null }[],
+  rule: PubgPointRule,
+): { teamId: string; players: ScrimPlayerTotal[] }[] {
+  const userById = new Map(users.map((user) => [user.id, user]));
+  const byTeam = new Map<string, Map<string, ScrimPlayerTotal>>();
+  for (const result of results) {
+    if (!result.teamId) continue;
+    const team =
+      byTeam.get(result.teamId) ?? new Map<string, ScrimPlayerTotal>();
+    byTeam.set(result.teamId, team);
+    const user = result.userId ? userById.get(result.userId) : undefined;
+    const total = team.get(result.playerId) ?? {
+      playerId: result.playerId,
+      playerName: result.playerName,
+      userId: result.userId,
+      username: user?.username ?? null,
+      avatar: user?.avatar ?? null,
+      rounds: 0,
+      kills: 0,
+      assists: 0,
+      knocks: 0,
+      damage: 0,
+      deaths: 0,
+      points: 0,
+    };
+    total.rounds += 1;
+    total.kills += result.kills;
+    total.assists += result.assists;
+    total.knocks += result.knocks;
+    total.damage += result.damage;
+    if (result.died) total.deaths += 1;
+    team.set(result.playerId, total);
+  }
+  return [...byTeam.entries()].map(([teamId, players]) => ({
+    teamId,
+    players: [...players.values()]
+      .map((player) => ({
+        ...player,
+        damage: Math.round(player.damage),
+        points:
+          player.kills * rule.killPoints +
+          player.deaths * (rule.deathPoints ?? 0),
+      }))
+      .sort(
+        (a, b) =>
+          b.points - a.points || b.kills - a.kills || b.damage - a.damage,
+      ),
+  }));
+}
+
 @Injectable()
 export class ScrimService {
   private readonly logger = new Logger(ScrimService.name);
@@ -169,6 +257,7 @@ export class ScrimService {
             teamName: team.name,
             playerId: account.playerId,
             platform: account.lastMatchShard,
+            userId: member.userId,
           });
         }
       if (new Set(roster.map((p) => p.playerId)).size !== roster.length)
@@ -235,6 +324,7 @@ export class ScrimService {
           orderBy: { roundNumber: "asc" },
           include: {
             results: { orderBy: { placement: "asc" } },
+            playerResults: true,
           },
         },
       },
@@ -247,8 +337,27 @@ export class ScrimService {
       orderBy: { createdAt: "asc" },
     });
 
+    const pointRule = this.readPointRule(scrim.pointRule);
+    const playerResults = scrim.rounds.flatMap((round) => round.playerResults);
+    const userIds = [
+      ...new Set(
+        playerResults.map((p) => p.userId).filter((id): id is string => !!id),
+      ),
+    ];
+    const users = userIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, username: true, avatar: true },
+        })
+      : [];
+
     return {
       ...scrim,
+      // 개인 기록은 아래 teamPlayers 로 합쳐 보낸다 — 라운드마다 싣지 않는다
+      rounds: scrim.rounds.map(
+        ({ playerResults: _players, ...round }) => round,
+      ),
+      teamPlayers: buildTeamPlayers(playerResults, users, pointRule),
       collectorState: undefined,
       pointRule: this.readPointRule(scrim.pointRule),
       leaderboard: this.buildLeaderboard(scrim, teams),
@@ -530,6 +639,9 @@ export class ScrimService {
     await this.prisma.$transaction(async (tx) => {
       // 다시 입력하면 통째로 갈아끼운다. 부분 수정은 합계가 어긋나기 쉽다.
       await tx.scrimTeamResult.deleteMany({ where: { roundId: round.id } });
+      // 직접 입력은 팀 합계만 받는다. 자동 수집이 남긴 개인 기록을 그대로 두면
+      // 새 합계와 어긋나므로 함께 지운다.
+      await tx.scrimPlayerResult.deleteMany({ where: { roundId: round.id } });
       await tx.scrimTeamResult.createMany({
         data: dto.results.map((row) => ({
           roundId: round.id,
