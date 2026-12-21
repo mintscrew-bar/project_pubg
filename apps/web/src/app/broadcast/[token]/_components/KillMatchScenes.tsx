@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ScrimLeaderboardRow } from "@nexus/types";
+import { pubgTierLabel, type ScrimLeaderboardRow } from "@nexus/types";
 import {
   mergeTeamMembers,
   type KillMatchPlayer,
@@ -37,9 +37,29 @@ export type PubgLobbyPlayer = {
   teamId: string | null;
   isReady: boolean;
   isCaptain: boolean;
+  /** 편성 등급 "1"~"10" — 없으면 산정 전 */
+  nexusTier?: string | null;
+  nexusScore?: number | null;
+  /** 배그 공식 랭크 */
+  pubgTier?: string | null;
+  /** 항목별 점수(0~100) — 교전·오더·팀플·꾸준함·경험 */
+  scores?: {
+    combat: number | null;
+    igl: number | null;
+    teamplay: number | null;
+    consistency: number | null;
+    experience: number | null;
+  } | null;
 };
 
+/** 스쿼드 인원 — 배그 방은 4인 스쿼드다 */
+export const SQUAD_SIZE = 4;
+
 export type KillMatchSnapshot = {
+  /** 팀 구성 방식 — 경매·스네이크·자동 배정·자유 구성 */
+  teamMode?: "AUCTION" | "SNAKE_DRAFT" | "AUTO_BALANCE" | "MANUAL_TEAM";
+  /** 자동 배정을 다시 돌린 횟수 */
+  autoBalanceRerollCount?: number;
   /** 없으면 킬내기로 본다(첫 배포 때의 응답) */
   mode?: PubgMode;
   /** 대기실 명단 */
@@ -53,7 +73,7 @@ export type KillMatchSnapshot = {
   viewerTeamId: string | null;
 };
 
-type SnapshotTeam = {
+export type SnapshotTeam = {
   id: string;
   name: string;
   members?: { userId: string; username: string | null }[];
@@ -66,7 +86,7 @@ export type KillMatchHudLook = {
   showMyTeam: boolean;
 };
 
-type KillMatchView = "lobby" | "hud" | "board" | "result";
+type KillMatchView = "lobby" | "auction" | "draft" | "hud" | "board" | "result";
 
 /** 모드 이름 — 화면 머리글에 쓴다 */
 export function pubgModeLabel(mode: PubgMode | undefined) {
@@ -81,8 +101,15 @@ export function pubgModeLabel(mode: PubgMode | undefined) {
 export function killMatchViewOf(
   km: KillMatchSnapshot,
   controlScene: string,
+  roomStatus?: string,
 ): KillMatchView {
   const scrim = km.scrim;
+  // 팀 구성 중 — 경매·스네이크 드래프트는 실시간 화면으로
+  if (controlScene === "auction" && km.teamMode === "AUCTION") return "auction";
+  if (controlScene === "auto" || controlScene === "control") {
+    if (roomStatus === "DRAFT" && km.teamMode === "AUCTION") return "auction";
+    if (roomStatus === "DRAFT" && km.teamMode === "SNAKE_DRAFT") return "draft";
+  }
   const status = scrim?.status ?? "PENDING";
   // 집계된 매치가 하나라도 있어야 현황·결과를 그릴 수 있다
   const hasRecords = (scrim?.leaderboard.length ?? 0) > 0;
@@ -100,13 +127,13 @@ export function killMatchViewOf(
   return "lobby";
 }
 
-const YELLOW = "#F2A900";
-const RED = "#ff5c5c";
+export const YELLOW = "#F2A900";
+export const RED = "#ff5c5c";
 
 const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
 
 /** 남은 시간 mm:ss (1시간 넘으면 h:mm:ss) */
-function clock(ms: number) {
+export function clock(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
@@ -116,7 +143,7 @@ function clock(ms: number) {
 }
 
 /** 1초마다 지금 시각 — 남은 시간 표시용 */
-function useNow() {
+export function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -126,7 +153,7 @@ function useNow() {
 }
 
 /** 팀 색은 방의 팀 순서로 — 사이트 킬내기 화면과 같은 색 */
-function useTeamColors(teams: SnapshotTeam[]) {
+export function useTeamColors(teams: SnapshotTeam[]) {
   return useMemo(
     () =>
       new Map(
@@ -517,7 +544,7 @@ export function KillMatchHud({
 
 /* ───────────────────────── 전체 화면 공통 바탕 ───────────────────────── */
 
-function Stage({ children }: { children: React.ReactNode }) {
+export function Stage({ children }: { children: React.ReactNode }) {
   return (
     <div
       className="absolute inset-0 overflow-hidden text-[#EDEDED]"
@@ -1130,6 +1157,58 @@ export function KillMatchResultScene({
 
 /* ───────────────────────── 대기실 ───────────────────────── */
 
+/** 팀 평균 편성 점수 — 점수 있는 사람만 */
+function avgScore(members: PubgLobbyPlayer[]) {
+  const values = members
+    .map((m) => m.nexusScore)
+    .filter((v): v is number => typeof v === "number");
+  if (values.length === 0) return null;
+  return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+}
+
+/**
+ * 대기실 화면이 지금 어느 단계인지 — 팀 구성 방식마다 머리글·배지·보여줄 것이 다르다.
+ *  - 자유 구성(대기)    : 「자유 팀 구성」, 빈 자리까지 보이는 팀 칸
+ *  - 자동 배정 검토     : 「자동 배정 · 검토 중」, 다시 돌림 횟수, 팀 평균 점수와 등급
+ *  - 팀이 정해진 뒤     : 「팀 확정」, 등급
+ */
+function lobbyPhaseOf(roomStatus: string | undefined, km: KillMatchSnapshot) {
+  const formed =
+    roomStatus === "DRAFT_COMPLETED" ||
+    roomStatus === "ROLE_SELECTION" ||
+    roomStatus === "IN_PROGRESS" ||
+    roomStatus === "COMPLETED";
+  if (km.teamMode === "AUTO_BALANCE" && roomStatus === "DRAFT_COMPLETED") {
+    const rerolls = km.autoBalanceRerollCount ?? 0;
+    return {
+      label: "자동 배정 · 검토 중",
+      badge: rerolls > 0 ? `다시 돌림 ${rerolls}회` : "검토 중",
+      showScore: true,
+      showGrade: true,
+    };
+  }
+  if (km.teamMode === "AUTO_BALANCE" && roomStatus === "DRAFT") {
+    return {
+      label: "자동 배정 중",
+      badge: "팀 나누는 중",
+      showScore: false,
+      showGrade: false,
+    };
+  }
+  if (formed) {
+    return { label: "팀 확정", badge: null, showScore: false, showGrade: true };
+  }
+  if (km.teamMode === "MANUAL_TEAM") {
+    return {
+      label: "자유 팀 구성",
+      badge: null,
+      showScore: false,
+      showGrade: false,
+    };
+  }
+  return { label: "대기실", badge: null, showScore: false, showGrade: false };
+}
+
 /** 방 상태를 사람이 읽는 말로 — 하단 상태 칸 */
 function lobbyStatusOf(roomStatus: string | undefined, km: KillMatchSnapshot) {
   if (km.scrim?.status === "COMPLETED" || roomStatus === "COMPLETED") {
@@ -1137,6 +1216,9 @@ function lobbyStatusOf(roomStatus: string | undefined, km: KillMatchSnapshot) {
   }
   if (km.scrim?.status === "IN_PROGRESS" || roomStatus === "IN_PROGRESS") {
     return "경기 중";
+  }
+  if (roomStatus === "DRAFT_COMPLETED" || roomStatus === "ROLE_SELECTION") {
+    return "곧 시작";
   }
   if (roomStatus && roomStatus !== "WAITING") return "팀 편성 중";
   return "모이는 중";
@@ -1167,7 +1249,8 @@ export function PubgLobbyScene({
   const playerById = new Map(players.map((p) => [p.userId, p]));
   const target = targetOf(km);
   const max = maxParticipants ?? players.length;
-  const status = lobbyStatusOf(roomStatus, km);
+  const phase = lobbyPhaseOf(roomStatus, km);
+  const status = phase.badge ?? lobbyStatusOf(roomStatus, km);
   const fill = max > 0 ? Math.min(100, (players.length / max) * 100) : 0;
 
   // 팀이 있으면 팀에 든 사람 기준으로 카드를 만든다 (snapshot.teams 와 players.teamId 둘 다 본다)
@@ -1191,7 +1274,10 @@ export function PubgLobbyScene({
       );
       return { team, members };
     })
-    .filter((squad) => squad.members.length > 0);
+    // 자유 구성은 빈 팀도 자리로 보여준다 — 누가 어디로 들어갈지가 화면의 핵심이다
+    .filter(
+      (squad) => squad.members.length > 0 || km.teamMode === "MANUAL_TEAM",
+    );
   const assigned = new Set(
     squads.flatMap((squad) => squad.members.map((m) => m.userId)),
   );
@@ -1233,7 +1319,7 @@ export function PubgLobbyScene({
         <div className="flex items-end justify-between gap-10">
           <div className="min-w-0">
             <p className="text-xl font-extrabold" style={{ color: YELLOW }}>
-              {pubgModeLabel(km.mode)} · 대기실
+              {pubgModeLabel(km.mode)} · {phase.label}
             </p>
             <h1 className="mt-1 truncate text-[60px] font-black leading-tight">
               {title}
@@ -1305,6 +1391,15 @@ export function PubgLobbyScene({
                           MY
                         </span>
                       )}
+                      {/* 자동 배정 검토 — 팀 평균 편성 점수(팀끼리 비슷한지 보라고) */}
+                      {phase.showScore && avgScore(members) !== null && (
+                        <span className="ml-auto flex-none pl-3 text-right">
+                          <b style={{ color: YELLOW }}>{avgScore(members)}</b>
+                          <small className="ml-1 text-xs font-bold text-[#9A9A9A]">
+                            AVG
+                          </small>
+                        </span>
+                      )}
                     </div>
                     <ul className={compact ? "mt-2" : "mt-4"}>
                       {members.map((member) => (
@@ -1330,14 +1425,35 @@ export function PubgLobbyScene({
                               </small>
                             )}
                           </span>
-                          {member.isReady && (
+                          {phase.showGrade ? (
                             <span
-                              className={`flex-none font-black ${compact ? "text-[11px]" : "text-sm"}`}
-                              style={{ color: YELLOW }}
+                              className={`flex-none font-bold text-[#B4B4B4] ${compact ? "text-xs" : "text-sm"}`}
                             >
-                              READY
+                              {member.nexusTier
+                                ? pubgTierLabel(member.nexusTier)
+                                : "–"}
                             </span>
+                          ) : (
+                            member.isReady && (
+                              <span
+                                className={`flex-none font-black ${compact ? "text-[11px]" : "text-sm"}`}
+                                style={{ color: YELLOW }}
+                              >
+                                READY
+                              </span>
+                            )
                           )}
+                        </li>
+                      ))}
+                      {/* 빈 자리 — 4인 스쿼드에서 모자란 만큼 */}
+                      {Array.from({
+                        length: Math.max(0, SQUAD_SIZE - members.length),
+                      }).map((_, slot) => (
+                        <li
+                          key={`empty-${slot}`}
+                          className={`border-t border-white/[0.06] text-[#555] first:border-t-0 ${compact ? "py-1 text-[15px]" : "py-2.5 text-xl"}`}
+                        >
+                          빈 자리
                         </li>
                       ))}
                     </ul>

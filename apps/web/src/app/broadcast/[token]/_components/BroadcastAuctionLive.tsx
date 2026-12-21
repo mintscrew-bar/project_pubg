@@ -29,7 +29,7 @@ export function BroadcastAuctionLive({
  * OBS 브라우저 소스는 방송인 설정(볼륨 0~100)만 따른다.
  * 처음 연결될 때 이미 쌓여 있던 기록으로는 소리를 내지 않는다.
  */
-function useAuctionSfx(data: ReturnType<typeof useBroadcastAuction>) {
+export function useAuctionSfx(data: ReturnType<typeof useBroadcastAuction>) {
   const { settings } = useBroadcastLook();
   const bidCount = data.bidHistory.filter((entry) => !entry.isSeparator).length;
   const poolCount = data.players.length;

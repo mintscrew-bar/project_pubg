@@ -7,7 +7,16 @@ import {
   KillMatchResultScene,
   PubgLobbyScene,
 } from "../[token]/_components/KillMatchScenes";
-import { KILL_MATCH_MOCK_TEAMS, killMatchMock } from "./_killMatchMock";
+import {
+  KILL_MATCH_MOCK_TEAMS,
+  killMatchMock,
+  pubgAuctionMock,
+  pubgDraftMock,
+} from "./_killMatchMock";
+import {
+  PubgAuctionView,
+  PubgSnakeDraftView,
+} from "../[token]/_components/PubgTeamBuildScenes";
 import { useState } from "react";
 import { BroadcastShell } from "../[token]/_components/BroadcastShell";
 import { PlayerSpotlightCard } from "../[token]/_components/LotProfilePanel";
@@ -1444,26 +1453,71 @@ export function PreviewStage({
   if (
     sceneKey.startsWith("kill") ||
     sceneKey.startsWith("br") ||
-    sceneKey === "pubgLobby"
+    sceneKey.startsWith("pubg")
   ) {
     const br = sceneKey.startsWith("br");
-    const km = killMatchMock(
-      sceneKey === "pubgLobby"
+    const kmBase = killMatchMock(
+      sceneKey.startsWith("pubg")
         ? "PENDING"
         : sceneKey.endsWith("Result")
           ? "COMPLETED"
           : "IN_PROGRESS",
       br ? "BATTLE_ROYALE" : "KILL_MATCH",
     );
+    // 팀 구성 미리보기 — 장면마다 팀 구성 방식을 바꿔 끼운다
+    const km = {
+      ...kmBase,
+      teamMode:
+        sceneKey === "pubgAuction"
+          ? ("AUCTION" as const)
+          : sceneKey === "pubgDraft"
+            ? ("SNAKE_DRAFT" as const)
+            : sceneKey === "pubgReview"
+              ? ("AUTO_BALANCE" as const)
+              : sceneKey === "pubgManual"
+                ? ("MANUAL_TEAM" as const)
+                : kmBase.teamMode,
+      autoBalanceRerollCount: sceneKey === "pubgReview" ? 2 : 0,
+      // 자유 구성 미리보기 — 아직 덜 찬 팀이 있게 몇 명을 빼 둔다
+      players:
+        sceneKey === "pubgManual"
+          ? kmBase.players?.map((p, i) =>
+              i % 5 === 3 ? { ...p, teamId: null } : p,
+            )
+          : kmBase.players,
+    };
     const mockTitle = br ? "주말 배틀로얄 내전" : "토요일 스트리머 킬내기";
+    // 자유 구성은 팀 칸 명단을 players.teamId 로만 잡는다(빈 자리 보이게)
+    const mockTeams =
+      sceneKey === "pubgManual"
+        ? KILL_MATCH_MOCK_TEAMS.map((t) => ({ ...t, members: [] }))
+        : KILL_MATCH_MOCK_TEAMS;
+    const lobbyStatus =
+      sceneKey === "pubgReview" || sceneKey === "pubgConfirmed"
+        ? "DRAFT_COMPLETED"
+        : "WAITING";
     const look = normalizeBroadcastSettings(settings).killMatchHud;
     const node =
-      sceneKey === "pubgLobby" ? (
-        <PubgLobbyScene
+      sceneKey === "pubgAuction" ? (
+        <PubgAuctionView
+          data={pubgAuctionMock(mountedAt)}
           km={km}
           teams={KILL_MATCH_MOCK_TEAMS}
           title={mockTitle}
-          roomStatus="WAITING"
+        />
+      ) : sceneKey === "pubgDraft" ? (
+        <PubgSnakeDraftView
+          draft={pubgDraftMock(mountedAt)}
+          km={km}
+          teams={KILL_MATCH_MOCK_TEAMS}
+          title={mockTitle}
+        />
+      ) : sceneKey.startsWith("pubg") ? (
+        <PubgLobbyScene
+          km={km}
+          teams={mockTeams}
+          title={mockTitle}
+          roomStatus={lobbyStatus}
           maxParticipants={16}
         />
       ) : sceneKey.endsWith("Hud") ? (

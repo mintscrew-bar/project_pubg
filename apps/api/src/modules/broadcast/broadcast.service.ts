@@ -947,7 +947,18 @@ export class BroadcastService {
                 pubgAccounts: {
                   orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
                   take: 1,
-                  select: { playerName: true },
+                  // 경매·드래프트 화면의 선수 카드 — 편성 등급·점수·항목별 점수
+                  select: {
+                    playerName: true,
+                    pubgTier: true,
+                    nexusTier: true,
+                    nexusScore: true,
+                    combatScore: true,
+                    iglScore: true,
+                    teamplayScore: true,
+                    consistencyScore: true,
+                    experienceScore: true,
+                  },
                 },
               },
             },
@@ -1079,6 +1090,9 @@ export class BroadcastService {
         ...common,
         pubg: {
           mode: room.pubgGameMode,
+          // 팀 구성 방식 — 경매·스네이크·자동 배정·자유 구성마다 화면이 다르다
+          teamMode: room.teamMode,
+          autoBalanceRerollCount: room.autoBalanceRerollCount ?? 0,
           scrim,
           rule: {
             winRule:
@@ -1100,6 +1114,19 @@ export class BroadcastService {
             userId: p.userId,
             username: p.user?.username ?? null,
             pubgName: p.user?.pubgAccounts?.[0]?.playerName ?? null,
+            // 편성 등급("1"~"10")·점수 — 없으면 산정 전
+            nexusTier: p.user?.pubgAccounts?.[0]?.nexusTier ?? null,
+            nexusScore: p.user?.pubgAccounts?.[0]?.nexusScore ?? null,
+            pubgTier: p.user?.pubgAccounts?.[0]?.pubgTier ?? null,
+            scores: p.user?.pubgAccounts?.[0]
+              ? {
+                  combat: p.user.pubgAccounts[0].combatScore ?? null,
+                  igl: p.user.pubgAccounts[0].iglScore ?? null,
+                  teamplay: p.user.pubgAccounts[0].teamplayScore ?? null,
+                  consistency: p.user.pubgAccounts[0].consistencyScore ?? null,
+                  experience: p.user.pubgAccounts[0].experienceScore ?? null,
+                }
+              : null,
             avatar: p.user?.avatar ?? null,
             teamId: p.teamId ?? null,
             isReady: !!p.isReady,

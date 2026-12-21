@@ -6,6 +6,8 @@ import type {
   KillMatchSnapshot,
   PubgMode,
 } from "../[token]/_components/KillMatchScenes";
+import type { BroadcastAuctionData } from "../[token]/_live/useBroadcastAuction";
+import type { BroadcastSnakeDraftData } from "../[token]/_live/useBroadcastSnakeDraft";
 
 const TEAM_NAMES = ["노랑팀", "검정팀", "고구마치즈", "아주아주긴닉네임사람팀"];
 const MEMBERS = [
@@ -59,6 +61,38 @@ const TEAM_TOTALS = [
  * status — PENDING 이면 대기실(스크림 시작 전), IN_PROGRESS·COMPLETED 는 진행·결과.
  * mode   — 배틀로얄이면 사망 감점 없이 순위 점수 규칙, 3매치 중 2매치 진행.
  */
+/** 미리보기 선수 등급·점수 — 팀·자리마다 조금씩 다르게 */
+function gradeOf(t: number, m: number) {
+  const score = 88 - m * 9 - t * 3;
+  const tier =
+    score >= 84
+      ? "2"
+      : score >= 76
+        ? "3"
+        : score >= 68
+          ? "4"
+          : score >= 60
+            ? "5"
+            : score >= 50
+              ? "6"
+              : "7";
+  return {
+    nexusTier: t === 2 && m === 3 ? null : tier,
+    nexusScore: t === 2 && m === 3 ? null : score,
+    pubgTier: m === 0 ? "Diamond" : m === 1 ? "Platinum" : null,
+    scores:
+      t === 2 && m === 3
+        ? null
+        : {
+            combat: Math.min(99, score + 6),
+            igl: Math.max(20, score - 12),
+            teamplay: score,
+            consistency: Math.max(20, score - 4),
+            experience: Math.min(99, score + 2),
+          },
+  };
+}
+
 export function killMatchMock(
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED",
   mode: PubgMode = "KILL_MATCH",
@@ -76,6 +110,7 @@ export function killMatchMock(
       teamId: `km-team-${t}`,
       isReady: (t + m) % 3 !== 0,
       isCaptain: m === 0,
+      ...gradeOf(t, m),
     })),
   );
   if (status === "PENDING") {
@@ -172,5 +207,87 @@ export function killMatchMock(
         })),
       })),
     },
+  };
+}
+
+/** 팀 구성 미리보기 — 경매(2라운드째, 노랑팀 입찰 중)·스네이크 드래프트(검정팀 차례) */
+export function pubgAuctionMock(now: number): BroadcastAuctionData {
+  const user = (t: number, m: number) => ({
+    id: `km-user-${t}-${m}`,
+    userId: `km-user-${t}-${m}`,
+    username: MEMBERS[t][m],
+  });
+  return {
+    connected: true,
+    status: "IN_PROGRESS",
+    captainPhase: null,
+    teams: TEAM_NAMES.map((name, t) => ({
+      id: `km-team-${t}`,
+      name,
+      captainId: `km-user-${t}-0`,
+      remainingGold: [620, 480, 900, 760][t],
+      // 팀장 + 낙찰된 사람 — 팀마다 0~1명씩 더 들어왔다
+      members: [user(t, 0), ...(t < 2 ? [user(t, 1)] : [])],
+    })),
+    players: [
+      user(2, 1),
+      user(2, 2),
+      user(2, 3),
+      user(3, 1),
+      user(3, 2),
+      user(3, 3),
+      user(0, 2),
+      user(0, 3),
+      user(1, 2),
+      user(1, 3),
+    ],
+    auctionState: {
+      currentPlayer: user(2, 1),
+      currentHighestBid: 240,
+      currentHighestBidder: "km-team-0",
+      currentHighestBidderName: TEAM_NAMES[0],
+      timerEnd: now + 8000,
+      status: "IN_PROGRESS",
+    },
+    bidHistory: [
+      { username: TEAM_NAMES[3], amount: 120, timestamp: 1 },
+      { username: TEAM_NAMES[1], amount: 180, timestamp: 2 },
+      { username: TEAM_NAMES[0], amount: 240, timestamp: 3 },
+    ],
+  };
+}
+
+export function pubgDraftMock(now: number): BroadcastSnakeDraftData {
+  const user = (t: number, m: number) => ({
+    id: `km-user-${t}-${m}`,
+    username: MEMBERS[t][m],
+  });
+  const teams = TEAM_NAMES.map((name, t) => ({
+    id: `km-team-${t}`,
+    name,
+    captainId: `km-user-${t}-0`,
+    members: [user(t, 0), ...(t < 3 ? [user(t, 1)] : [])],
+  }));
+  // 4팀 스네이크: 0123 3210 0123
+  const order = [0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 3].map((t) => `km-team-${t}`);
+  return {
+    connected: true,
+    status: "IN_PROGRESS",
+    teams,
+    availablePlayers: [
+      user(3, 1),
+      user(0, 2),
+      user(1, 2),
+      user(2, 2),
+      user(3, 2),
+      user(0, 3),
+      user(1, 3),
+      user(2, 3),
+      user(3, 3),
+    ],
+    pickOrder: order,
+    currentTeamId: "km-team-3",
+    timerEnd: now + 21_000,
+    lastPick: { teamId: "km-team-2", player: user(2, 1) },
   };
 }

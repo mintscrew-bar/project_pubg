@@ -41,6 +41,10 @@ import {
   pubgModeLabel,
   type KillMatchSnapshot,
 } from "./_components/KillMatchScenes";
+import {
+  PubgAuctionScene,
+  PubgSnakeDraftScene,
+} from "./_components/PubgTeamBuildScenes";
 import { DEFAULT_BROADCAST_SETTINGS } from "@nexus/types";
 import type { LiveDraftView, LiveGameView } from "@nexus/types";
 import { LiveGameHud } from "./_components/LiveGameHud";
@@ -492,14 +496,32 @@ export default function BroadcastPage() {
     snapshot.killMatch ??
     null) as KillMatchSnapshot | null;
   const killMatchView = killMatch
-    ? killMatchViewOf(killMatch, controlScene)
+    ? killMatchViewOf(killMatch, controlScene, status)
     : null;
   const killMatchTitle =
     snapshot.settings?.title ||
     snapshot.room?.name ||
     pubgModeLabel(killMatch?.mode);
   const killMatchNode = killMatch ? (
-    killMatchView === "lobby" ? (
+    killMatchView === "auction" && token && roomId ? (
+      <PubgAuctionScene
+        token={token}
+        roomId={roomId}
+        km={killMatch}
+        teams={snapshot.teams ?? []}
+        title={killMatchTitle}
+      />
+    ) : killMatchView === "draft" && token && roomId ? (
+      <PubgSnakeDraftScene
+        token={token}
+        roomId={roomId}
+        km={killMatch}
+        teams={snapshot.teams ?? []}
+        title={killMatchTitle}
+      />
+    ) : killMatchView === "lobby" ||
+      killMatchView === "auction" ||
+      killMatchView === "draft" ? (
       <PubgLobbyScene
         km={killMatch}
         teams={snapshot.teams ?? []}
@@ -682,7 +704,11 @@ export default function BroadcastPage() {
                       ? "STANDINGS"
                       : killMatchView === "lobby"
                         ? "WAITING ROOM"
-                        : "MATCH LIVE",
+                        : killMatchView === "auction"
+                          ? "LIVE AUCTION"
+                          : killMatchView === "draft"
+                            ? "SNAKE DRAFT"
+                            : "MATCH LIVE",
                 subLabel:
                   killMatchView === "result"
                     ? "최종 결과"
@@ -690,7 +716,11 @@ export default function BroadcastPage() {
                       ? "현황"
                       : killMatchView === "lobby"
                         ? "대기실"
-                        : pubgModeLabel(killMatch?.mode),
+                        : killMatchView === "auction"
+                          ? "경매"
+                          : killMatchView === "draft"
+                            ? "스네이크 드래프트"
+                            : pubgModeLabel(killMatch?.mode),
                 eyebrow: "SQUADUP · PUBG",
                 tone: "phase" as const,
               }

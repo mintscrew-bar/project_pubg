@@ -46,6 +46,12 @@ const CONTROL_KEYS: (keyof BroadcastSettings)[] = [
 const PREVIEW_SCENES = [
   // 배그 방송 장면만 — 롤 시절 경매·팀 확정·경기 중·대진표 장면은 배그 방에서 나오지 않는다(2026-12-21)
   { key: "pubgLobby", label: "대기실" },
+  // 팀 구성 방식별 — 경매·스네이크는 실시간, 자동 배정은 검토, 자유 구성은 빈 자리
+  { key: "pubgAuction", label: "경매" },
+  { key: "pubgDraft", label: "스네이크" },
+  { key: "pubgReview", label: "자동 배정" },
+  { key: "pubgManual", label: "자유 구성" },
+  { key: "pubgConfirmed", label: "팀 확정" },
   { key: "killHud", label: "킬내기 HUD" },
   { key: "killBoard", label: "킬내기 현황" },
   { key: "killResult", label: "킬내기 결과" },
