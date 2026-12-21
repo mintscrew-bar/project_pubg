@@ -8,14 +8,39 @@ import { PositionIcon } from "@/app/[game]/tournaments/[id]/lobby/_components/ic
 import { Clock, Crown, Users, Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useResetOn } from "@/hooks/useResetOn";
+import { pubgTierLabel } from "@nexus/types";
 
 interface Player {
   id: string;
   username: string;
   tier?: string;
   rank?: string;
-  mmr?: number;
-  position?: string;
+  mmr?: number | null;
+  position?: string | null;
+  /** 배그 방에서만 온다 — 편성 등급("1"~"9", "10"=배린이, 없으면 산정 전) */
+  nexusTier?: string | null;
+  /** 배그 인게임 닉네임 */
+  pubgName?: string | null;
+}
+
+/** 배그 방의 선수인지 — 서버가 배그 방에서만 nexusTier 칸을 싣는다(값이 null 이어도 칸은 온다) */
+const isPubgPlayer = (player: Player) => player.nexusTier !== undefined;
+
+/** 배그 편성 등급 배지 (롤 티어 배지 자리) */
+function PubgTierChip({ tier }: { tier?: string | null }) {
+  return (
+    <span
+      className={cn(
+        "flex-shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold",
+        tier
+          ? "bg-accent-primary/15 text-accent-primary"
+          : "bg-bg-tertiary text-text-muted",
+      )}
+      title="편성 등급"
+    >
+      {pubgTierLabel(tier)}
+    </span>
+  );
 }
 
 interface Team {
@@ -34,7 +59,7 @@ interface DraftState {
   currentPickIndex: number;
   currentTeamId: string | null;
   timerEnd: number;
-  status: 'WAITING' | 'IN_PROGRESS' | 'COMPLETED';
+  status: "WAITING" | "IN_PROGRESS" | "COMPLETED";
 }
 
 interface DraftBoardProps {
@@ -57,7 +82,10 @@ export function DraftBoard({
     draftState.currentTeamId,
   );
   const [isPicking, setIsPicking] = useResetOn(false, draftState.currentTeamId);
-  const [hoveredPlayer, setHoveredPlayer] = useState<{ userId: string; rect: DOMRect } | null>(null);
+  const [hoveredPlayer, setHoveredPlayer] = useState<{
+    userId: string;
+    rect: DOMRect;
+  } | null>(null);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   // 모바일(<lg)에서 매물/팀 탭 전환
   const [mobileTab, setMobileTab] = useState<"pool" | "teams">("pool");
@@ -72,16 +100,25 @@ export function DraftBoard({
     hoverTimerRef.current = setTimeout(() => setHoveredPlayer(null), 80);
   }, []);
 
-  const handlePlayerHover = useCallback((userId: string, el: HTMLElement) => {
-    cancelHoverClose();
-    const rect = el.getBoundingClientRect();
-    hoverTimerRef.current = setTimeout(() => setHoveredPlayer({ userId, rect }), 300);
-  }, [cancelHoverClose]);
+  const handlePlayerHover = useCallback(
+    (userId: string, el: HTMLElement) => {
+      cancelHoverClose();
+      const rect = el.getBoundingClientRect();
+      hoverTimerRef.current = setTimeout(
+        () => setHoveredPlayer({ userId, rect }),
+        300,
+      );
+    },
+    [cancelHoverClose],
+  );
 
   // Calculate time remaining
   React.useEffect(() => {
     const interval = setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((draftState.timerEnd - Date.now()) / 1000));
+      const remaining = Math.max(
+        0,
+        Math.ceil((draftState.timerEnd - Date.now()) / 1000),
+      );
       setTimeLeft(remaining);
     }, 100);
 
@@ -89,28 +126,32 @@ export function DraftBoard({
   }, [draftState.timerEnd]);
 
   // Find current picking team
-  const currentTeam = draftState.teams.find(t => t.id === draftState.currentTeamId);
+  const currentTeam = draftState.teams.find(
+    (t) => t.id === draftState.currentTeamId,
+  );
   const isMyTurn = currentTeam?.captainId === currentUserId;
   const totalPicks = draftState.pickOrder.length;
-  const progressPercent = totalPicks > 0
-    ? Math.min(100, (draftState.currentPickIndex / totalPicks) * 100)
-    : 0;
+  const progressPercent =
+    totalPicks > 0
+      ? Math.min(100, (draftState.currentPickIndex / totalPicks) * 100)
+      : 0;
 
   // 타이머 색상 — 10초 이하 경고, 5초 이하 위험
   const timerColor =
-    timeLeft <= 5 ? "text-accent-danger" :
-    timeLeft <= 10 ? "text-accent-warning" :
-    "text-text-primary";
+    timeLeft <= 5
+      ? "text-accent-danger"
+      : timeLeft <= 10
+        ? "text-accent-warning"
+        : "text-text-primary";
 
   // 팀당 총 픽 슬롯: pickOrder에서 해당 팀 ID 등장 횟수 (팀장 제외 추가 픽 수)
   const pickSlotsByTeam = (teamId: string) =>
-    draftState.pickOrder.filter(id => id === teamId).length;
+    draftState.pickOrder.filter((id) => id === teamId).length;
 
   // 좌·우 분할: 앞 절반은 왼쪽, 뒤 절반은 오른쪽 (2팀=1:1, 4팀=2:2)
   const splitMid = Math.ceil(draftState.teams.length / 2);
   const leftTeams = draftState.teams.slice(0, splitMid);
   const rightTeams = draftState.teams.slice(splitMid);
-
 
   const handlePickPlayer = async () => {
     if (selectedPlayer && !disabled && isMyTurn && !isPicking) {
@@ -127,7 +168,8 @@ export function DraftBoard({
   // ── 팀 카드 ──
   const renderTeamCard = (team: Team) => {
     const isMyTeam =
-      team.captainId === currentUserId || team.members.some(m => m.id === currentUserId);
+      team.captainId === currentUserId ||
+      team.members.some((m) => m.id === currentUserId);
     const isCurrentTurn = team.id === draftState.currentTeamId;
     const totalSlots = 1 + pickSlotsByTeam(team.id); // 팀장 + 추가 픽 수
     const emptySlots = Math.max(0, totalSlots - team.members.length);
@@ -150,9 +192,14 @@ export function DraftBoard({
         >
           <div className="flex items-center gap-2 min-w-0">
             {team.color && (
-              <span className="h-2.5 w-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: team.color }} />
+              <span
+                className="h-2.5 w-2.5 rounded-full flex-shrink-0"
+                style={{ backgroundColor: team.color }}
+              />
             )}
-            <span className="font-bold text-text-primary truncate">{team.name}</span>
+            <span className="font-bold text-text-primary truncate">
+              {team.name}
+            </span>
             {isCurrentTurn ? (
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent-primary/20 text-accent-primary flex-shrink-0">
                 픽 중
@@ -172,19 +219,32 @@ export function DraftBoard({
             <div
               key={member.id}
               className="flex items-center justify-between rounded-lg bg-bg-tertiary/50 px-2.5 py-2 cursor-default"
-              onMouseEnter={(e) => handlePlayerHover(member.id, e.currentTarget)}
+              onMouseEnter={(e) =>
+                handlePlayerHover(member.id, e.currentTarget)
+              }
               onMouseLeave={scheduleHoverClose}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="inline-flex w-5 justify-center flex-shrink-0">
-                  <PositionIcon position={(member.position ?? "").toUpperCase()} />
+                {/* 배그에는 라인이 없어 라인 아이콘 자리를 두지 않는다 */}
+                {!isPubgPlayer(member) && (
+                  <span className="inline-flex w-5 justify-center flex-shrink-0">
+                    <PositionIcon
+                      position={(member.position ?? "").toUpperCase()}
+                    />
+                  </span>
+                )}
+                <span className="font-medium text-text-primary truncate">
+                  {member.username}
                 </span>
-                <span className="font-medium text-text-primary truncate">{member.username}</span>
                 {member.id === team.captainId && (
                   <Crown className="h-3.5 w-3.5 text-accent-gold flex-shrink-0" />
                 )}
               </div>
-              {member.tier && <TierBadge tier={member.tier} size="sm" />}
+              {isPubgPlayer(member) ? (
+                <PubgTierChip tier={member.nexusTier} />
+              ) : (
+                member.tier && <TierBadge tier={member.tier} size="sm" />
+              )}
             </div>
           ))}
           {Array.from({ length: emptySlots }).map((_, i) => (
@@ -207,7 +267,9 @@ export function DraftBoard({
         <h2 className="font-bold text-text-primary flex items-center gap-2">
           <Swords className="h-4 w-4 text-accent-primary" />
           선택 가능한 선수
-          <span className="text-text-secondary font-normal">({draftState.availablePlayers.length})</span>
+          <span className="text-text-secondary font-normal">
+            ({draftState.availablePlayers.length})
+          </span>
         </h2>
       </div>
       <div className="p-2.5 space-y-1.5 overflow-y-auto max-h-[60vh]">
@@ -227,21 +289,45 @@ export function DraftBoard({
             )}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="inline-flex w-6 justify-center flex-shrink-0">
-                <PositionIcon position={(player.position ?? "").toUpperCase()} className="!w-5 !h-5" />
-              </span>
+              {!isPubgPlayer(player) && (
+                <span className="inline-flex w-6 justify-center flex-shrink-0">
+                  <PositionIcon
+                    position={(player.position ?? "").toUpperCase()}
+                    className="!w-5 !h-5"
+                  />
+                </span>
+              )}
               <div className="min-w-0">
-                <p className="font-semibold text-text-primary truncate">{player.username}</p>
+                <p className="font-semibold text-text-primary truncate">
+                  {player.username}
+                </p>
                 {player.position && (
-                  <p className="text-xs text-text-secondary">{player.position}</p>
+                  <p className="text-xs text-text-secondary">
+                    {player.position}
+                  </p>
+                )}
+                {/* 배그는 인게임 닉네임으로 서로를 알아본다 */}
+                {isPubgPlayer(player) && player.pubgName && (
+                  <p className="truncate text-xs text-text-tertiary">
+                    {player.pubgName}
+                  </p>
                 )}
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
-              {player.mmr !== undefined && (
-                <span className="text-xs font-mono font-semibold text-text-muted">{player.mmr}</span>
+              {player.mmr != null && (
+                <span
+                  className="text-xs font-mono font-semibold text-text-muted"
+                  title={isPubgPlayer(player) ? "편성 점수" : undefined}
+                >
+                  {player.mmr}
+                </span>
               )}
-              {player.tier && <TierBadge tier={player.tier} size="sm" />}
+              {isPubgPlayer(player) ? (
+                <PubgTierChip tier={player.nexusTier} />
+              ) : (
+                player.tier && <TierBadge tier={player.tier} size="sm" />
+              )}
             </div>
           </button>
         ))}
@@ -264,7 +350,11 @@ export function DraftBoard({
                 : "bg-bg-tertiary text-text-muted cursor-not-allowed",
             )}
           >
-            {isPicking ? "선택 중..." : selectedPlayer ? "선택 확정" : "선수를 선택하세요"}
+            {isPicking
+              ? "선택 중..."
+              : selectedPlayer
+                ? "선택 확정"
+                : "선수를 선택하세요"}
           </button>
         ) : (
           <div className="text-center py-3 text-sm text-text-secondary">
@@ -281,10 +371,20 @@ export function DraftBoard({
       <div className="rounded-xl border border-bg-tertiary bg-bg-secondary px-5 py-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Clock className={cn("h-6 w-6", timeLeft <= 5 ? "text-accent-danger" : "text-text-secondary")} />
+            <Clock
+              className={cn(
+                "h-6 w-6",
+                timeLeft <= 5 ? "text-accent-danger" : "text-text-secondary",
+              )}
+            />
             <div>
               <p className="text-sm text-text-secondary">픽 타이머</p>
-              <p className={cn("text-2xl md:text-3xl font-bold tabular-nums", timerColor)}>
+              <p
+                className={cn(
+                  "text-2xl md:text-3xl font-bold tabular-nums",
+                  timerColor,
+                )}
+              >
                 {timeLeft === 0 ? "자동 픽 중..." : `${timeLeft}초`}
               </p>
             </div>
@@ -295,7 +395,10 @@ export function DraftBoard({
               <p className="text-sm text-text-secondary">현재 픽 순서</p>
               <p className="flex items-center justify-end gap-2 text-lg font-semibold text-text-primary">
                 {currentTeam.color && (
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: currentTeam.color }} />
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: currentTeam.color }}
+                  />
                 )}
                 {currentTeam.name}
               </p>
@@ -310,13 +413,15 @@ export function DraftBoard({
         <div className="mt-4">
           <div className="flex justify-between text-xs text-text-secondary mb-1">
             <span>드래프트 진행도</span>
-            <span>{draftState.currentPickIndex} / {totalPicks}</span>
+            <span>
+              {draftState.currentPickIndex} / {totalPicks}
+            </span>
           </div>
           <div className="h-2 bg-bg-primary rounded-full overflow-hidden">
             <div
               className="h-full bg-accent-primary transition-all duration-300"
               style={{
-                width: `${progressPercent}%`
+                width: `${progressPercent}%`,
               }}
             />
           </div>
@@ -333,16 +438,27 @@ export function DraftBoard({
       {/* 모바일: 탭 (매물 / 팀) */}
       <div className="lg:hidden">
         <div className="grid grid-cols-2 gap-1.5 mb-3 rounded-lg bg-bg-tertiary/50 p-1">
-          {([["pool", "매물"], ["teams", "팀"]] as const).map(([key, label]) => (
+          {(
+            [
+              ["pool", "매물"],
+              ["teams", "팀"],
+            ] as const
+          ).map(([key, label]) => (
             <button
               key={key}
               onClick={() => setMobileTab(key)}
               className={cn(
                 "py-2 rounded-md text-sm font-semibold transition-colors flex items-center justify-center gap-1.5",
-                mobileTab === key ? "bg-accent-primary text-accent-on" : "text-text-secondary",
+                mobileTab === key
+                  ? "bg-accent-primary text-accent-on"
+                  : "text-text-secondary",
               )}
             >
-              {key === "pool" ? <Swords className="h-4 w-4" /> : <Users className="h-4 w-4" />}
+              {key === "pool" ? (
+                <Swords className="h-4 w-4" />
+              ) : (
+                <Users className="h-4 w-4" />
+              )}
               {label}
             </button>
           ))}
@@ -350,7 +466,9 @@ export function DraftBoard({
         {mobileTab === "pool" ? (
           renderPool()
         ) : (
-          <div className="space-y-3">{draftState.teams.map(renderTeamCard)}</div>
+          <div className="space-y-3">
+            {draftState.teams.map(renderTeamCard)}
+          </div>
         )}
       </div>
 
@@ -358,12 +476,18 @@ export function DraftBoard({
         <PlayerHoverCard
           userId={hoveredPlayer.userId}
           anchorRect={hoveredPlayer.rect}
-          onOpenProfile={(uid) => { setProfileUserId(uid); setHoveredPlayer(null); }}
+          onOpenProfile={(uid) => {
+            setProfileUserId(uid);
+            setHoveredPlayer(null);
+          }}
           onMouseEnter={cancelHoverClose}
           onMouseLeave={scheduleHoverClose}
         />
       )}
-      <PlayerProfileModal userId={profileUserId} onClose={() => setProfileUserId(null)} />
+      <PlayerProfileModal
+        userId={profileUserId}
+        onClose={() => setProfileUserId(null)}
+      />
     </div>
   );
 }

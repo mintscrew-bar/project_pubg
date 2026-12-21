@@ -997,12 +997,6 @@ export function RoomCreationForm({
                           ? "등록 점수 기준 (상위 N명)"
                           : "고도화 점수 기준 (상위 N명)"}
                       </option>
-                      {gameTitle === "PUBG" && (
-                        <>
-                          <option value="MANUAL">방장 직접 지명</option>
-                          <option value="VOLUNTEER">자원 모집</option>
-                        </>
-                      )}
                     </select>
                   </div>
                   <div>

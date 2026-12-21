@@ -345,4 +345,28 @@ describe("팀 인원과 픽 순서 추첨", () => {
     expect([...shuffled].sort()).toEqual([...teamIds].sort());
     expect(teamIds).toEqual(["A", "B", "C", "D", "E"]);
   });
+  it("배그 방의 「등록 점수 기준」 팀장은 편성 점수 상위 순이고, 점수 없는 사람은 뒤로 간다", async () => {
+    // 예전에는 롤 계정만 봐서 배그 방에서는 전원 동점이었다(점수와 무관하게 뽑혔다)
+    const player = (id: string, nexusScore: number | null) => ({
+      id,
+      userId: id,
+      user: {
+        username: id,
+        riotAccounts: [],
+        pubgAccounts: nexusScore === null ? [] : [{ nexusScore }],
+      },
+    });
+    const captains = await (service as any).selectCaptains(
+      [
+        player("none", null),
+        player("low", 30),
+        player("top", 90),
+        player("mid", 60),
+      ],
+      2,
+      "TIER",
+      "PUBG",
+    );
+    expect(captains.map((c: any) => c.userId)).toEqual(["top", "mid"]);
+  });
 });

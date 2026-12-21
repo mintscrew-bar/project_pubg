@@ -209,6 +209,8 @@ export class SnakeDraftService implements OnModuleInit {
                 riotAccounts: {
                   where: { isPrimary: true },
                 },
+                // 배그 방은 편성 점수·등급으로 팀장을 뽑고 선수 정보를 보인다
+                pubgAccounts: { where: { isPrimary: true }, take: 1 },
               },
             },
           },
@@ -270,6 +272,7 @@ export class SnakeDraftService implements OnModuleInit {
       room.participants,
       numTeams,
       room.captainSelection,
+      room.gameTitle,
     );
     const players = room.participants.filter(
       (p: (typeof room.participants)[number]) =>
@@ -293,7 +296,11 @@ export class SnakeDraftService implements OnModuleInit {
                 members: {
                   create: {
                     userId: captain.userId,
-                    assignedRole: captain.user.riotAccounts[0]?.mainRole,
+                    // 배그에는 라인이 없다
+                    assignedRole:
+                      room.gameTitle === "PUBG"
+                        ? null
+                        : captain.user.riotAccounts[0]?.mainRole,
                     pickOrder: 0,
                   },
                 },
@@ -407,6 +414,12 @@ export class SnakeDraftService implements OnModuleInit {
     return {
       teams,
       players: players.map((p: (typeof players)[number]) => {
+        if (room.gameTitle === "PUBG") {
+          return {
+            avatar: p.user.avatar,
+            ...this.mapDraftPlayer(p.userId, p.user, room.gameTitle),
+          };
+        }
         const acc = p.user.riotAccounts[0];
         return {
           id: p.userId,
@@ -433,11 +446,62 @@ export class SnakeDraftService implements OnModuleInit {
   // Captain Selection Methods
   // ========================================
 
+  /**
+   * 드래프트 화면에 싣는 선수 한 명.
+   *
+   * 예전에는 게임을 가리지 않고 롤 계정만 읽었다. 배그 방에서는 전원이 "UNRANKED"·
+   * "FLEX"·같은 점수로 나가 지명할 때 볼 정보가 하나도 없었다. 배그는 편성 등급과
+   * 편성 점수, 인게임 닉네임을 싣고 롤 티어·라인은 비운다(경매 쪽과 같은 모양).
+   */
+  private mapDraftPlayer(
+    userId: string,
+    user: any,
+    gameTitle: string | null | undefined,
+    assignedRole?: string | null,
+  ) {
+    const base = { id: userId, username: user?.username ?? "Unknown" };
+    if (gameTitle === "PUBG") {
+      const pubg = user?.pubgAccounts?.[0];
+      return {
+        ...base,
+        tier: null,
+        rank: null,
+        position: null,
+        pubgName: pubg?.playerName ?? null,
+        nexusTier: pubg?.nexusTier ?? null,
+        // 점수가 없으면 숫자도 비운다 — 중간값을 적으면 실제 점수처럼 읽힌다
+        mmr: pubg?.nexusScore ?? null,
+      };
+    }
+    const acc = user?.riotAccounts?.[0];
+    return {
+      ...base,
+      tier: acc?.tier ?? "UNRANKED",
+      rank: acc?.rank,
+      mmr: calculateTierScore(
+        acc?.tier || "UNRANKED",
+        acc?.rank || "",
+        acc?.lp || 0,
+      ),
+      position: assignedRole ?? acc?.mainRole ?? "FLEX",
+    };
+  }
+
   private async selectCaptains(
     participants: any[],
     numTeams: number,
     selectionMethod: TeamCaptainSelection | null,
+    gameTitle?: string | null,
   ) {
+    if (selectionMethod === "TIER" && gameTitle === "PUBG") {
+      // 배그는 편성 점수 상위 순. 점수가 없는 사람은 팀장 후보에서 뒤로 민다 —
+      // 점수 없는 사람이 "최상위"로 뽑히면 등록 점수 기준이라는 말이 틀린다.
+      // 동점은 먼저 들어온 순서(안정 정렬)로 가른다.
+      const scoreOf = (p: any) => p.user?.pubgAccounts?.[0]?.nexusScore ?? -1;
+      return [...participants]
+        .sort((a, b) => scoreOf(b) - scoreOf(a))
+        .slice(0, numTeams);
+    }
     if (selectionMethod === "TIER") {
       return participants
         .sort((a, b) => {
@@ -664,6 +728,7 @@ export class SnakeDraftService implements OnModuleInit {
                 user: {
                   include: {
                     riotAccounts: { where: { isPrimary: true } },
+                    pubgAccounts: { where: { isPrimary: true }, take: 1 },
                   },
                 },
               },
@@ -676,6 +741,7 @@ export class SnakeDraftService implements OnModuleInit {
             user: {
               include: {
                 riotAccounts: { where: { isPrimary: true } },
+                pubgAccounts: { where: { isPrimary: true }, take: 1 },
               },
             },
           },
@@ -691,38 +757,14 @@ export class SnakeDraftService implements OnModuleInit {
       name: t.name,
       captainId: t.captainId,
       color: t.color,
-      members: t.members.map((m: any) => {
-        const acc = m.user?.riotAccounts?.[0];
-        return {
-          id: m.userId,
-          username: m.user?.username ?? "Unknown",
-          tier: acc?.tier ?? "UNRANKED",
-          rank: acc?.rank,
-          mmr: calculateTierScore(
-            acc?.tier || "UNRANKED",
-            acc?.rank || "",
-            acc?.lp || 0,
-          ),
-          position: m.assignedRole ?? acc?.mainRole ?? "FLEX",
-        };
-      }),
+      members: t.members.map((m: any) =>
+        this.mapDraftPlayer(m.userId, m.user, room.gameTitle, m.assignedRole),
+      ),
     }));
 
-    const availablePlayers = room.participants.map((p: any) => {
-      const acc = p.user?.riotAccounts?.[0];
-      return {
-        id: p.userId,
-        username: p.user?.username ?? "Unknown",
-        tier: acc?.tier ?? "UNRANKED",
-        rank: acc?.rank,
-        mmr: calculateTierScore(
-          acc?.tier || "UNRANKED",
-          acc?.rank || "",
-          acc?.lp || 0,
-        ),
-        position: acc?.mainRole ?? "FLEX",
-      };
-    });
+    const availablePlayers = room.participants.map((p: any) =>
+      this.mapDraftPlayer(p.userId, p.user, room.gameTitle),
+    );
 
     return {
       roomId,
