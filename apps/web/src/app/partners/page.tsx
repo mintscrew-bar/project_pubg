@@ -49,7 +49,7 @@ const partnerCards = [
     href: "/guide",
     icon: BookOpen,
     title: "처음이라면",
-    body: "방 생성, 팀 구성, 역할 선택, 대진표, Discord 연동까지 전체 사용 흐름을 먼저 확인해요.",
+    body: "방 만들기, 팀 구성(경매·스네이크), 킬내기·배틀로얄 진행, Discord 연동까지 전체 사용 흐름을 먼저 확인해요.",
     cta: "가이드 보기",
   },
 ];
@@ -101,7 +101,7 @@ export default function PartnersPage() {
           ))}
         </div>
 
-        <div className="mt-8 rounded-lg border border-violet-500/20 bg-violet-500/10 p-5">
+        <div className="mt-8 rounded-lg border border-accent-primary/20 bg-accent-primary/10 p-5">
           <div className="flex items-start gap-3">
             <Shield className="mt-0.5 h-5 w-5 shrink-0 text-accent-primary" />
             <p className="text-sm leading-relaxed text-text-secondary">

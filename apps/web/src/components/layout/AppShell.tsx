@@ -19,7 +19,7 @@ import { PubgSurfaceGrain } from "./PubgSurfaceGrain";
 import { useLobbyStore } from "@/stores/lobby-store";
 import { useCurrentGame, useGameFromPath } from "@/hooks/useCurrentGame";
 import { useExplicitGameContext } from "@/components/GameNavigationProvider";
-import { gameFromSlug } from "@nexus/types";
+import { enabledGames, gameFromSlug } from "@nexus/types";
 import { rememberGame } from "@/lib/last-game";
 import { withoutGamePrefix } from "@/lib/game-links";
 import { useIsClient } from "@/hooks/useIsClient";
@@ -28,6 +28,12 @@ import { DesktopShell } from "@/components/desktop-shell/DesktopShell";
 import { PresenceConnector } from "./PresenceConnector";
 import { DesktopNoFrame } from "@/components/desktop-shell/DesktopNoFrame";
 import { useDesktopMode } from "@/hooks/useDesktopMode";
+
+/** 켜진 게임이 하나뿐일 때 그 게임 — 여러 개면 null(주소로 정한다) */
+const ONLY_GAME = (() => {
+  const games = enabledGames();
+  return games.length === 1 ? games[0].title : null;
+})();
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -81,7 +87,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 경로의 게임은 렌더 중에 바로 알 수 있어(SSR 포함) 깜빡임이 없고, 쿼리의 게임은 제공자가
   // 마운트 뒤에 알려 준다. 공용 섹션 사이를 옮겨 다닐 때는 직전 값이 유지돼 테마가 꺼졌다 켜지지 않는다.
   const explicitGame = useExplicitGameContext();
-  const themeGame = pathGame ?? explicitGame;
+  // 켜진 게임이 하나뿐이면(지금은 배그 전용) 주소에 게임이 없는 공용 화면도 그 게임 테마로 —
+  // 방송·파트너·클랜 같은 화면이 옛 NEXUS 파란 색으로 떨어지지 않게 한다.
+  const themeGame = pathGame ?? explicitGame ?? ONLY_GAME;
   const themeClass = themeGame === "PUBG" ? "game-pubg" : null;
   useEffect(() => {
     if (!themeClass) return;
