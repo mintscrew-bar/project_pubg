@@ -19,9 +19,10 @@ import {
   DoorOpen,
   Radio,
   Check,
+  FlaskConical,
 } from "lucide-react";
 import Link from "next/link";
-import { discordApi, userApi } from "@/lib/api-client";
+import { adminApi, discordApi, userApi } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { SeriesPresetSelector } from "./SeriesPresetSelector";
 import { Switch } from "@/components/ui/Switch";
@@ -232,6 +233,9 @@ export function RoomCreationForm({
   // 스트리머 모드 — 켜면 경기 승패를 방장(스트리머)만 보고한다
   const [streamerMode, setStreamerMode] = useState(false);
   const [hostAsSpectator, setHostAsSpectator] = useState(false);
+  // 관리자 1인 테스트방 — 혼자서 오버레이·전적 수집을 끝까지 돌려 보는 방.
+  // 비공개·최소 정원으로 만들고 남은 자리를 봇으로 채운다. 봇이 낀 판은 랭킹에서 빠진다.
+  const [soloTest, setSoloTest] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // 지금 보는 단계(0 기본 · 1 팀 구성 · 2 세부 설정)
   const [step, setStep] = useState(0);
@@ -293,6 +297,8 @@ export function RoomCreationForm({
       ),
   });
   // 승패 버튼은 롤 대진표에만 있어서 롤 방에서만 보여 준다
+  // 1인 테스트방은 관리자·배그 방에서만
+  const canSoloTest = user?.role === "ADMIN" && gameTitle === "PUBG";
   const canUseStreamerMode =
     guildsEnabled && streamerQuery.data === true && gameTitle === "LOL";
 
@@ -384,17 +390,30 @@ export function RoomCreationForm({
     const selectedOption = playerOptions.find(
       (opt) => opt.value === maxParticipants,
     );
+    const testRoom = canSoloTest && soloTest;
+    // 테스트방은 그 모드의 가장 작은 정원(킬내기 8명 = 2팀)으로 만든다
+    const roomSize = testRoom
+      ? (playerOptions[0]?.value ?? maxParticipants)
+      : maxParticipants;
     const roomData = {
-      name: name.trim(),
+      name: testRoom ? `[테스트] ${name.trim()}` : name.trim(),
       gameTitle,
-      maxParticipants,
+      maxParticipants: roomSize,
       teamMode: teamMode,
-      password: isPrivate ? password : undefined,
+      // 테스트방은 목록에 안 보이게 비공개로 — 비밀번호는 아무도 칠 일이 없어 무작위로
+      password: testRoom
+        ? crypto.randomUUID().slice(0, 12)
+        : isPrivate
+          ? password
+          : undefined,
       allowSpectators: allowSpectators,
       closeOnHostLeave,
       streamerMode: canUseStreamerMode && streamerMode,
       hostAsSpectator,
-      discordGuildId: selectedDiscordGuildId || undefined,
+      // 테스트방은 디스코드 음성 채널을 만들지 않는다(음성 입장 조건에 막히지 않게)
+      discordGuildId: testRoom
+        ? undefined
+        : selectedDiscordGuildId || undefined,
       pubgPlatform: gameTitle === "PUBG" ? pubgPlatform : undefined,
       pubgGameMode: gameTitle === "PUBG" ? pubgGameMode : undefined,
       killMatchDurationMinutes,
@@ -422,6 +441,10 @@ export function RoomCreationForm({
     };
 
     const newRoom = await createRoom(roomData);
+    if (newRoom && testRoom) {
+      // 남은 자리를 봇으로 채운다 — 실패해도 방은 만들어졌으니 로비의 「봇 채우기」로 다시 하면 된다
+      await adminApi.addBotToRoom(newRoom.id, roomSize).catch(() => undefined);
+    }
     if (newRoom) {
       if (onRoomCreated) {
         onRoomCreated(newRoom.id);
@@ -1087,6 +1110,20 @@ export function RoomCreationForm({
             <div>
               <span className={fieldLabel}>입장과 운영</span>
               <div className="grid gap-2.5 sm:grid-cols-2">
+                {canSoloTest && (
+                  <OptionToggle
+                    id="solo-test-label"
+                    icon={
+                      <FlaskConical
+                        className={`h-5 w-5 shrink-0 ${soloTest ? "text-accent-gold" : "text-text-secondary"}`}
+                      />
+                    }
+                    title="1인 테스트방 (관리자)"
+                    description={`비공개·${playerOptions[0]?.value ?? 8}명으로 만들고 나머지를 봇으로 채웁니다. 내 판만 집계되고 랭킹에는 안 올라갑니다`}
+                    checked={soloTest}
+                    onChange={setSoloTest}
+                  />
+                )}
                 <OptionToggle
                   id="private-room-label"
                   icon={

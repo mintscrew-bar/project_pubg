@@ -226,25 +226,48 @@ export class KillMatchCollectorService {
         Prisma.ScrimPlayerResultCreateManyInput,
         "roundId"
       >[] = [];
+      // 정식 팀은 스쿼드 판만 센다. 봇을 채운 시험 팀(관리자 1인 테스트방)은
+      // 혼자 솔로·듀오로 돌려 봐도 수집을 확인할 수 있게 모든 인원 모드를 받는다.
+      const squadMatch = /^squad(?:-fpp)?$/.test(detail.gameMode);
+      const anySizeMatch = /^(?:solo|duo|squad)(?:-fpp)?$/.test(
+        detail.gameMode,
+      );
       if (
         started >= scrim.startsAt &&
         started < scrim.cutoffAt &&
-        /^squad(?:-fpp)?$/.test(detail.gameMode)
+        anySizeMatch
       ) {
         const rule = isValidPointRule(scrim.pointRule)
           ? scrim.pointRule
           : defaultPointRuleForMode("KILL_MATCH");
         for (const teamId of new Set(state.roster.map((p) => p.teamId))) {
           const members = state.roster.filter((p) => p.teamId === teamId);
-          // 네 계정이 모두 같은 인게임 스쿼드에 있어야 한다. 외부인의 킬을 더하지 않는다.
-          const team = detail.teams.find(
-            (t) =>
-              t.playerIds.length === 4 &&
-              members.length === 4 &&
-              members.every((p) => t.playerIds.includes(p.playerId)),
+          // 수집 명단에서 봇을 빼서 네 명이 안 되는 팀 = 봇을 채운 시험 팀
+          const botFilled = members.length < 4;
+          if (!botFilled && !squadMatch) continue;
+          // 정식 팀: 네 계정이 모두 같은 인게임 스쿼드에 있어야 한다. 외부인의 킬을 더하지 않는다.
+          // 시험 팀: 사람 계정이 모두 한 인게임 팀에 있으면 된다(나머지 자리는 아무나).
+          const team = detail.teams.find((t) =>
+            botFilled
+              ? members.every((p) => t.playerIds.includes(p.playerId))
+              : t.playerIds.length === 4 &&
+                members.length === 4 &&
+                members.every((p) => t.playerIds.includes(p.playerId)),
           );
           if (!team || team.placement < 1) continue;
-          for (const player of team.players ?? []) {
+          // 시험 팀은 같은 팀에 섞인 모르는 사람의 기록을 빼고 우리 계정 기록만 센다
+          const ours = botFilled
+            ? (team.players ?? []).filter((player) =>
+                members.some((p) => p.playerId === player.playerId),
+              )
+            : (team.players ?? []);
+          const kills = botFilled
+            ? ours.reduce((sum, player) => sum + player.kills, 0)
+            : team.kills;
+          const deaths = botFilled
+            ? ours.filter((player) => player.died).length
+            : team.deaths;
+          for (const player of ours) {
             playerRows.push({
               teamId,
               userId:
@@ -264,20 +287,14 @@ export class KillMatchCollectorService {
             teamId,
             teamName: members[0].teamName,
             placement: team.placement,
-            kills: team.kills,
-            deaths: team.deaths,
-            points: calculateScrimPoints(
-              team.placement,
-              team.kills,
-              rule,
-              team.deaths,
-            ),
+            kills,
+            deaths,
+            points: calculateScrimPoints(team.placement, kills, rule, deaths),
             // 이 팀이 판을 끝낸 시각 = 시작 + 가장 오래 산 팀원.
             // 목표 선착에서 「누가 먼저 닿았나」를 이 값으로 가른다.
             finishedAt: new Date(
               started.getTime() +
-                Math.max(0, ...(team.players ?? []).map((p) => p.survivedSec)) *
-                  1000,
+                Math.max(0, ...ours.map((p) => p.survivedSec)) * 1000,
             ),
           });
         }

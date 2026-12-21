@@ -109,6 +109,79 @@ describe("시간제 킬내기 자동 집계", () => {
     await service.tick();
     expect(db.scrimRound.create).not.toHaveBeenCalled();
   });
+  describe("봇을 채운 시험 팀 (관리자 1인 테스트방)", () => {
+    // 수집 명단엔 사람(a)만 남고 봇 셋은 빠져 있다
+    function soloFixture(gameMode: string) {
+      const f = fixture(startsAt.toISOString());
+      f.scrim.collectorState.roster = [f.scrim.collectorState.roster[0]];
+      f.api.getMatch.mockResolvedValue({
+        matchId: "match",
+        createdAt: startsAt.toISOString(),
+        gameMode,
+        teams: [
+          {
+            playerIds: ["a", "random1", "random2", "random3"],
+            placement: 3,
+            kills: 9,
+            deaths: 4,
+            players: [
+              {
+                playerId: "a",
+                name: "관리자",
+                kills: 2,
+                died: true,
+                survivedSec: 600,
+              },
+              {
+                playerId: "random1",
+                name: "모르는사람",
+                kills: 7,
+                died: true,
+                survivedSec: 900,
+              },
+            ],
+          },
+        ],
+      });
+      return f;
+    }
+    it("사람 계정이 든 팀이면 모르는 팀원이 섞여도 우리 계정 기록만 집계한다", async () => {
+      const { service, db } = soloFixture("squad-fpp");
+      await service.tick();
+      expect(db.scrimRound.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            results: {
+              create: [expect.objectContaining({ kills: 2, deaths: 1 })],
+            },
+          }),
+        }),
+      );
+    });
+    it("혼자 솔로 판을 돌려도 집계한다", async () => {
+      const { service, db } = soloFixture("solo");
+      await service.tick();
+      expect(db.scrimRound.create).toHaveBeenCalled();
+    });
+    it("정식 팀(네 명 모두 사람)은 솔로 판을 세지 않는다", async () => {
+      const { service, db, api } = fixture(startsAt.toISOString());
+      api.getMatch.mockResolvedValue({
+        matchId: "match",
+        createdAt: startsAt.toISOString(),
+        gameMode: "solo",
+        teams: [
+          {
+            playerIds: ["a", "b", "c", "d"],
+            placement: 1,
+            kills: 3,
+            deaths: 0,
+          },
+        ],
+      });
+      await service.tick();
+      expect(db.scrimRound.create).not.toHaveBeenCalled();
+    });
+  });
   it("다른 참가자 목록에서 같은 경기 발견 시 중복 생성하지 않는다", async () => {
     const { service, db } = fixture(startsAt.toISOString());
     db.scrimRound.findUnique.mockResolvedValue({ id: "existing" });

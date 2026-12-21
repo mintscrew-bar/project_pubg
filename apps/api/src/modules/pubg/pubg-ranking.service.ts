@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { TEST_BOT_USER_WHERE } from "../common/test-bot.util";
 import {
   aggregatePubgRanking,
   sortPubgRanking,
@@ -90,7 +91,16 @@ export class PubgRankingService {
   /** 결과가 들어간 배그 스크림을 팀 합계·팀원과 함께 읽는다. */
   private async loadScrims(): Promise<ScrimForRanking[]> {
     const scrims = await this.prisma.scrim.findMany({
-      where: { room: { gameTitle: "PUBG" } },
+      // 관리자가 봇을 채워 돌린 시험 판은 랭킹에 넣지 않는다(사용자 결정 2026-12-21).
+      // 본인 전적 화면에는 그대로 보여 수집이 잘 되는지 확인할 수 있다.
+      where: {
+        room: {
+          gameTitle: "PUBG",
+          teams: {
+            none: { members: { some: { user: TEST_BOT_USER_WHERE } } },
+          },
+        },
+      },
       select: {
         id: true,
         room: {
