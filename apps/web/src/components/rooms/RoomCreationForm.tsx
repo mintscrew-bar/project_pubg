@@ -339,14 +339,14 @@ export function RoomCreationForm({
   // 단계마다 넘어갈 조건 — 차야 「다음」·「방 만들기」에 불이 들어온다
   const nameReady = name.trim().length > 0;
   const passwordReady = !isPrivate || password.length >= 4;
-  // 총 경기 수(배틀로얄)는 첫 단계에서 적는다 — 비었거나 범위를 벗어나면 넘어가지 못한다
+  // 총 경기 수(배틀로얄)·킬내기 목표 점수는 「세부 설정」에서 적는다 — 비었거나 범위를 벗어나면 만들지 못한다
   const stepReady =
     step === 0
-      ? nameReady &&
-        (!needsRounds || roundsValid) &&
-        (!needsTarget || targetValid)
+      ? nameReady
       : step === 2
-        ? passwordReady
+        ? passwordReady &&
+          (!needsRounds || roundsValid) &&
+          (!needsTarget || targetValid)
         : true;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -368,7 +368,7 @@ export function RoomCreationForm({
     // 빈 칸을 그대로 둘 수 있게 했으므로 제출에서도 막는다.
     if (needsTarget && !targetValid) {
       setErrorMessage("목표 점수는 1~300 사이의 정수로 입력해주세요");
-      setStep(0);
+      setStep(LAST_STEP);
       return;
     }
     if (needsRounds && !roundsValid) {
@@ -377,7 +377,7 @@ export function RoomCreationForm({
           ? "총 경기 수를 입력해야 방을 만들 수 있습니다"
           : "총 경기 수는 1~20 사이의 정수로 입력해주세요",
       );
-      setStep(0);
+      setStep(LAST_STEP);
       return;
     }
 
@@ -520,24 +520,54 @@ export function RoomCreationForm({
               어떤 방을 열까요?
             </h3>
 
-            <div>
-              <label htmlFor="name" className={fieldLabel}>
-                방 제목 <span className="text-accent-danger">*</span>
-              </label>
-              <input
-                type="text"
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="예: 다이아+ 경매 내전, 즐겜팟 모집"
-                className="w-full input"
-                maxLength={50}
-                required
-              />
-              <p className="mt-1 text-xs text-text-tertiary">
-                내전 목록과 Discord 카테고리에 같은 제목으로 표시됩니다.{" "}
-                {name.length}/50자
-              </p>
+            {/* 방 제목과 플랫폼을 한 줄로 — 「기본」이 한 화면에 들어가도록 */}
+            <div
+              className={cn(
+                "grid gap-x-4 gap-y-6",
+                gameTitle === "PUBG" && "sm:grid-cols-[minmax(0,1fr)_15rem]",
+              )}
+            >
+              <div>
+                <label htmlFor="name" className={fieldLabel}>
+                  방 제목 <span className="text-accent-danger">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="예: 다이아+ 경매 내전, 즐겜팟 모집"
+                  className="w-full input"
+                  maxLength={50}
+                  required
+                />
+                <p className="mt-1 text-xs text-text-tertiary">
+                  내전 목록과 Discord 카테고리에 같은 제목으로 표시됩니다.{" "}
+                  {name.length}/50자
+                </p>
+              </div>
+              {gameTitle === "PUBG" && (
+                <div>
+                  <label htmlFor="pubgPlatform" className={fieldLabel}>
+                    플랫폼
+                  </label>
+                  <select
+                    id="pubgPlatform"
+                    value={pubgPlatform}
+                    onChange={(e) =>
+                      setPubgPlatform(e.target.value as PubgPlatform)
+                    }
+                    className="w-full input"
+                  >
+                    <option value="STEAM">Steam (스팀 배틀그라운드)</option>
+                    <option value="KAKAO">Kakao (카카오 배틀그라운드)</option>
+                  </select>
+                  <p className="mt-1 text-xs leading-5 text-text-tertiary">
+                    [{PUBG_PLATFORM_LABELS[pubgPlatform].short}] 표시 ·
+                    스배·카배는 같이 못 합니다
+                  </p>
+                </div>
+              )}
             </div>
 
             {gameTitle === "PUBG" && (
@@ -616,184 +646,6 @@ export function RoomCreationForm({
                 선수로 참가하는 인원만 셉니다. 운영자 방장과 관전자는 정원에서
                 빠집니다.
               </p>
-            </div>
-
-            {gameTitle === "PUBG" && (
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="pubgPlatform" className={fieldLabel}>
-                    플랫폼
-                  </label>
-                  <select
-                    id="pubgPlatform"
-                    value={pubgPlatform}
-                    onChange={(e) =>
-                      setPubgPlatform(e.target.value as PubgPlatform)
-                    }
-                    className="w-full input"
-                  >
-                    <option value="STEAM">Steam (스팀 배틀그라운드)</option>
-                    <option value="KAKAO">Kakao (카카오 배틀그라운드)</option>
-                  </select>
-                  <p className="mt-1 text-xs leading-5 text-text-tertiary">
-                    목록·공지에 [{PUBG_PLATFORM_LABELS[pubgPlatform].short}]
-                    표시가 붙습니다. 스배와 카배는 같이 플레이할 수 없습니다.
-                  </p>
-                </div>
-
-                {pubgGameMode === "BATTLE_ROYALE" && (
-                  <div>
-                    <label htmlFor="battleRoyaleRounds" className={fieldLabel}>
-                      총 경기 수
-                    </label>
-                    <input
-                      id="battleRoyaleRounds"
-                      type="number"
-                      min={1}
-                      max={20}
-                      className="w-full input"
-                      value={battleRoyaleRounds}
-                      onChange={(e) => setBattleRoyaleRounds(e.target.value)}
-                      aria-invalid={!roundsValid}
-                    />
-                    {roundsValid ? (
-                      <p className="mt-1 text-xs leading-5 text-text-tertiary">
-                        {maxParticipants}명 · {maxParticipants / 4}팀이 탈락
-                        없이 {parsedRounds}판 모두 참가합니다. 킬·순위 점수를
-                        합산해 최종 순위를 정합니다.
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-xs leading-5 text-accent-danger">
-                        {battleRoyaleRounds.trim() === ""
-                          ? "총 경기 수를 입력해야 방을 만들 수 있습니다."
-                          : "총 경기 수는 1~20 사이의 정수로 입력해주세요."}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {pubgGameMode === "KILL_MATCH" && (
-                  <div className="sm:col-span-2">
-                    <KillMatchWinRuleFields
-                      rule={killMatchWinRule}
-                      onRuleChange={setKillMatchWinRule}
-                      target={killMatchTargetPoints}
-                      onTargetChange={setKillMatchTargetPoints}
-                    />
-                  </div>
-                )}
-                {pubgGameMode === "KILL_MATCH" &&
-                  killMatchUsesTime(killMatchWinRule) && (
-                    <div>
-                      <label
-                        htmlFor="killMatchDurationMinutes"
-                        className={fieldLabel}
-                      >
-                        킬내기 진행시간
-                      </label>
-                      <select
-                        id="killMatchDurationMinutes"
-                        className="w-full input"
-                        value={killMatchDurationMinutes}
-                        onChange={(e) =>
-                          setKillMatchDurationMinutes(Number(e.target.value))
-                        }
-                      >
-                        {[30, 60, 90, 120, 180, 240].map((minutes) => (
-                          <option key={minutes} value={minutes}>
-                            {minutes}분
-                          </option>
-                        ))}
-                      </select>
-                      <p className="mt-1 text-xs leading-5 text-text-tertiary">
-                        제한시간 안에 시작한 경기는 종료 후에도 자동 집계합니다.
-                      </p>
-                    </div>
-                  )}
-              </div>
-            )}
-
-            <div className="grid gap-6 sm:grid-cols-2">
-              {/* 방장 권한과 선수 참가 여부는 별개다. 중계·대회 운영자는 선수 슬롯을 차지하지 않는다. */}
-              <div>
-                <span className={fieldLabel}>방장 참여 방식</span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setHostAsSpectator(false)}
-                    aria-pressed={!hostAsSpectator}
-                    className={cn(pickClass(!hostAsSpectator), "px-3 py-2.5")}
-                  >
-                    <span className="flex items-center gap-1.5 whitespace-nowrap font-bold text-text-primary">
-                      <Users className="h-4 w-4 text-accent-primary" />
-                      선수로 참가
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-5 text-text-secondary">
-                      정원과 팀 편성에 들어갑니다
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHostAsSpectator(true)}
-                    aria-pressed={hostAsSpectator}
-                    className={cn(pickClass(hostAsSpectator), "px-3 py-2.5")}
-                  >
-                    <span className="flex items-center gap-1.5 whitespace-nowrap font-bold text-text-primary">
-                      <Eye className="h-4 w-4 text-accent-primary" />
-                      운영자로 진행
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-5 text-text-secondary">
-                      선수 자리 없이 운영만 합니다
-                    </span>
-                  </button>
-                </div>
-                {hostAsSpectator && (
-                  <p className="mt-2 text-xs text-accent-primary">
-                    게임 계정 없이도 만들 수 있고, 시작·편성·결과 입력 권한은
-                    그대로입니다.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="discordGuildId" className={fieldLabel}>
-                  <Server className="mr-2 inline h-4 w-4" />
-                  Discord 서버
-                </label>
-                <select
-                  id="discordGuildId"
-                  value={selectedDiscordGuildId}
-                  onChange={(e) => setSelectedDiscordGuildId(e.target.value)}
-                  className="w-full input"
-                  disabled={isLoadingGuilds}
-                >
-                  <option value="">선택 안 함 (음성 채널 없음)</option>
-                  {discordGuilds.map((guild) => (
-                    <option key={guild.guildId} value={guild.guildId}>
-                      {guild.guildName || `Discord 서버 (${guild.guildId})`}
-                    </option>
-                  ))}
-                </select>
-                {isLoadingGuilds ? (
-                  <p className="mt-1 text-xs text-text-tertiary">
-                    연동 서버 목록을 불러오는 중입니다.
-                  </p>
-                ) : guildLoadError ? (
-                  <p className="mt-1 text-xs text-accent-danger">
-                    {guildLoadError}
-                  </p>
-                ) : (
-                  <p className="mt-2 text-xs leading-5 text-text-tertiary">
-                    {selectedDiscordGuildId
-                      ? "이 서버에 방 제목으로 대기실·팀 음성 채널이 생깁니다."
-                      : "서버를 고르지 않으면 음성 채널이 만들어지지 않습니다."}
-                    참가자는{" "}
-                    <strong className="text-text-secondary">
-                      대기실 음성에 들어와야 시작
-                    </strong>
-                    할 수 있고, 서버는 만든 뒤 바꿀 수 없습니다.
-                  </p>
-                )}
-              </div>
             </div>
           </>
         )}
@@ -899,6 +751,88 @@ export function RoomCreationForm({
             <h3 className="text-lg font-extrabold text-text-primary">
               세부 설정을 확인해 주세요
             </h3>
+
+            {/* 경기 규칙(총 경기 수·킬내기 승부 방식·진행시간)은 원래 「기본」에 있었다.
+                킬내기 승부 방식이 붙으면서 「기본」이 한 화면을 넘어 여기로 옮겼다. */}
+            {gameTitle === "PUBG" && pubgGameMode !== "FREE_MATCH" && (
+              <div>
+                <span className={fieldLabel}>경기 규칙</span>
+                <div className="grid gap-6 sm:grid-cols-2">
+                  {pubgGameMode === "BATTLE_ROYALE" && (
+                    <div>
+                      <label
+                        htmlFor="battleRoyaleRounds"
+                        className={fieldLabel}
+                      >
+                        총 경기 수
+                      </label>
+                      <input
+                        id="battleRoyaleRounds"
+                        type="number"
+                        min={1}
+                        max={20}
+                        className="w-full input"
+                        value={battleRoyaleRounds}
+                        onChange={(e) => setBattleRoyaleRounds(e.target.value)}
+                        aria-invalid={!roundsValid}
+                      />
+                      {roundsValid ? (
+                        <p className="mt-1 text-xs leading-5 text-text-tertiary">
+                          {maxParticipants}명 · {maxParticipants / 4}팀이 탈락
+                          없이 {parsedRounds}판 모두 참가합니다. 킬·순위 점수를
+                          합산해 최종 순위를 정합니다.
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs leading-5 text-accent-danger">
+                          {battleRoyaleRounds.trim() === ""
+                            ? "총 경기 수를 입력해야 방을 만들 수 있습니다."
+                            : "총 경기 수는 1~20 사이의 정수로 입력해주세요."}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {pubgGameMode === "KILL_MATCH" && (
+                    <div className="sm:col-span-2">
+                      <KillMatchWinRuleFields
+                        rule={killMatchWinRule}
+                        onRuleChange={setKillMatchWinRule}
+                        target={killMatchTargetPoints}
+                        onTargetChange={setKillMatchTargetPoints}
+                      />
+                    </div>
+                  )}
+                  {pubgGameMode === "KILL_MATCH" &&
+                    killMatchUsesTime(killMatchWinRule) && (
+                      <div>
+                        <label
+                          htmlFor="killMatchDurationMinutes"
+                          className={fieldLabel}
+                        >
+                          킬내기 진행시간
+                        </label>
+                        <select
+                          id="killMatchDurationMinutes"
+                          className="w-full input"
+                          value={killMatchDurationMinutes}
+                          onChange={(e) =>
+                            setKillMatchDurationMinutes(Number(e.target.value))
+                          }
+                        >
+                          {[30, 60, 90, 120, 180, 240].map((minutes) => (
+                            <option key={minutes} value={minutes}>
+                              {minutes}분
+                            </option>
+                          ))}
+                        </select>
+                        <p className="mt-1 text-xs leading-5 text-text-tertiary">
+                          제한시간 안에 시작한 경기는 종료 후에도 자동
+                          집계합니다.
+                        </p>
+                      </div>
+                    )}
+                </div>
+              </div>
+            )}
 
             {/* 경매 드래프트 상세 설정 */}
             {teamMode === "AUCTION" && (
@@ -1065,6 +999,91 @@ export function RoomCreationForm({
               </div>
             )}
 
+            {/* 방장 참여 방식·Discord 서버는 원래 「기본」에 있었다. 킬내기 승부 방식이
+                붙으면서 「기본」이 한 화면을 넘어 스크롤이 생겨 여기로 옮겼다. */}
+            <div className="grid gap-6 sm:grid-cols-2">
+              {/* 방장 권한과 선수 참가 여부는 별개다. 중계·대회 운영자는 선수 슬롯을 차지하지 않는다. */}
+              <div>
+                <span className={fieldLabel}>방장 참여 방식</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHostAsSpectator(false)}
+                    aria-pressed={!hostAsSpectator}
+                    className={cn(pickClass(!hostAsSpectator), "px-3 py-2.5")}
+                  >
+                    <span className="flex items-center gap-1.5 whitespace-nowrap font-bold text-text-primary">
+                      <Users className="h-4 w-4 text-accent-primary" />
+                      선수로 참가
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-5 text-text-secondary">
+                      정원과 팀 편성에 들어갑니다
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHostAsSpectator(true)}
+                    aria-pressed={hostAsSpectator}
+                    className={cn(pickClass(hostAsSpectator), "px-3 py-2.5")}
+                  >
+                    <span className="flex items-center gap-1.5 whitespace-nowrap font-bold text-text-primary">
+                      <Eye className="h-4 w-4 text-accent-primary" />
+                      운영자로 진행
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-5 text-text-secondary">
+                      선수 자리 없이 운영만 합니다
+                    </span>
+                  </button>
+                </div>
+                {hostAsSpectator && (
+                  <p className="mt-2 text-xs text-accent-primary">
+                    게임 계정 없이도 만들 수 있고, 시작·편성·결과 입력 권한은
+                    그대로입니다.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="discordGuildId" className={fieldLabel}>
+                  <Server className="mr-2 inline h-4 w-4" />
+                  Discord 서버
+                </label>
+                <select
+                  id="discordGuildId"
+                  value={selectedDiscordGuildId}
+                  onChange={(e) => setSelectedDiscordGuildId(e.target.value)}
+                  className="w-full input"
+                  disabled={isLoadingGuilds}
+                >
+                  <option value="">선택 안 함 (음성 채널 없음)</option>
+                  {discordGuilds.map((guild) => (
+                    <option key={guild.guildId} value={guild.guildId}>
+                      {guild.guildName || `Discord 서버 (${guild.guildId})`}
+                    </option>
+                  ))}
+                </select>
+                {isLoadingGuilds ? (
+                  <p className="mt-1 text-xs text-text-tertiary">
+                    연동 서버 목록을 불러오는 중입니다.
+                  </p>
+                ) : guildLoadError ? (
+                  <p className="mt-1 text-xs text-accent-danger">
+                    {guildLoadError}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs leading-5 text-text-tertiary">
+                    {selectedDiscordGuildId
+                      ? "이 서버에 방 제목으로 대기실·팀 음성 채널이 생깁니다."
+                      : "서버를 고르지 않으면 음성 채널이 만들어지지 않습니다."}
+                    참가자는{" "}
+                    <strong className="text-text-secondary">
+                      대기실 음성에 들어와야 시작
+                    </strong>
+                    할 수 있고, 서버는 만든 뒤 바꿀 수 없습니다.
+                  </p>
+                )}
+              </div>
+            </div>
             <div>
               <span className={fieldLabel}>입장과 운영</span>
               <div className="grid gap-2.5 sm:grid-cols-2">
