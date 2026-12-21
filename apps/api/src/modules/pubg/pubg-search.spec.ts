@@ -237,13 +237,17 @@ describe("PubgController 연결", () => {
       getUserHistory: jest.fn().mockResolvedValue({ items: [] }),
     };
     const search = { searchPlayers: jest.fn().mockResolvedValue([]) };
+    // 전적 응답에는 대표 계정의 시즌 지표가 함께 실린다
+    const pubg = {
+      getSeasonStatsSnapshot: jest.fn().mockResolvedValue(null),
+    };
     const controller = new PubgController(
-      {} as any,
+      pubg as any,
       history as any,
       {} as any,
       search as any,
     );
-    return { controller, history, search };
+    return { controller, history, search, pubg };
   };
 
   it("전적 조회는 공개 확인을 거친 뒤에만 기록을 읽는다", async () => {
@@ -259,12 +263,14 @@ describe("PubgController 연결", () => {
   });
 
   it("공개이면 기록을 돌려준다", async () => {
-    const { controller, history } = build3();
+    const { controller, history, pubg } = build3();
 
     await expect(controller.getUserHistory("u1", "u2")).resolves.toEqual({
       items: [],
+      season: null,
     });
     expect(history.getUserHistory).toHaveBeenCalledWith("u2");
+    expect(pubg.getSeasonStatsSnapshot).toHaveBeenCalledWith("u2");
   });
 
   it("검색은 검색 서비스에 검색어와 limit 을 넘긴다", async () => {

@@ -6,6 +6,7 @@ import { PUBG_PLATFORM_LABELS, getPubgGameMode } from "@nexus/types";
 import type { PubgHistoryResponse } from "@/lib/api-client";
 import { Badge, Card, CardContent, EmptyState } from "@/components/ui";
 import { roomPath } from "@/lib/room-links";
+import { PubgSeasonStatsCard } from "./PubgSeasonStats";
 
 function formatDate(value: string | null) {
   if (!value) return "";
@@ -29,16 +30,23 @@ export function PubgMatchHistory({
 
   if (items.length === 0) {
     return (
-      <EmptyState
-        icon={Trophy}
-        title="배그 내전 기록이 없습니다"
-        description="배틀로얄 스크림이나 킬내기에 참가하면 여기에 기록이 쌓입니다."
-      />
+      <div className="space-y-4">
+        {/* 내전 기록이 없어도 공식 경기 지표는 보여준다 */}
+        <PubgSeasonStatsCard season={history.season} />
+        <EmptyState
+          icon={Trophy}
+          title="배그 내전 기록이 없습니다"
+          description="배틀로얄 스크림이나 킬내기에 참가하면 여기에 기록이 쌓입니다."
+        />
+      </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      {/* 공식 경기 지표(평균 딜량·KDA·생존 시간). 아래 내전 성적과는 다른 표본이다 */}
+      <PubgSeasonStatsCard season={history.season} />
+      <h3 className="pt-1 text-sm font-bold text-text-primary">내전 성적</h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <SummaryTile
           label="배틀로얄"

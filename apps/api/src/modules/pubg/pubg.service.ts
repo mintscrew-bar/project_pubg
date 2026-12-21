@@ -5,7 +5,8 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
-import { PubgPlatform, PubgTierSource } from "@nexus/database";
+import { Prisma, PubgPlatform, PubgTierSource } from "@nexus/database";
+import type { PubgSeasonStats } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
 import { RegisterPubgAccountDto, UpdatePubgScoreDto } from "./dto";
 import { PubgApiService, type PubgPlayerLookup } from "./pubg-api.service";
@@ -364,6 +365,16 @@ export class PubgService {
   async refreshRankSnapshot(userId: string, accountId: string) {
     const account = await this.findOwned(userId, accountId);
 
+    // 같은 버튼으로 시즌 통계(평균 딜량·KDA·생존 시간)도 함께 새로 받는다.
+    // 랭크와 별개 정보라 실패해도 랭크 갱신은 계속한다.
+    await this.refreshSeasonStats(accountId).catch((error: unknown) =>
+      this.logger.warn(
+        `시즌 통계 갱신 실패(${account.playerName}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      ),
+    );
+
     // 매치가 나온 샤드를 모르면 어느 쪽 랭크를 물어야 할지 알 수 없다.
     const shard =
       account.lastMatchShard ?? (await this.refreshShardIfUnknown(accountId));
@@ -386,6 +397,91 @@ export class PubgService {
         lastSyncedAt: new Date(),
       },
     });
+  }
+
+  /**
+   * 공식 시즌 통계 합계를 받아 계정에 저장한다.
+   *
+   * 플랫폼을 모르거나 응답을 못 받았으면 저장된 값을 그대로 둔다(false).
+   */
+  async refreshSeasonStats(
+    accountId: string,
+    options: { background?: boolean } = {},
+  ): Promise<boolean> {
+    const account = await this.prisma.pubgAccount.findUnique({
+      where: { id: accountId },
+      select: { playerId: true, lastMatchShard: true },
+    });
+    if (!account?.lastMatchShard) return false;
+    const stats = await this.pubgApi.getSeasonStats(
+      account.lastMatchShard,
+      account.playerId,
+      options,
+    );
+    if (!stats) return false;
+    await this.prisma.pubgAccount.update({
+      where: { id: accountId },
+      data: {
+        seasonStats: stats as unknown as Prisma.InputJsonValue,
+        seasonStatsSyncedAt: new Date(),
+      },
+    });
+    return true;
+  }
+
+  /** 시즌 통계를 다시 받을 때까지의 간격 */
+  private static readonly SEASON_STATS_STALE_MS = 12 * 60 * 60 * 1000;
+  /** 한 계정을 다시 시도하기까지의 간격 — 실패가 이어져도 예산을 계속 쓰지 않게 한다 */
+  private static readonly SEASON_STATS_RETRY_MS = 10 * 60 * 1000;
+  private seasonStatsAttempts = new Map<string, number>();
+
+  /**
+   * 대표 계정의 시즌 통계 스냅샷. 호버 프로필·프로필·전적이 읽는다.
+   *
+   * 저장된 값을 바로 돌려주고, 오래됐거나 없으면 **뒤에서** 새로 받는다 —
+   * 로비에서 여러 사람을 훑어볼 때 화면이 PUBG API 예산(분당 10회)을 기다리면 안 된다.
+   * 그래서 처음 여는 계정은 비어 보이다가 다음에 열 때 채워진다.
+   */
+  async getSeasonStatsSnapshot(userId: string) {
+    const account = await this.prisma.pubgAccount.findFirst({
+      where: { userId, isPrimary: true },
+      select: {
+        id: true,
+        playerName: true,
+        pubgTier: true,
+        lastMatchShard: true,
+        seasonStats: true,
+        seasonStatsSyncedAt: true,
+      },
+    });
+    if (!account) return null;
+
+    const now = Date.now();
+    const syncedAt = account.seasonStatsSyncedAt?.getTime() ?? 0;
+    const lastAttempt = this.seasonStatsAttempts.get(account.id) ?? 0;
+    if (
+      account.lastMatchShard &&
+      now - syncedAt > PubgService.SEASON_STATS_STALE_MS &&
+      now - lastAttempt > PubgService.SEASON_STATS_RETRY_MS
+    ) {
+      this.seasonStatsAttempts.set(account.id, now);
+      void this.refreshSeasonStats(account.id, { background: true }).catch(
+        (error: unknown) =>
+          this.logger.warn(
+            `시즌 통계 뒤 갱신 실패(${account.playerName}): ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          ),
+      );
+    }
+
+    return {
+      playerName: account.playerName,
+      /** 공식 랭크 한 줄 (예: "Diamond 3"). 없으면 null */
+      officialTier: account.pubgTier,
+      stats: (account.seasonStats as PubgSeasonStats | null) ?? null,
+      syncedAt: account.seasonStatsSyncedAt,
+    };
   }
 
   /**

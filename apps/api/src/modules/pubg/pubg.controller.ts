@@ -122,7 +122,13 @@ export class PubgController {
     @Param("userId") userId: string,
   ) {
     await this.historyService.assertHistoryVisible(requesterId, userId);
-    return this.historyService.getUserHistory(userId);
+    // 공식 시즌 통계(평균 딜량·KDA·생존 시간)를 같이 싣는다. 호버 프로필·프로필·
+    // 전적이 모두 이 응답을 쓰므로 여기 한 곳에 붙이면 세 화면에 다 나간다.
+    const [history, season] = await Promise.all([
+      this.historyService.getUserHistory(userId),
+      this.pubgService.getSeasonStatsSnapshot(userId),
+    ]);
+    return { ...history, season };
   }
 
   /** 공식 PUBG 랭크 스냅샷 갱신. NEXUS 편성 등급과 다른 값이다. */

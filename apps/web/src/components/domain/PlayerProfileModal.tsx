@@ -25,6 +25,7 @@ import {
 import { ClanTag } from "@/components/domain/ClanEmblem";
 import { matchApi, pubgApi, reputationApi, userApi } from "@/lib/api-client";
 import { pubgTierLabel } from "@nexus/types";
+import { PubgSeasonStatsCompact } from "@/components/pubg/PubgSeasonStats";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCurrentGame } from "@/hooks/useCurrentGame";
 import { getChampionIcon } from "@/components/matches/match-utils";
@@ -557,46 +558,54 @@ export function PlayerProfileModal({
 
           {isPubg ? (
             // 배그: 롤 승률·KDA 대신 편성 등급과 내전 성적
-            <div className="grid gap-3 sm:grid-cols-3">
-              <SummaryChip
-                icon={Swords}
-                label="편성 등급"
-                value={pubgTierLabel(pubg?.nexusTier)}
-                detail={
-                  pubg
-                    ? `${pubg.playerName}${pubg.nexusScore != null ? ` · ${pubg.nexusScore}점` : ""}${pubg.pubgTier ? ` · 공식 ${pubg.pubgTier}` : ""}`
-                    : "등록한 PUBG 계정 없음"
-                }
+            <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <SummaryChip
+                  icon={Swords}
+                  label="편성 등급"
+                  value={pubgTierLabel(pubg?.nexusTier)}
+                  detail={
+                    pubg
+                      ? `${pubg.playerName}${pubg.nexusScore != null ? ` · ${pubg.nexusScore}점` : ""}${pubg.pubgTier ? ` · 공식 ${pubg.pubgTier}` : ""}`
+                      : "등록한 PUBG 계정 없음"
+                  }
+                />
+                <SummaryChip
+                  icon={TrendingUp}
+                  label="배틀로얄 평균 순위"
+                  value={
+                    pubgSummary?.averageScrimRank != null
+                      ? `${pubgSummary.averageScrimRank}위`
+                      : "-"
+                  }
+                  detail={
+                    pubgSummary
+                      ? `배틀로얄 ${pubgSummary.scrimCount}회 · 킬내기 ${pubgSummary.killMatchCount}회`
+                      : "기록 없음"
+                  }
+                />
+                <SummaryChip
+                  icon={Activity}
+                  label="라운드당 팀 킬"
+                  value={
+                    pubgSummary?.averageKillsPerRound != null
+                      ? String(pubgSummary.averageKillsPerRound)
+                      : "-"
+                  }
+                  detail={
+                    pubgSummary && pubgSummary.killMatchCount > 0
+                      ? `킬내기 ${pubgSummary.killMatchWins}승`
+                      : "내전 기록 기준"
+                  }
+                />
+              </div>
+              {/* 공식 시즌 지표(평균 딜량·KDA·생존 시간) — 기록이 없으면 그리지 않는다 */}
+              <PubgSeasonStatsCompact
+                season={pubgHistory?.season}
+                count={6}
+                className="mt-3"
               />
-              <SummaryChip
-                icon={TrendingUp}
-                label="배틀로얄 평균 순위"
-                value={
-                  pubgSummary?.averageScrimRank != null
-                    ? `${pubgSummary.averageScrimRank}위`
-                    : "-"
-                }
-                detail={
-                  pubgSummary
-                    ? `배틀로얄 ${pubgSummary.scrimCount}회 · 킬내기 ${pubgSummary.killMatchCount}회`
-                    : "기록 없음"
-                }
-              />
-              <SummaryChip
-                icon={Activity}
-                label="라운드당 팀 킬"
-                value={
-                  pubgSummary?.averageKillsPerRound != null
-                    ? String(pubgSummary.averageKillsPerRound)
-                    : "-"
-                }
-                detail={
-                  pubgSummary && pubgSummary.killMatchCount > 0
-                    ? `킬내기 ${pubgSummary.killMatchWins}승`
-                    : "내전 기록 기준"
-                }
-              />
-            </div>
+            </>
           ) : (
             <div className="grid gap-3 sm:grid-cols-3">
               <SummaryChip

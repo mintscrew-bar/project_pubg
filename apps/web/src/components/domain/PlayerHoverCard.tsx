@@ -15,7 +15,8 @@ import {
   type CommendationSummary,
 } from "@/lib/commendation";
 import { useQuery } from "@tanstack/react-query";
-import { userApi } from "@/lib/api-client";
+import { pubgApi, userApi } from "@/lib/api-client";
+import { PubgSeasonStatsCompact } from "@/components/pubg/PubgSeasonStats";
 import {
   ChampionIcon,
   PositionIcon,
@@ -242,6 +243,16 @@ export function PlayerHoverCard({
     gcTime: 10 * 60 * 1000,
     enabled: Boolean(userId),
   });
+  // 배그 공식 시즌 지표(평균 딜량·KDA·생존 시간). 전적 응답에 함께 실려 오고,
+  // 프로필·전적 화면과 같은 키를 써서 한 번 받은 값은 다시 받지 않는다.
+  // 전적을 비공개로 둔 사람은 403 이라 다시 시도하지 않는다.
+  const { data: pubgHistory } = useQuery({
+    queryKey: ["pubgHistory", userId],
+    queryFn: () => pubgApi.getHistory(userId),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    enabled: Boolean(userId) && currentGame === "PUBG",
+  });
   // 장착한 꾸미기 — 카드 장식은 헤더 뒤 무대로, 아바타 장식은 사진 둘레에 (Task 22)
   // 관리자가 추가한 상품의 그림 정의가 들어오면 다시 그린다
   useCosmeticCatalog();
@@ -467,6 +478,8 @@ export function PlayerHoverCard({
           </div>
 
           <div className="space-y-2.5 px-4 pb-4">
+            {/* ── 배그 공식 시즌 지표 ── */}
+            {pubg && <PubgSeasonStatsCompact season={pubgHistory?.season} />}
             {/* ── 선호 라인 ── */}
             {(mainRole || subRole) && (
               <div className="flex items-center gap-2">

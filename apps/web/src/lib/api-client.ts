@@ -1492,6 +1492,16 @@ export interface PubgHistoryResponse {
     averageKillsPerRound: number | null;
     killMatchWins: number;
   };
+  /**
+   * 대표 계정의 공식 시즌 지표(평균 딜량·KDA·생존 시간의 재료).
+   * 등록한 계정이 없으면 null. 처음 열면 `stats` 가 비어 있고 서버가 뒤에서 받아 온다.
+   */
+  season?: {
+    playerName: string;
+    officialTier: string | null;
+    stats: import("@nexus/types").PubgSeasonStats | null;
+    syncedAt: string | null;
+  } | null;
 }
 
 /** 배그 내전 기록 검색 결과 */

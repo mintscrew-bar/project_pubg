@@ -417,6 +417,10 @@ model PubgAccount {
   claimStatus             String?
   claimedAt               DateTime?
   scoreUpdatedAt          DateTime?
+  /// 공식 시즌 통계 합계(`PubgSeasonStats`). 평균 딜량·KDA·생존 시간을 여기서 계산한다.
+  /// PUBG API 가 분당 10회라 화면을 열 때마다 부르지 않고 이 스냅샷을 읽는다.
+  seasonStats             Json?
+  seasonStatsSyncedAt     DateTime?
   lastSyncedAt            DateTime?
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt

@@ -334,6 +334,8 @@ export {
   pubgTierLabel,
 } from "./pubg-tier";
 export type { PubgTier } from "./pubg-tier";
+export { pubgSeasonAverages, formatPubgSurvival } from "./pubg-season-stats";
+export type { PubgSeasonStats, PubgSeasonAverages } from "./pubg-season-stats";
 
 export {
   afterTeamsPath,

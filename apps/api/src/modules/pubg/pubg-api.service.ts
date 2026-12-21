@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PubgPlatform } from "@nexus/database";
+import type { PubgSeasonStats } from "@nexus/types";
 import { RedisService } from "../redis/redis.service";
 import { PubgRateLimiterService } from "./pubg-rate-limiter.service";
 
@@ -264,6 +265,75 @@ export class PubgApiService {
   }
 
   /** 현재 시즌 ID. 시즌 목록은 몇 달에 한 번만 바뀌므로 길게 캐시한다. */
+  /**
+   * 현재 시즌의 공식 통계 합계.
+   *
+   * 한 번 호출에 그 시즌 전체 경기의 합계를 모드별로 준다. 모드를 모두 더해
+   * 돌려준다(솔로·듀오·스쿼드, 1·3인칭). 시즌 조회는 캐시돼 있어 보통 1콜이다.
+   *
+   * 응답을 못 받았으면(예산 대기 초과 · 계정 없음) undefined — "기록 없음"과
+   * 구분해야 저장된 값을 빈 값으로 덮지 않는다. 기록이 없으면 rounds 가 0 이다.
+   */
+  async getSeasonStats(
+    platform: PubgPlatform,
+    playerId: string,
+    options: { background?: boolean } = {},
+  ): Promise<PubgSeasonStats | undefined> {
+    const seasonId = await this.getCurrentSeasonId(platform);
+    if (!seasonId) return undefined;
+
+    const url =
+      `${API_BASE}/${SHARD_PATH[platform]}/players/${encodeURIComponent(playerId)}` +
+      `/seasons/${encodeURIComponent(seasonId)}`;
+    const body = await this.request<{
+      data?: {
+        attributes?: {
+          gameModeStats?: Record<string, Record<string, number> | undefined>;
+        };
+      };
+    }>(url, { allowNotFound: true, background: options.background });
+    if (!body?.data) return undefined;
+
+    const total: PubgSeasonStats = {
+      seasonId,
+      rounds: 0,
+      wins: 0,
+      top10s: 0,
+      kills: 0,
+      assists: 0,
+      knocks: 0,
+      headshotKills: 0,
+      damage: 0,
+      timeSurvived: 0,
+      longestKill: 0,
+      mostKills: 0,
+    };
+    for (const mode of Object.values(
+      body.data.attributes?.gameModeStats ?? {},
+    )) {
+      if (!mode) continue;
+      const n = (key: string) =>
+        Number.isFinite(mode[key]) ? Number(mode[key]) : 0;
+      total.rounds += n("roundsPlayed");
+      total.wins += n("wins");
+      total.top10s += n("top10s");
+      total.kills += n("kills");
+      total.assists += n("assists");
+      total.knocks += n("dBNOs");
+      total.headshotKills += n("headshotKills");
+      total.damage += n("damageDealt");
+      total.timeSurvived += n("timeSurvived");
+      // 합계가 아니라 최댓값인 칸
+      total.longestKill = Math.max(total.longestKill, n("longestKill"));
+      total.mostKills = Math.max(total.mostKills, n("roundMostKills"));
+    }
+    // 소수점이 길게 붙어 온다 — 저장은 한 자리까지만
+    total.damage = Math.round(total.damage * 10) / 10;
+    total.timeSurvived = Math.round(total.timeSurvived);
+    total.longestKill = Math.round(total.longestKill * 10) / 10;
+    return total;
+  }
+
   private async getCurrentSeasonId(
     platform: PubgPlatform,
   ): Promise<string | null> {
