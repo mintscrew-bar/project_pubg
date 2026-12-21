@@ -515,28 +515,32 @@ export default function ScrimPage() {
     .join(" · ");
 
   return (
-    <div className="flex-grow px-5 py-8 sm:px-6 md:py-10 lg:px-8">
+    <div
+      className={`flex-grow px-5 py-8 sm:px-6 md:py-10 lg:px-8 ${scrimDone && roomStatus === "COMPLETED" ? "pb-44" : ""}`}
+    >
       <div
         className={`mx-auto space-y-6 ${isTimed ? "max-w-[80rem]" : "max-w-5xl"}`}
       >
-        <ScrimFlowStepper
-          mode={room?.pubgGameMode ?? "BATTLE_ROYALE"}
-          currentStep={getScrimFlowStep(
-            scrim,
-            room?.pubgGameMode ?? "BATTLE_ROYALE",
-            completedRounds,
-            runningRound,
-            now,
-          )}
-        />
-
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-accent-primary">
-              {room?.pubgGameMode === "KILL_MATCH"
-                ? "킬내기"
-                : "배틀로얄 스크림"}
-            </p>
+            {/* 진행 단계는 따로 한 줄(상자)을 차지하던 것을 「킬내기」 옆 작은 줄로 줄였다 */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <p className="text-sm font-semibold text-accent-primary">
+                {room?.pubgGameMode === "KILL_MATCH"
+                  ? "킬내기"
+                  : "배틀로얄 스크림"}
+              </p>
+              <ScrimFlowStepper
+                mode={room?.pubgGameMode ?? "BATTLE_ROYALE"}
+                currentStep={getScrimFlowStep(
+                  scrim,
+                  room?.pubgGameMode ?? "BATTLE_ROYALE",
+                  completedRounds,
+                  runningRound,
+                  now,
+                )}
+              />
+            </div>
             <h1 className="mt-1 text-2xl font-bold text-text-primary">
               {room?.name ?? "스크림"}
             </h1>
@@ -1097,51 +1101,49 @@ function ScrimFlowStepper({
     mode === "KILL_MATCH"
       ? ["설정", "팀장 준비", "매치 진행", "결과 검토", "결과"]
       : ["설정", "라운드 시작", "경기 진행", "누적 순위", "결과"];
+  // 상자 없이 작은 한 줄 — 머리글 「킬내기」 옆에 붙는다.
+  // 폰(360px)에서는 지난·다음 단계 글자를 빼고 동그라미와 지금 단계 글자만 남긴다.
   return (
-    <div
-      className="rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3"
-      aria-label="스크림 진행 단계"
-    >
-      <div className="flex items-center justify-between gap-2 overflow-x-auto">
-        {labels.map((label, index) => (
-          <div
-            key={label}
-            className={`flex items-center gap-2 ${index === currentStep ? "flex-none sm:min-w-0 sm:flex-1" : "min-w-0 flex-1"}`}
+    <ol className="flex items-center gap-1.5" aria-label="스크림 진행 단계">
+      {labels.map((label, index) => (
+        <li
+          key={label}
+          className="flex items-center gap-1.5"
+          aria-current={index === currentStep ? "step" : undefined}
+        >
+          <span
+            className={
+              index <= currentStep
+                ? "flex h-5 w-5 items-center justify-center rounded-full bg-accent-primary text-[11px] font-bold text-accent-on"
+                : "flex h-5 w-5 items-center justify-center rounded-full border border-bg-elevated text-[11px] font-bold text-text-tertiary"
+            }
           >
-            <div className="flex items-center gap-2">
-              <span
-                className={
-                  index <= currentStep
-                    ? "flex h-7 w-7 items-center justify-center rounded-full bg-accent-primary text-xs font-bold text-accent-on"
-                    : "flex h-7 w-7 items-center justify-center rounded-full border border-bg-elevated text-xs font-bold text-text-tertiary"
-                }
-              >
-                {index < currentStep ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : (
-                  index + 1
-                )}
-              </span>
-              {/* 폰(360px)에서는 다섯 단계 글자가 다 안 들어가 화면이 옆으로 밀렸다 — 지금 단계 글자만 남긴다 */}
-              <span
-                className={`whitespace-nowrap ${index === currentStep ? "text-sm font-bold text-text-primary" : index < currentStep ? "hidden text-sm font-semibold text-accent-primary sm:inline" : "hidden text-sm text-text-tertiary sm:inline"}`}
-              >
-                {label}
-              </span>
-            </div>
-            {index < labels.length - 1 && (
-              <div
-                className={
-                  index < currentStep
-                    ? "h-px flex-1 bg-accent-primary"
-                    : "h-px flex-1 bg-bg-elevated"
-                }
-              />
+            {index < currentStep ? (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            ) : (
+              index + 1
             )}
-          </div>
-        ))}
-      </div>
-    </div>
+          </span>
+          <span
+            className={`whitespace-nowrap text-xs ${
+              index === currentStep
+                ? "font-bold text-text-primary"
+                : index < currentStep
+                  ? "hidden font-semibold text-accent-primary sm:inline"
+                  : "hidden text-text-tertiary sm:inline"
+            }`}
+          >
+            {label}
+          </span>
+          {index < labels.length - 1 && (
+            <span
+              aria-hidden
+              className={`h-px w-3 sm:w-5 ${index < currentStep ? "bg-accent-primary" : "bg-bg-elevated"}`}
+            />
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -1878,20 +1880,27 @@ function ResultReturnCountdown({
     if (left === 0) onExpire();
   }, [left, onExpire]);
 
+  // 화면 아래 가운데에 떠 있다 — 탭을 넘기거나 내려 봐도 늘 보인다.
+  // 바깥 층은 클릭을 통과시키고 안쪽 상자만 누를 수 있다.
   return (
-    <div className="mt-4 rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3">
-      {/* 폰(360px)에서는 버튼 둘이 글자 옆에 안 들어가 아래 줄로 내린다 */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="break-keep text-sm text-text-secondary">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="m-keep-border m-no-bleed pointer-events-auto w-full max-w-md rounded-2xl border border-bg-elevated bg-bg-secondary/95 px-4 py-3 shadow-2xl backdrop-blur">
+        <p className="break-keep text-center text-sm text-text-secondary">
           <span className="font-mono font-bold tabular-nums text-accent-primary">
             {left}초
           </span>{" "}
           후 모두 로비로 돌아갑니다
         </p>
-        <div className="flex shrink-0 items-center gap-1">
+        {/* 남은 시간 막대 */}
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-bg-tertiary">
+          <div
+            className="h-full rounded-full bg-accent-primary transition-[width] duration-1000 ease-linear"
+            style={{ width: `${(left / seconds) * 100}%` }}
+          />
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
           <Button
-            variant="ghost"
-            size="sm"
+            variant="leave"
             disabled={busy}
             onClick={onLeave}
             className="whitespace-nowrap"
@@ -1899,7 +1908,6 @@ function ResultReturnCountdown({
             나가기
           </Button>
           <Button
-            size="sm"
             disabled={busy}
             onClick={onExpire}
             className="whitespace-nowrap"
@@ -1907,13 +1915,6 @@ function ResultReturnCountdown({
             로비로 돌아가기
           </Button>
         </div>
-      </div>
-      {/* 남은 시간 막대 */}
-      <div className="mt-2 h-1 overflow-hidden rounded-full bg-bg-tertiary">
-        <div
-          className="h-full rounded-full bg-accent-primary transition-[width] duration-1000 ease-linear"
-          style={{ width: `${(left / seconds) * 100}%` }}
-        />
       </div>
     </div>
   );
