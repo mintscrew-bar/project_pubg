@@ -440,7 +440,7 @@ export default function ScrimPage() {
   return (
     <div className="flex-grow px-5 py-8 sm:px-6 md:py-10 lg:px-8">
       <div className="mx-auto max-w-5xl space-y-6">
-        <ScrimFlowStepper mode={room?.pubgGameMode ?? "BATTLE_ROYALE"} currentStep={getScrimFlowStep(scrim, room?.pubgGameMode ?? "BATTLE_ROYALE", completedRounds, runningRound)} />
+        <ScrimFlowStepper mode={room?.pubgGameMode ?? "BATTLE_ROYALE"} currentStep={getScrimFlowStep(scrim, room?.pubgGameMode ?? "BATTLE_ROYALE", completedRounds, runningRound, now)} />
 
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -464,7 +464,8 @@ export default function ScrimPage() {
               {scrim.targetPoints ? ` · 목표 ${scrim.targetPoints}점 선착` : ""}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          {/* 폰에서는 버튼 셋이 한 줄에 안 들어가 화면을 옆으로 밀었다 — 줄을 바꾼다 */}
+          <div className="flex flex-wrap items-center gap-2">
             {isHost && (
               <HoldToEndButton
                 onConfirm={handleEnd}
@@ -560,21 +561,8 @@ export default function ScrimPage() {
           </div>
         )}
 
-        {!scrim.ready && (
-          <FinalResultSummary scrim={scrim} />
-        )}
-        {!scrim.ready && <TeamPlayerScores scrim={scrim} teams={teams} />}
-        {!scrim.ready && (
-          <Leaderboard scrim={scrim} lastRoundIndex={lastRoundIndex} teams={teams} />
-        )}
-        {/* 표가 정본이고 그림은 흐름을 읽는 용도라 표 뒤에 둔다. */}
-        {!scrim.ready && (
-          <ScrimProgressChart
-            rounds={scrim.rounds}
-            leaderboard={scrim.leaderboard}
-          />
-        )}
-        {scrim.cutoffAt && (
+        {/* 남은 시간·목표 진행은 맨 위에 — 지금 누가 이기고 있는지가 먼저다 */}
+        {!scrim.ready && scrim.cutoffAt && (
           <Card>
             <CardContent className="space-y-2 pt-5">
               {scrim.targetWinner ? (
@@ -624,7 +612,7 @@ export default function ScrimPage() {
                         </div>
                         <div className="h-2 overflow-hidden rounded-full bg-bg-tertiary">
                           <div
-                            className={`h-full rounded-full ${row.targetReachedAt ? "bg-accent-warning" : "bg-accent-primary"}`}
+                            className={`h-full rounded-full ${row.targetReachedAt ? "bg-accent-primary" : "bg-accent-primary/45"}`}
                             style={{ width: `${ratio * 100}%` }}
                           />
                         </div>
@@ -656,7 +644,20 @@ export default function ScrimPage() {
             </CardContent>
           </Card>
         )}
-
+        {!scrim.ready && (
+          <FinalResultSummary scrim={scrim} />
+        )}
+        {!scrim.ready && <TeamPlayerScores scrim={scrim} teams={teams} />}
+        {!scrim.ready && (
+          <Leaderboard scrim={scrim} lastRoundIndex={lastRoundIndex} teams={teams} />
+        )}
+        {/* 표가 정본이고 그림은 흐름을 읽는 용도라 표 뒤에 둔다. */}
+        {!scrim.ready && (
+          <ScrimProgressChart
+            rounds={scrim.rounds}
+            leaderboard={scrim.leaderboard}
+          />
+        )}
         <Card>
           <CardHeader>
             <CardTitle>라운드</CardTitle>
@@ -1034,11 +1035,14 @@ function getScrimFlowStep(
   mode: ScrimFlowMode,
   completedRounds: number,
   runningRound: ScrimRound | undefined,
+  now: number,
 ) {
   if (scrim.status === "COMPLETED") return 4;
   if (mode === "KILL_MATCH") {
     if (scrim.ready) return 1;
-    return completedRounds > 0 ? 3 : 2;
+    // 판이 기록됐다고 「결과 검토」가 아니다 — 시간이 끝나거나 목표에 닿아
+    // 마감이 지나야 검토 단계다. 그 전까지는 경기 중이다.
+    return scrim.cutoffAt && now >= Date.parse(scrim.cutoffAt) ? 3 : 2;
   }
   if (runningRound) return 2;
   return completedRounds > 0 ? 3 : 1;
@@ -1058,12 +1062,13 @@ function ScrimFlowStepper({
     <div className="rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3" aria-label="스크림 진행 단계">
       <div className="flex items-center justify-between gap-2 overflow-x-auto">
         {labels.map((label, index) => (
-          <div key={label} className="flex min-w-max flex-1 items-center gap-2">
+          <div key={label} className="flex min-w-0 flex-1 items-center gap-2">
             <div className="flex items-center gap-2">
               <span className={index <= currentStep ? "flex h-7 w-7 items-center justify-center rounded-full bg-accent-primary text-xs font-bold text-accent-on" : "flex h-7 w-7 items-center justify-center rounded-full border border-bg-elevated text-xs font-bold text-text-tertiary"}>
                 {index < currentStep ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
               </span>
-              <span className={index === currentStep ? "text-sm font-bold text-text-primary" : index < currentStep ? "text-sm font-semibold text-accent-primary" : "text-sm text-text-tertiary"}>{label}</span>
+              {/* 폰(360px)에서는 다섯 단계 글자가 다 안 들어가 화면이 옆으로 밀렸다 — 지금 단계 글자만 남긴다 */}
+              <span className={`whitespace-nowrap ${index === currentStep ? "text-sm font-bold text-text-primary" : index < currentStep ? "hidden text-sm font-semibold text-accent-primary sm:inline" : "hidden text-sm text-text-tertiary sm:inline"}`}>{label}</span>
             </div>
             {index < labels.length - 1 && <div className={index < currentStep ? "h-px flex-1 bg-accent-primary" : "h-px flex-1 bg-bg-elevated"} /> }
           </div>
