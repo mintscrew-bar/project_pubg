@@ -609,7 +609,8 @@ export default function ScrimPage() {
           </div>
         )}
 
-        {!scrim.ready && <FinalResultSummary scrim={scrim} />}
+        {/* 킬내기는 현황 장 맨 위 카드가 최종 결과를 보여주므로 시상대를 겹쳐 띄우지 않는다 */}
+        {!scrim.ready && !isTimed && <FinalResultSummary scrim={scrim} />}
         {/* 킬내기: 현황·팀원 기록·매치 기록·점수 추이를 좌우로 넘기는 화면 */}
         {!scrim.ready && isTimed && (
           <KillMatchBoard

@@ -446,7 +446,7 @@ function StatusSlide({
           {scrim.targetWinner ? (
             <>
               <p className="text-xs font-extrabold text-accent-primary">
-                목표 {target}점 먼저 달성
+                {done ? "최종 우승 · " : ""}목표 {target}점 먼저 달성
               </p>
               <LeadName
                 view={views.find(
@@ -464,7 +464,7 @@ function StatusSlide({
           ) : lead ? (
             <>
               <p className="text-xs font-extrabold text-text-secondary">
-                {done ? "최종 1위" : "지금 1위"}
+                {done ? "최종 우승" : "지금 1위"}
               </p>
               <LeadName view={lead} />
               <p className="mt-1 break-keep text-xs text-text-secondary sm:text-sm">
@@ -669,14 +669,21 @@ function StatusSlide({
         })}
       </ol>
 
-      <p className="mt-3 break-keep text-xs text-text-tertiary">
-        {scrim.lastCollectedAt
-          ? `마지막 조회 ${new Date(scrim.lastCollectedAt).toLocaleTimeString("ko-KR")}`
-          : "첫 매치 기록을 기다리고 있습니다."}{" "}
-        · 4명이 같은 스쿼드로 플레이한 매치만 셉니다 · 마지막 매치까지 반영된 뒤
-        방장이 확정해주세요
-      </p>
-      {(!collectorEnabled || scrim.collectionError) && (
+      {done ? (
+        <p className="mt-3 break-keep text-xs text-text-tertiary">
+          방장이 확정한 최종 결과입니다 · 팀원·매치 기록과 점수 추이는 옆 장에서
+          볼 수 있습니다
+        </p>
+      ) : (
+        <p className="mt-3 break-keep text-xs text-text-tertiary">
+          {scrim.lastCollectedAt
+            ? `마지막 조회 ${new Date(scrim.lastCollectedAt).toLocaleTimeString("ko-KR")}`
+            : "첫 매치 기록을 기다리고 있습니다."}{" "}
+          · 4명이 같은 스쿼드로 플레이한 매치만 셉니다 · 마지막 매치까지 반영된
+          뒤 방장이 확정해주세요
+        </p>
+      )}
+      {!done && (!collectorEnabled || scrim.collectionError) && (
         <p className="mt-1 text-xs text-accent-warning">
           {scrim.collectionError ??
             "자동 수집 연결을 사용할 수 없습니다. 운영자에게 문의해주세요."}
