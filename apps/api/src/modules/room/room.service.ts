@@ -68,6 +68,8 @@ const MAX_SCHEDULE_DAYS_AHEAD = 14;
 
 export interface CreateRoomDto {
   killMatchDurationMinutes?: number;
+  killMatchWinRule?: "TARGET_OR_TIME" | "TIME" | "TARGET";
+  killMatchTargetPoints?: number;
   battleRoyaleRounds?: number;
   name: string;
   password?: string;
@@ -1194,6 +1196,8 @@ export class RoomService {
             pubgGameMode,
             scheduledAt,
             killMatchDurationMinutes: dto.killMatchDurationMinutes ?? 60,
+            killMatchWinRule: dto.killMatchWinRule ?? "TARGET_OR_TIME",
+            killMatchTargetPoints: dto.killMatchTargetPoints ?? 20,
             battleRoyaleRounds: dto.battleRoyaleRounds ?? 3,
 
             // Draft settings
@@ -2604,6 +2608,7 @@ export class RoomService {
     for (const [field, max] of [
       ["killMatchDurationMinutes", 360],
       ["battleRoyaleRounds", 20],
+      ["killMatchTargetPoints", 300],
     ] as const) {
       const value = updates[field];
       if (value !== undefined) {
@@ -2613,10 +2618,17 @@ export class RoomService {
           value > max
         )
           throw new BadRequestException(
-            "진행시간 또는 경기 수가 올바르지 않습니다.",
+            "진행시간·경기 수·목표 점수가 올바르지 않습니다.",
           );
         data[field] = value;
       }
+    }
+    if (updates.killMatchWinRule !== undefined) {
+      if (
+        !["TARGET_OR_TIME", "TIME", "TARGET"].includes(updates.killMatchWinRule)
+      )
+        throw new BadRequestException("킬내기 승부 방식이 올바르지 않습니다.");
+      data.killMatchWinRule = updates.killMatchWinRule;
     }
 
     if (updates.name) {
@@ -4281,6 +4293,12 @@ export class RoomService {
       await this.preserveCompletedMatchesForReuse(tx, roomId);
       await tx.match.deleteMany({
         where: { roomId, status: { not: MatchStatus.COMPLETED } },
+      });
+
+      // 확정하지 않은 스크림·킬내기는 지운다. 남겨 두면 같은 방에서 다시 시작할 때
+      // 「이미 스크림이 시작된 방입니다」로 막힌다. 확정한 것은 전적이라 둔다.
+      await tx.scrim.deleteMany({
+        where: { roomId, status: { not: "COMPLETED" } },
       });
 
       await tx.matchSeries.deleteMany({

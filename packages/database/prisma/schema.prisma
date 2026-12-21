@@ -522,6 +522,10 @@ model ChampionPreference {
 
 model Room {
   killMatchDurationMinutes Int     @default(60)
+  /// 킬내기 승부 방식. 목표 점수 선착 / 시간제 / 둘 다
+  killMatchWinRule         KillMatchWinRule @default(TARGET_OR_TIME)
+  /// 목표 점수 — 먼저 채운 팀이 이긴다 (시간제만이면 쓰지 않는다)
+  killMatchTargetPoints    Int     @default(20)
   battleRoyaleRounds       Int     @default(3)
   /// 이 방의 모집 공지를 연동된 다른 서버에도 보낼지.
   /// 비공개 방은 이 값과 무관하게 원 서버에만 공지한다.
@@ -1849,6 +1853,16 @@ enum PubgTierSource {
   AUTO
 }
 
+/// 킬내기 승부 방식 (2026-12-21 사용자 결정 — 방장이 고른다)
+enum KillMatchWinRule {
+  /// 목표 점수를 먼저 채운 팀 승리. 시간이 끝날 때까지 아무도 못 채우면 그때 점수로
+  TARGET_OR_TIME
+  /// 제한시간이 끝났을 때 점수가 높은 팀 승리
+  TIME
+  /// 목표 점수를 먼저 채운 팀 승리 (제한시간 없음 — 수집 상한으로 6시간)
+  TARGET
+}
+
 enum PubgGameMode {
   KILL_MATCH
   BATTLE_ROYALE
@@ -2129,6 +2143,8 @@ model LabCounterSnapshot {
 model Scrim {
   startsAt        DateTime?
   cutoffAt        DateTime?
+  /// 목표 점수. 시작할 때 방 설정에서 굳힌다. null 이면 시간제만
+  targetPoints    Int?
   collectorState  Json?
   lastCollectedAt DateTime?
   collectionError String?
@@ -2232,6 +2248,8 @@ model ScrimTeamResult {
   deaths    Int        @default(0)
   /// 규칙표로 환산한 포인트. 규칙이 바뀌면 다시 계산해 덮어쓴다.
   points    Int        @default(0)
+  /// 이 팀이 이 판을 끝낸 시각 (경기 시작 + 가장 오래 산 팀원). 목표 선착 판정 기준
+  finishedAt DateTime?
   createdAt DateTime   @default(now())
   round     ScrimRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
   team      Team?      @relation(fields: [teamId], references: [id], onDelete: SetNull)

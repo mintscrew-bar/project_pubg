@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ScrimProgressChart } from "./_components/ScrimProgressChart";
 import { motion } from "framer-motion";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   Crosshair,
   Download,
@@ -38,6 +37,7 @@ import {
   CardTitle,
   EmptyState,
   LoadingSpinner,
+  HoldToEndButton,
 } from "@/components/ui";
 import { useQuery } from "@tanstack/react-query";
 
@@ -85,6 +85,10 @@ type Scrim = {
   pointRule: PubgPointRule;
   rounds: ScrimRound[];
   leaderboard: ScrimLeaderboardRow[];
+  /** 킬내기 목표 점수 (시간제만이면 null) */
+  targetPoints?: number | null;
+  /** 목표에 가장 먼저 닿은 팀 */
+  targetWinner?: { teamId: string; teamName: string; reachedAt: string } | null;
   /**
    * 팀별 구성원 누적 기록. 자동 수집한 경기만 개인 기록이 있다 —
    * 직접 입력한 라운드나 이 기능 이전에 수집한 경기는 비어 있다.
@@ -125,6 +129,13 @@ export default function ScrimPage() {
     queryFn: () => roomApi.getRoom(roomId),
     enabled: !!roomId,
     staleTime: 10_000,
+    // 방장이 종료하면 방이 「대기」로 돌아간다. 스크림 소켓으로는 그 알림이
+    // 오지 않아서, 진행 중에는 15초마다 방 상태를 다시 본다.
+    refetchInterval: (query) =>
+      (query.state.data as { status?: string } | undefined)?.status ===
+      "IN_PROGRESS"
+        ? 15_000
+        : false,
   });
   // 직접 불러온 방도 스토어의 방과 같은 모양이다(같은 서버 응답)
   const room: typeof storeRoom =
@@ -132,6 +143,7 @@ export default function ScrimPage() {
     (storeRoom?.id === roomId ? storeRoom : null);
 
   const [busy, setBusy] = useState(false);
+  const [ending, setEnding] = useState(false);
   const [editingRound, setEditingRound] = useState<number | null>(null);
   // 자동 수집은 커스텀 매치 판별이 실측되기 전까지 서버에서 꺼둔다.
   const [collectorEnabled, setCollectorEnabled] = useState(false);
@@ -144,6 +156,51 @@ export default function ScrimPage() {
   }, []);
 
   const isHost = !!user && !!room && room.hostId === user.id;
+  const isKillMatch = room?.pubgGameMode === "KILL_MATCH";
+  // 킬내기 방은 「킬내기 종료」, 배틀로얄은 「스크림 종료」
+  const endLabel = isKillMatch ? "킬내기 종료" : "스크림 종료";
+  const winRule = room?.killMatchWinRule ?? "TARGET_OR_TIME";
+  // 「목표 20점 선착 · 제한 60분」처럼 한 줄로
+  const winRuleText =
+    winRule === "TIME"
+      ? `진행시간 ${room?.killMatchDurationMinutes ?? 60}분 · 끝났을 때 점수가 높은 팀 승리`
+      : winRule === "TARGET"
+        ? `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 시간 제한 없음(최대 6시간)`
+        : `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 제한 ${room?.killMatchDurationMinutes ?? 60}분(그때까지 못 채우면 점수로)`;
+
+  // 방장이 종료해 방이 대기실로 돌아갔으면 모두 로비로 보낸다.
+  // (종료한 방장 본인은 아래 handleEnd 에서 바로 이동한다)
+  const roomStatus = (roomQuery.data as { status?: string } | undefined)
+    ?.status;
+  useEffect(() => {
+    if (roomStatus !== "WAITING" || ending) return;
+    addToast(`방장이 ${endLabel}했습니다. 로비로 이동합니다.`, "warning");
+    useLobbyStore.getState().disconnect({ skipLeave: true });
+    router.push(`${gamePrefix}/tournaments/${roomId}/lobby`);
+  }, [roomStatus, ending, endLabel, addToast, router, gamePrefix, roomId]);
+
+  /**
+   * 길게 눌러 종료 — 진행 중이면 중단, 확정까지 끝났으면 대기실로 복귀.
+   * 다른 진행 화면(경매·드래프트·대진표)과 같은 버튼이다.
+   */
+  const handleEnd = async () => {
+    if (!room) return;
+    setEnding(true);
+    try {
+      if (room.status === "COMPLETED") await roomApi.returnToLobby(roomId);
+      else await roomApi.abortToLobby(roomId);
+      addToast(`${endLabel} — 대기실로 돌아갑니다.`, "success");
+      // 남겨 둔 로비 연결은 「진행 중」 상태라 버리고 새로 연결한다
+      useLobbyStore.getState().disconnect({ skipLeave: true });
+      router.push(`${gamePrefix}/tournaments/${roomId}/lobby`);
+    } catch (err: any) {
+      addToast(
+        err?.response?.data?.message || `${endLabel}에 실패했습니다.`,
+        "error",
+      );
+      setEnding(false);
+    }
+  };
   const teams = useMemo(() => room?.teams ?? [], [room]);
 
   // 스크림 정보는 React Query 로 — 예전엔 효과에서 load() 로 setScrim·setLoading 했다
@@ -324,10 +381,13 @@ export default function ScrimPage() {
         // 방 모드에 맞는 규칙으로 열어야 한다. 킬내기 방에서 배틀로얄 표를
         // 기본으로 띄우면 사망 감점이 빠진 채 시작된다.
         mode={room?.pubgGameMode ?? "BATTLE_ROYALE"}
-        durationMinutes={room?.killMatchDurationMinutes ?? 60}
+        killMatchRuleText={winRuleText}
         configuredRounds={room?.battleRoyaleRounds ?? 3}
         onCreate={handleCreate}
-        lobbyHref={`${gamePrefix}/tournaments/${roomId}/lobby`}
+        // 진행 중에는 로비로 갈 일이 없다 — 방장만 길게 눌러 종료로 대기실에 돌아간다
+        onEnd={handleEnd}
+        ending={ending}
+        endLabel={endLabel}
       />
     );
   }
@@ -401,15 +461,19 @@ export default function ScrimPage() {
               {scrim.pointRule.killPoints}점
               {(scrim.pointRule.deathPoints ?? 0) !== 0 &&
                 ` · 사망 ${scrim.pointRule.deathPoints}점`}
+              {scrim.targetPoints ? ` · 목표 ${scrim.targetPoints}점 선착` : ""}
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Link
-              href={`${gamePrefix}/tournaments/${roomId}/lobby`}
-              className="rounded-lg bg-bg-tertiary px-3 py-2 text-sm font-semibold text-text-secondary transition-colors hover:text-text-primary"
-            >
-              로비로
-            </Link>
+            {isHost && (
+              <HoldToEndButton
+                onConfirm={handleEnd}
+                isBusy={ending}
+                label={`길게 눌러 ${endLabel}`}
+                shortLabel={endLabel}
+                title={`1초 동안 누르고 있으면 ${endLabel}하고 대기실로 돌아갑니다. 확정하지 않은 기록은 남지 않습니다.`}
+              />
+            )}
             {isHost && scrim.status !== "COMPLETED" && (
               <>
                 <Button
@@ -499,7 +563,7 @@ export default function ScrimPage() {
         {!scrim.ready && (
           <FinalResultSummary scrim={scrim} />
         )}
-        {!scrim.ready && <TeamPlayerScores scrim={scrim} />}
+        {!scrim.ready && <TeamPlayerScores scrim={scrim} teams={teams} />}
         {!scrim.ready && (
           <Leaderboard scrim={scrim} lastRoundIndex={lastRoundIndex} teams={teams} />
         )}
@@ -513,16 +577,66 @@ export default function ScrimPage() {
         {scrim.cutoffAt && (
           <Card>
             <CardContent className="space-y-2 pt-5">
-              <p className="text-lg font-bold">
-                {scrim.status === "COMPLETED"
-                  ? "집계 확정"
-                  : now < Date.parse(scrim.cutoffAt)
-                    ? `남은 시간 ${Math.ceil((Date.parse(scrim.cutoffAt) - now) / 60_000)}분`
-                    : "진행시간 종료 · 마지막 경기 결과 수집 중"}
-              </p>
+              {scrim.targetWinner ? (
+                <div className="rounded-lg bg-accent-warning/10 px-4 py-3">
+                  <p className="break-keep text-lg font-black text-text-primary">
+                    {scrim.targetWinner.teamName} 목표 {scrim.targetPoints}점
+                    먼저 달성
+                  </p>
+                  <p className="mt-0.5 text-sm text-text-secondary">
+                    달성 시각{" "}
+                    {new Date(scrim.targetWinner.reachedAt).toLocaleTimeString(
+                      "ko-KR",
+                    )}{" "}
+                    · 그 뒤에 시작한 경기는 세지 않습니다.
+                    {scrim.status !== "COMPLETED" &&
+                      " 그 전에 시작한 경기가 남았으면 반영을 기다린 뒤 확정해주세요."}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-lg font-bold">
+                  {scrim.status === "COMPLETED"
+                    ? "집계 확정"
+                    : now < Date.parse(scrim.cutoffAt)
+                      ? winRule === "TARGET"
+                        ? `목표 ${scrim.targetPoints ?? "-"}점 먼저 달성하는 팀 승리`
+                        : `남은 시간 ${Math.ceil((Date.parse(scrim.cutoffAt) - now) / 60_000)}분`
+                      : "진행시간 종료 · 마지막 경기 결과 수집 중"}
+                </p>
+              )}
+              {/* 목표 선착 — 팀별로 목표까지 얼마나 남았는지 */}
+              {scrim.targetPoints && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {scrim.leaderboard.map((row) => {
+                    const ratio = Math.max(
+                      0,
+                      Math.min(1, row.totalPoints / scrim.targetPoints!),
+                    );
+                    return (
+                      <div key={row.teamId ?? row.teamName} className="space-y-1">
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="min-w-0 truncate font-semibold text-text-primary">
+                            {row.teamName}
+                          </span>
+                          <span className="whitespace-nowrap tabular-nums text-text-secondary">
+                            {row.totalPoints} / {scrim.targetPoints}점
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-bg-tertiary">
+                          <div
+                            className={`h-full rounded-full ${row.targetReachedAt ? "bg-accent-warning" : "bg-accent-primary"}`}
+                            style={{ width: `${ratio * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <p className="text-sm text-text-secondary">
-                종료 기준: {new Date(scrim.cutoffAt).toLocaleString("ko-KR")}{" "}
-                이전에 시작한 경기. 이후 끝나도 포함합니다.
+                {winRule !== "TARGET" || scrim.targetWinner
+                  ? `종료 기준: ${new Date(scrim.cutoffAt).toLocaleString("ko-KR")} 이전에 시작한 경기. 이후 끝나도 포함합니다.`
+                  : "시간 제한은 없습니다. 시작 후 6시간까지 시작한 경기를 셉니다."}
               </p>
               <p className="text-sm text-text-secondary">
                 4명이 같은 스쿼드로 플레이한 경기를 자동 기록합니다. 마지막
@@ -639,25 +753,59 @@ function FinalResultSummary({ scrim }: { scrim: Scrim }) {
   );
 }
 
-/** 구성원 한 줄 — 이름, 개인 점수, 킬·어시·사망, 딜량 */
-function PlayerScoreRow({ player }: { player: ScrimPlayerTotal }) {
+/** 방의 팀과 팀원 — 구성원 칸의 틀(기록 전에도 4명이 보이게)을 여기서 잡는다 */
+type ScrimRoomTeam = {
+  id: string;
+  name: string;
+  members?: {
+    id: string;
+    userId?: string;
+    user?: { id?: string; username?: string; nickname?: string };
+  }[];
+};
+
+/**
+ * 구성원 한 줄 — 이름, 개인 점수, 킬·어시·사망, 딜량.
+ * 아직 기록이 없으면 0으로 두고 「기록 대기」로 적는다.
+ */
+function PlayerScoreRow({
+  name,
+  pubgName,
+  player,
+}: {
+  name: string;
+  /** 경기 당시 배그 닉네임. 사이트 이름과 다를 때만 옆에 적는다 */
+  pubgName?: string;
+  player: ScrimPlayerTotal | null;
+}) {
+  const points = player?.points ?? 0;
   return (
     <li className="flex items-center justify-between gap-3 rounded-lg bg-bg-primary/50 px-3 py-2">
       <span className="min-w-0">
         <span className="block truncate text-sm font-semibold text-text-primary">
-          {player.playerName}
+          {name}
+          {pubgName && pubgName !== name && (
+            <span className="ml-1.5 text-xs font-normal text-text-tertiary">
+              {pubgName}
+            </span>
+          )}
         </span>
         <span className="block whitespace-nowrap text-[11px] text-text-tertiary">
-          {player.kills}킬 · {player.assists}어시 · {player.deaths}사망 · 딜{" "}
-          {player.damage.toLocaleString()}
+          {player
+            ? `${player.kills}킬 · ${player.assists}어시 · ${player.deaths}사망 · 딜 ${player.damage.toLocaleString()}`
+            : "0킬 · 0어시 · 0사망 · 기록 대기"}
         </span>
       </span>
       <span
         className={`whitespace-nowrap text-sm font-black tabular-nums ${
-          player.points < 0 ? "text-accent-danger" : "text-accent-primary"
+          !player
+            ? "text-text-tertiary"
+            : points < 0
+              ? "text-accent-danger"
+              : "text-accent-primary"
         }`}
       >
-        {player.points > 0 ? `+${player.points}` : player.points}점
+        {points > 0 ? `+${points}` : points}점
       </span>
     </li>
   );
@@ -669,15 +817,24 @@ function PlayerScoreRow({ player }: { player: ScrimPlayerTotal }) {
  * 팀 합계만 보면 누가 점수를 벌고 누가 깎았는지 알 수 없다. 순위대로 팀을 놓고
  * 그 안에서 개인 점수가 높은 순으로 적는다. 개인 점수는 킬·사망만 센다 —
  * 순위 점수(치킨 보너스)는 팀이 받는 것이라 나누지 않는다.
+ *
+ * 틀은 방의 팀원 명단으로 잡는다(한 스쿼드 4명). 첫 경기가 집계되기 전에도
+ * 4명이 0점으로 보이고, 기록이 들어오면 그 사람 자리에 채워진다.
  */
-function TeamPlayerScores({ scrim }: { scrim: Scrim }) {
-  const byTeam = new Map(
+function TeamPlayerScores({
+  scrim,
+  teams,
+}: {
+  scrim: Scrim;
+  teams: ScrimRoomTeam[];
+}) {
+  const recordsByTeam = new Map(
     (scrim.teamPlayers ?? []).map((team) => [team.teamId, team.players]),
   );
-  const rows = scrim.leaderboard.filter(
-    (row) => row.teamId && (byTeam.get(row.teamId)?.length ?? 0) > 0,
+  const membersByTeam = new Map(
+    teams.map((team) => [team.id, team.members ?? []]),
   );
-  // 개인 기록이 하나도 없으면(직접 입력만 했거나 아직 집계 전) 그리지 않는다
+  const rows = scrim.leaderboard.filter((row) => !!row.teamId);
   if (rows.length === 0) return null;
   return (
     <Card>
@@ -686,14 +843,50 @@ function TeamPlayerScores({ scrim }: { scrim: Scrim }) {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          {rows.map((row) => {
-            const rank =
-              scrim.leaderboard.findIndex((r) => r.teamId === row.teamId) + 1;
+          {rows.map((row, index) => {
+            const rank = index + 1;
+            const records = [...(recordsByTeam.get(row.teamId!) ?? [])];
+            // 팀원마다 기록을 찾아 붙인다 (유저로 잇는다)
+            const entries = (membersByTeam.get(row.teamId!) ?? []).map(
+              (member) => {
+                const userId = member.userId ?? member.user?.id;
+                const found = records.findIndex(
+                  (record) => !!userId && record.userId === userId,
+                );
+                const player = found >= 0 ? records.splice(found, 1)[0] : null;
+                return {
+                  key: member.id,
+                  name:
+                    member.user?.nickname ??
+                    member.user?.username ??
+                    player?.playerName ??
+                    "참가자",
+                  pubgName: player?.playerName,
+                  player,
+                };
+              },
+            );
+            // 유저를 못 찾은 기록(계정이 바뀌었거나 팀원이 빠진 경우)도 버리지 않는다
+            for (const record of records) {
+              entries.push({
+                key: record.playerId,
+                name: record.playerName,
+                pubgName: undefined,
+                player: record,
+              });
+            }
+            // 기록이 있는 사람이 위, 그 안에서 개인 점수 → 킬 순
+            entries.sort(
+              (a, b) =>
+                Number(!!b.player) - Number(!!a.player) ||
+                (b.player?.points ?? 0) - (a.player?.points ?? 0) ||
+                (b.player?.kills ?? 0) - (a.player?.kills ?? 0),
+            );
             return (
               <div
                 key={row.teamId}
                 className={`rounded-xl border p-3 ${
-                  rank === 1
+                  rank === 1 && scrim.rounds.length > 0
                     ? "border-accent-warning/50 bg-accent-warning/[0.08]"
                     : "border-bg-tertiary bg-bg-secondary/50"
                 }`}
@@ -701,7 +894,7 @@ function TeamPlayerScores({ scrim }: { scrim: Scrim }) {
                 <div className="mb-2 flex items-baseline justify-between gap-2">
                   <p className="min-w-0 truncate font-bold text-text-primary">
                     <span className="mr-1.5 text-xs text-text-tertiary">
-                      {rank}위
+                      {scrim.rounds.length > 0 ? `${rank}위` : "대기"}
                     </span>
                     {row.teamName}
                   </p>
@@ -710,8 +903,13 @@ function TeamPlayerScores({ scrim }: { scrim: Scrim }) {
                   </p>
                 </div>
                 <ul className="space-y-1.5">
-                  {byTeam.get(row.teamId!)!.map((player) => (
-                    <PlayerScoreRow key={player.playerId} player={player} />
+                  {entries.map((entry) => (
+                    <PlayerScoreRow
+                      key={entry.key}
+                      name={entry.name}
+                      pubgName={entry.pubgName}
+                      player={entry.player}
+                    />
                   ))}
                 </ul>
               </div>
@@ -878,20 +1076,25 @@ function ScrimFlowStepper({
 /** 스크림 시작 전 — 라운드 수와 포인트표를 고른다. */
 function ScrimSetup({
   configuredRounds,
-  durationMinutes,
+  killMatchRuleText,
   isHost,
   busy,
   mode,
   onCreate,
-  lobbyHref,
+  onEnd,
+  ending,
+  endLabel,
 }: {
   configuredRounds: number;
-  durationMinutes: number;
+  /** 킬내기 승부 방식 한 줄 (방 설정에서) */
+  killMatchRuleText: string;
   isHost: boolean;
   busy: boolean;
   mode: "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH";
   onCreate: (rule: PubgPointRule, totalRounds: number) => void;
-  lobbyHref: string;
+  onEnd: () => void;
+  ending: boolean;
+  endLabel: string;
 }) {
   const [preset, setPreset] = useState(() => defaultPresetKeyForMode(mode));
   const totalRounds = configuredRounds;
@@ -928,7 +1131,7 @@ function ScrimSetup({
           <CardContent className="space-y-5 pt-5">
             <label className="block text-sm text-text-secondary">
               {mode === "KILL_MATCH"
-                ? `진행시간 ${durationMinutes}분 · 경기 수 제한 없음`
+                ? `${killMatchRuleText} · 경기 수 제한 없음`
                 : "라운드 수"}
               {mode !== "KILL_MATCH" && (
                 <input
@@ -971,13 +1174,14 @@ function ScrimSetup({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2">
-              <Link
-                href={lobbyHref}
-                className="inline-flex min-h-11 items-center rounded-lg bg-bg-tertiary px-4 text-sm font-semibold text-text-secondary"
-              >
-                로비로
-              </Link>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <HoldToEndButton
+                onConfirm={onEnd}
+                isBusy={ending}
+                label={`길게 눌러 ${endLabel}`}
+                shortLabel={endLabel}
+                title={`1초 동안 누르고 있으면 ${endLabel}하고 대기실로 돌아갑니다.`}
+              />
               <Button
                 onClick={() => onCreate(rule, totalRounds)}
                 disabled={busy}
@@ -1069,7 +1273,7 @@ function Leaderboard({
                 <td className="py-2.5 pr-3"><button type="button" onClick={() => setExpanded(isOpen ? null : key)} aria-expanded={isOpen} className="text-left font-semibold text-text-primary hover:text-accent-primary">{row.teamName}<span className="ml-2 text-xs text-text-tertiary">{isOpen ? "접기" : "팀원 보기"}</span></button>{row.wins > 0 && <Badge variant="primary" className="ml-2">치킨 {row.wins}회</Badge>}</td>
                 {row.roundPoints.map((points, i) => <td key={i} className={`py-2.5 pr-3 text-center ${i === lastRoundIndex ? "font-bold text-accent-primary" : "text-text-secondary"}`}>{points === null ? "–" : points}</td>)}
                 <td className="py-2.5 pr-3 text-right text-text-secondary">{row.totalKills}</td><td className="py-2.5 pr-3 text-right text-text-secondary">{row.totalDeaths}</td><td className="py-2.5 text-right font-black">{row.totalPoints}</td>
-              </tr>{isOpen && <tr className="border-b border-bg-tertiary"><td colSpan={scrim.rounds.length + 5} className="bg-bg-primary p-3">{(teamPlayers.get(row.teamId ?? "")?.length ?? 0) > 0 ? <ul className="grid gap-2 sm:grid-cols-2">{teamPlayers.get(row.teamId ?? "")!.map((player) => <PlayerScoreRow key={player.playerId} player={player} />)}</ul> : <div className="grid gap-2 sm:grid-cols-2">{members.length > 0 ? members.map((member) => <div key={member.id} className="flex items-center justify-between rounded-md border border-bg-tertiary bg-bg-secondary px-4 py-3"><span className="truncate font-semibold">{member.user?.nickname ?? member.user?.username ?? "참가자"}</span><span className="text-xs text-text-tertiary">개인 기록 없음</span></div>) : <p className="px-2 py-3 text-xs text-text-tertiary">팀원 정보가 아직 없습니다.</p>}</div>}</td></tr>}</Fragment>;
+              </tr>{isOpen && <tr className="border-b border-bg-tertiary"><td colSpan={scrim.rounds.length + 5} className="bg-bg-primary p-3">{(teamPlayers.get(row.teamId ?? "")?.length ?? 0) > 0 ? <ul className="grid gap-2 sm:grid-cols-2">{teamPlayers.get(row.teamId ?? "")!.map((player) => <PlayerScoreRow key={player.playerId} name={player.playerName} player={player} />)}</ul> : <div className="grid gap-2 sm:grid-cols-2">{members.length > 0 ? members.map((member) => <div key={member.id} className="flex items-center justify-between rounded-md border border-bg-tertiary bg-bg-secondary px-4 py-3"><span className="truncate font-semibold">{member.user?.nickname ?? member.user?.username ?? "참가자"}</span><span className="text-xs text-text-tertiary">개인 기록 없음</span></div>) : <p className="px-2 py-3 text-xs text-text-tertiary">팀원 정보가 아직 없습니다.</p>}</div>}</td></tr>}</Fragment>;
             })}</tbody>
           </table>
         </div>

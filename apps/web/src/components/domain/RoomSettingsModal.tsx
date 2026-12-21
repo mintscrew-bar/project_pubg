@@ -47,6 +47,11 @@ import {
   roomSizeOptions,
 } from "@/lib/room-size-options";
 import { useOpenCount } from "@/hooks/useOpenCount";
+import type { KillMatchWinRule } from "@nexus/types";
+import {
+  KillMatchWinRuleFields,
+  isValidKillMatchTarget,
+} from "@/components/rooms/KillMatchWinRuleFields";
 
 type TeamCaptainSelection = "RANDOM" | "TIER" | "MANUAL" | "VOLUNTEER";
 type AuctionCaptainSelection = "TIER" | "MANUAL" | "VOLUNTEER";
@@ -73,6 +78,8 @@ interface RoomSettingsModalProps {
     bracketFormat?: string;
     seriesPreset?: string | null;
     killMatchDurationMinutes?: number;
+    killMatchWinRule?: KillMatchWinRule;
+    killMatchTargetPoints?: number;
     battleRoyaleRounds?: number;
     /** 방이 속한 게임. 팀 인원·정원 선택지가 여기서 갈린다. */
     gameTitle?: GameTitle;
@@ -243,7 +250,16 @@ function RoomSettingsModalInner({
   const [battleRoyaleRounds, setBattleRoyaleRounds] = useState(
     String(room.battleRoyaleRounds ?? 3),
   );
+  const [killMatchWinRule, setKillMatchWinRule] = useState<KillMatchWinRule>(
+    room.killMatchWinRule ?? "TARGET_OR_TIME",
+  );
+  const [killMatchTargetPoints, setKillMatchTargetPoints] = useState(
+    String(room.killMatchTargetPoints ?? 20),
+  );
   const isKillMatchRoom = pubgGameMode === "KILL_MATCH";
+  const targetNeeded = isKillMatchRoom && killMatchWinRule !== "TIME";
+  const targetValid =
+    !targetNeeded || isValidKillMatchTarget(killMatchTargetPoints);
   const pubgNumberInput = isKillMatchRoom
     ? killMatchDurationMinutes
     : battleRoyaleRounds;
@@ -291,6 +307,8 @@ function RoomSettingsModalInner({
     ) ||
     password.length > 0 ||
     killMatchDurationMinutes !== String(room.killMatchDurationMinutes ?? 60) ||
+    killMatchWinRule !== (room.killMatchWinRule ?? "TARGET_OR_TIME") ||
+    killMatchTargetPoints !== String(room.killMatchTargetPoints ?? 20) ||
     battleRoyaleRounds !== String(room.battleRoyaleRounds ?? 3);
 
   const requestClose = () => {
@@ -327,6 +345,10 @@ function RoomSettingsModalInner({
       );
       return;
     }
+    if (!targetValid) {
+      setError("목표 점수는 1~300 사이의 정수로 입력해주세요.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {
@@ -340,6 +362,14 @@ function RoomSettingsModalInner({
         ...(showStreamerMode ? { streamerMode } : {}),
         startingPoints,
         killMatchDurationMinutes: Number(killMatchDurationMinutes),
+        ...(isKillMatchRoom
+          ? {
+              killMatchWinRule,
+              ...(targetNeeded
+                ? { killMatchTargetPoints: Number(killMatchTargetPoints) }
+                : {}),
+            }
+          : {}),
         battleRoyaleRounds: Number(battleRoyaleRounds),
         minBidIncrement,
         bidTimeLimit,
@@ -479,7 +509,16 @@ function RoomSettingsModalInner({
           />
         )}
 
-        {gameTitle === "PUBG" && (
+        {gameTitle === "PUBG" && isKillMatchRoom && (
+          <KillMatchWinRuleFields
+            rule={killMatchWinRule}
+            onRuleChange={setKillMatchWinRule}
+            target={killMatchTargetPoints}
+            onTargetChange={setKillMatchTargetPoints}
+          />
+        )}
+        {gameTitle === "PUBG" &&
+          !(isKillMatchRoom && killMatchWinRule === "TARGET") && (
           <label className="block text-sm text-text-primary">
             {pubgGameMode === "KILL_MATCH" ? "진행시간 (분)" : "총 경기 수"}
             <input

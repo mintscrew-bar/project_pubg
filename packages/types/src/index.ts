@@ -309,12 +309,21 @@ export {
   defaultPresetKeyForMode,
   isValidPointRule,
   sortScrimLeaderboard,
+  KILL_MATCH_WIN_RULES,
+  KILL_MATCH_WIN_RULE_LABELS,
+  KILL_MATCH_TARGET_MIN,
+  KILL_MATCH_TARGET_MAX,
+  KILL_MATCH_TARGET_ONLY_CAP_MINUTES,
+  killMatchUsesTarget,
+  killMatchUsesTime,
+  findTargetReach,
 } from "./pubg-scrim";
 
 export type {
   PubgPointRule,
   PubgPointRulePreset,
   ScrimLeaderboardRow,
+  KillMatchWinRule,
 } from "./pubg-scrim";
 
 export {

@@ -10,7 +10,12 @@ import {
   Min,
 } from "class-validator";
 import { Transform } from "class-transformer";
-import { BracketType, TeamCaptainSelection, TeamMode } from "@nexus/database";
+import {
+  BracketType,
+  KillMatchWinRule,
+  TeamCaptainSelection,
+  TeamMode,
+} from "@nexus/database";
 import { stripAllHtml } from "@/common/utils/sanitize";
 import { KeepRaw } from "../../../common/keep-raw.decorator";
 
@@ -77,6 +82,18 @@ export class UpdateRoomDto {
   @Min(10)
   @Max(360)
   killMatchDurationMinutes?: number;
+
+  @KeepRaw()
+  /** 킬내기 승부 방식 — 목표 선착+시간 / 시간제 / 목표 선착 */
+  @IsOptional()
+  @IsEnum(KillMatchWinRule)
+  killMatchWinRule?: KillMatchWinRule;
+  /** 킬내기 목표 점수 — 먼저 채운 팀이 이긴다 */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  killMatchTargetPoints?: number;
 
   @KeepRaw()
   @IsOptional()

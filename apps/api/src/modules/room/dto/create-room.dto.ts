@@ -18,6 +18,7 @@ import {
   GameTitle,
   PubgGameMode,
   PubgPlatform,
+  KillMatchWinRule,
 } from "@nexus/database";
 import { stripAllHtml } from "@/common/utils/sanitize";
 import { KeepRaw } from "../../../common/keep-raw.decorator";
@@ -37,6 +38,16 @@ export class CreateRoomDto {
   @Min(10)
   @Max(360)
   killMatchDurationMinutes?: number;
+  /** 킬내기 승부 방식 — 목표 선착+시간 / 시간제 / 목표 선착 */
+  @IsOptional()
+  @IsEnum(KillMatchWinRule)
+  killMatchWinRule?: KillMatchWinRule;
+  /** 킬내기 목표 점수 — 먼저 채운 팀이 이긴다 */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  killMatchTargetPoints?: number;
   /** 방 이름은 플레인 텍스트만 허용 (모든 HTML 태그 제거) */
   @Transform(({ value }) => stripAllHtml(value))
   @IsString()

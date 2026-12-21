@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import { Prisma, PubgPlatform } from "@nexus/database";
 import {
+  findTargetReach,
   calculateScrimPoints,
   defaultPointRuleForMode,
   isValidPointRule,
@@ -164,6 +165,8 @@ export class KillMatchCollectorService {
     });
     if (!scrim?.startsAt || !scrim.cutoffAt || !scrim.collectorState)
       return false;
+    // 아래 트랜잭션 안(콜백)에서는 null 검사가 이어지지 않아 값으로 잡아 둔다
+    const cutoffMs = scrim.cutoffAt.getTime();
     const state = scrim.collectorState as unknown as KillMatchCollectionState;
     try {
       if (!state.pending.length) {
@@ -216,6 +219,7 @@ export class KillMatchCollectorService {
         kills: number;
         deaths: number;
         points: number;
+        finishedAt: Date;
       }[] = [];
       // 팀 합계의 재료가 된 개인 기록 — 「그 팀에서 누가 몇 킬」을 보여주는 데 쓴다
       const playerRows: Omit<
@@ -267,6 +271,13 @@ export class KillMatchCollectorService {
               team.kills,
               rule,
               team.deaths,
+            ),
+            // 이 팀이 판을 끝낸 시각 = 시작 + 가장 오래 산 팀원.
+            // 목표 선착에서 「누가 먼저 닿았나」를 이 값으로 가른다.
+            finishedAt: new Date(
+              started.getTime() +
+                Math.max(0, ...(team.players ?? []).map((p) => p.survivedSec)) *
+                  1000,
             ),
           });
         }
@@ -320,6 +331,24 @@ export class KillMatchCollectorService {
               where: { id: scrim.id },
               data: { totalRounds: { increment: 1 } },
             });
+            // 목표 선착 — 누군가 목표에 닿았으면 그 시각에 킬내기를 끝낸다.
+            // 마감을 도달 시각으로 당기면, 그 뒤에 시작한 판은 더 세지 않고
+            // 화면은 「종료」로 바뀌어 방장이 확정할 수 있다. 다른 팀의 더 이른
+            // 도달이 늦게 들어오면 다음 기록 때 마감이 더 앞으로 당겨진다.
+            if (scrim.targetPoints) {
+              const all = await tx.scrimTeamResult.findMany({
+                where: { round: { scrimId: scrim.id } },
+                select: { teamId: true, points: true, finishedAt: true },
+              });
+              const reach = findTargetReach(all, scrim.targetPoints);
+              const earliest = Math.min(...reach.values());
+              if (Number.isFinite(earliest) && earliest < cutoffMs) {
+                await tx.scrim.update({
+                  where: { id: scrim.id },
+                  data: { cutoffAt: new Date(earliest) },
+                });
+              }
+            }
           }
         }
         const nextState = {

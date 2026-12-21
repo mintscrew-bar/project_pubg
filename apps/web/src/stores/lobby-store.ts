@@ -80,6 +80,8 @@ export interface Room {
   // 다전제 프리셋 (@nexus/types의 SeriesPreset 키)
   seriesPreset?: string | null;
   killMatchDurationMinutes?: number;
+  killMatchWinRule?: "TARGET_OR_TIME" | "TIME" | "TARGET";
+  killMatchTargetPoints?: number;
   battleRoyaleRounds?: number;
   /** 방이 속한 게임. 로비 링크·팀 인원·표시 항목이 여기서 갈린다. */
   gameTitle?: "LOL" | "PUBG";
@@ -120,6 +122,8 @@ export interface RoomSettingsDto {
   // 다전제 프리셋
   seriesPreset?: string;
   killMatchDurationMinutes?: number;
+  killMatchWinRule?: "TARGET_OR_TIME" | "TIME" | "TARGET";
+  killMatchTargetPoints?: number;
   battleRoyaleRounds?: number;
 }
 

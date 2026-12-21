@@ -42,6 +42,11 @@ import {
 import type { GameTitle } from "@nexus/types";
 import { killMatchSizeOptions, roomSizeOptions } from "@/lib/room-size-options";
 import { useGamePrefix } from "@/hooks/useCurrentGame";
+import { killMatchUsesTime, type KillMatchWinRule } from "@nexus/types";
+import {
+  KillMatchWinRuleFields,
+  isValidKillMatchTarget,
+} from "./KillMatchWinRuleFields";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 
@@ -185,6 +190,10 @@ export function RoomCreationForm({
   // 이 폼은 경로가 아니라 고른 게임을 따라간다.
   const TEAM_MODES = buildTeamModes(teamModeGuides(gameTitle));
   const [killMatchDurationMinutes, setKillMatchDurationMinutes] = useState(60);
+  // 킬내기 승부 방식 — 기본은 목표 선착 + 시간 제한 (2026-12-21 사용자 결정)
+  const [killMatchWinRule, setKillMatchWinRule] =
+    useState<KillMatchWinRule>("TARGET_OR_TIME");
+  const [killMatchTargetPoints, setKillMatchTargetPoints] = useState("20");
   /**
    * 총 경기 수는 **문자열로** 들고 있는다.
    *
@@ -302,6 +311,12 @@ export function RoomCreationForm({
     parsedRounds >= 1 &&
     parsedRounds <= 20;
   const needsRounds = gameTitle === "PUBG" && pubgGameMode === "BATTLE_ROYALE";
+  // 킬내기 목표 점수 — 목표를 쓰는 승부 방식일 때만 따진다
+  const needsTarget =
+    gameTitle === "PUBG" &&
+    pubgGameMode === "KILL_MATCH" &&
+    killMatchWinRule !== "TIME";
+  const targetValid = isValidKillMatchTarget(killMatchTargetPoints);
 
   /**
    * 경기 모드가 바뀌면 정원 선택지가 통째로 달라진다
@@ -327,7 +342,9 @@ export function RoomCreationForm({
   // 총 경기 수(배틀로얄)는 첫 단계에서 적는다 — 비었거나 범위를 벗어나면 넘어가지 못한다
   const stepReady =
     step === 0
-      ? nameReady && (!needsRounds || roundsValid)
+      ? nameReady &&
+        (!needsRounds || roundsValid) &&
+        (!needsTarget || targetValid)
       : step === 2
         ? passwordReady
         : true;
@@ -349,6 +366,11 @@ export function RoomCreationForm({
     }
 
     // 빈 칸을 그대로 둘 수 있게 했으므로 제출에서도 막는다.
+    if (needsTarget && !targetValid) {
+      setErrorMessage("목표 점수는 1~300 사이의 정수로 입력해주세요");
+      setStep(0);
+      return;
+    }
     if (needsRounds && !roundsValid) {
       setErrorMessage(
         battleRoyaleRounds.trim() === ""
@@ -376,6 +398,8 @@ export function RoomCreationForm({
       pubgPlatform: gameTitle === "PUBG" ? pubgPlatform : undefined,
       pubgGameMode: gameTitle === "PUBG" ? pubgGameMode : undefined,
       killMatchDurationMinutes,
+      killMatchWinRule,
+      killMatchTargetPoints: Number(killMatchTargetPoints),
       battleRoyaleRounds: parsedRounds,
       // Auction settings
       startingPoints,
@@ -648,32 +672,43 @@ export function RoomCreationForm({
                   </div>
                 )}
                 {pubgGameMode === "KILL_MATCH" && (
-                  <div>
-                    <label
-                      htmlFor="killMatchDurationMinutes"
-                      className={fieldLabel}
-                    >
-                      킬내기 진행시간
-                    </label>
-                    <select
-                      id="killMatchDurationMinutes"
-                      className="w-full input"
-                      value={killMatchDurationMinutes}
-                      onChange={(e) =>
-                        setKillMatchDurationMinutes(Number(e.target.value))
-                      }
-                    >
-                      {[30, 60, 90, 120, 180, 240].map((minutes) => (
-                        <option key={minutes} value={minutes}>
-                          {minutes}분
-                        </option>
-                      ))}
-                    </select>
-                    <p className="mt-1 text-xs leading-5 text-text-tertiary">
-                      제한시간 안에 시작한 경기는 종료 후에도 자동 집계합니다.
-                    </p>
+                  <div className="sm:col-span-2">
+                    <KillMatchWinRuleFields
+                      rule={killMatchWinRule}
+                      onRuleChange={setKillMatchWinRule}
+                      target={killMatchTargetPoints}
+                      onTargetChange={setKillMatchTargetPoints}
+                    />
                   </div>
                 )}
+                {pubgGameMode === "KILL_MATCH" &&
+                  killMatchUsesTime(killMatchWinRule) && (
+                    <div>
+                      <label
+                        htmlFor="killMatchDurationMinutes"
+                        className={fieldLabel}
+                      >
+                        킬내기 진행시간
+                      </label>
+                      <select
+                        id="killMatchDurationMinutes"
+                        className="w-full input"
+                        value={killMatchDurationMinutes}
+                        onChange={(e) =>
+                          setKillMatchDurationMinutes(Number(e.target.value))
+                        }
+                      >
+                        {[30, 60, 90, 120, 180, 240].map((minutes) => (
+                          <option key={minutes} value={minutes}>
+                            {minutes}분
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-xs leading-5 text-text-tertiary">
+                        제한시간 안에 시작한 경기는 종료 후에도 자동 집계합니다.
+                      </p>
+                    </div>
+                  )}
               </div>
             )}
 

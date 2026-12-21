@@ -185,6 +185,11 @@ export interface ScrimLeaderboardRow {
   bestPlacement: number | null;
   /** 1위를 한 라운드 수 */
   wins: number;
+  /**
+   * 목표 점수에 닿은 시각(ISO). 목표가 없거나 아직 못 닿았으면 null/없음.
+   * 목표 선착 규칙에서는 이 값이 있는 팀이 점수와 상관없이 위로 간다.
+   */
+  targetReachedAt?: string | null;
 }
 
 /**
@@ -197,6 +202,16 @@ export function sortScrimLeaderboard(
   rows: ScrimLeaderboardRow[],
 ): ScrimLeaderboardRow[] {
   return [...rows].sort((a, b) => {
+    // 목표 선착: 목표에 닿은 팀이 먼저, 그 안에서는 먼저 닿은 순.
+    // 먼저 닿은 팀이 이긴 뒤에도 다른 팀의 진행 중이던 판이 끝나 점수가 더
+    // 높아질 수 있는데, 그래도 순위는 먼저 닿은 팀이 위다.
+    const aReach = a.targetReachedAt ? Date.parse(a.targetReachedAt) : null;
+    const bReach = b.targetReachedAt ? Date.parse(b.targetReachedAt) : null;
+    if (aReach !== null || bReach !== null) {
+      if (aReach === null) return 1;
+      if (bReach === null) return -1;
+      if (aReach !== bReach) return aReach - bReach;
+    }
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
     // SUPER v5.0.5: 누적 순위 점수 → 마지막 판 점수 → 마지막 순위 → 마지막 데미지.
     if (
@@ -217,4 +232,94 @@ export function sortScrimLeaderboard(
     if (aBest !== bBest) return aBest - bBest;
     return a.teamName.localeCompare(b.teamName, "ko");
   });
+}
+
+/* ───────────── 킬내기 승부 방식 (2026-12-21 사용자 결정) ───────────── */
+
+/**
+ * 킬내기를 어떻게 끝낼지. 방장이 방을 만들 때 고른다.
+ *
+ * 커뮤니티 킬내기는 「목표 점수를 먼저 채운 팀이 이긴다」가 주류이고,
+ * 시간을 거는 쪽은 늘어지지 않게 막는 장치다. 셋 다 고를 수 있게 둔다.
+ * - TARGET_OR_TIME: 목표 선착. 시간이 끝날 때까지 아무도 못 채우면 그때 점수로
+ * - TIME: 제한시간이 끝났을 때 점수가 높은 팀
+ * - TARGET: 목표 선착만. 수집을 끝없이 돌릴 수는 없어 6시간 상한을 둔다
+ */
+export type KillMatchWinRule = "TARGET_OR_TIME" | "TIME" | "TARGET";
+
+export const KILL_MATCH_WIN_RULES: readonly KillMatchWinRule[] = [
+  "TARGET_OR_TIME",
+  "TIME",
+  "TARGET",
+] as const;
+
+export const KILL_MATCH_WIN_RULE_LABELS: Record<
+  KillMatchWinRule,
+  { label: string; description: string }
+> = {
+  TARGET_OR_TIME: {
+    label: "목표 선착 + 시간 제한",
+    description:
+      "목표 점수를 먼저 채운 팀이 이깁니다. 시간이 끝날 때까지 아무도 못 채우면 그때 점수가 높은 팀이 이깁니다.",
+  },
+  TIME: {
+    label: "시간제",
+    description: "제한시간이 끝났을 때 점수가 높은 팀이 이깁니다.",
+  },
+  TARGET: {
+    label: "목표 선착",
+    description:
+      "목표 점수를 먼저 채운 팀이 이깁니다. 시간 제한은 없습니다(최대 6시간).",
+  },
+};
+
+export const KILL_MATCH_TARGET_MIN = 1;
+export const KILL_MATCH_TARGET_MAX = 300;
+/** 「목표 선착만」의 수집 상한 — 시간 제한이 없어도 기록을 끝없이 받지는 않는다 */
+export const KILL_MATCH_TARGET_ONLY_CAP_MINUTES = 360;
+
+export function killMatchUsesTarget(rule: KillMatchWinRule): boolean {
+  return rule !== "TIME";
+}
+export function killMatchUsesTime(rule: KillMatchWinRule): boolean {
+  return rule !== "TARGET";
+}
+
+/**
+ * 팀마다 목표 점수에 처음 닿은 시각.
+ *
+ * 한 팀의 판들은 시간 순으로 이어지므로, 그 팀이 판을 끝낸 시각(finishedAt) 순으로
+ * 점수를 쌓다가 목표 이상이 되는 판의 끝난 시각을 도달 시각으로 본다.
+ * 점수(사망 감점·치킨 보너스)는 판이 끝나야 정해져서 판 중간 시각은 쓰지 않는다.
+ * finishedAt 이 없는 결과(직접 입력)는 판정에 넣지 않는다.
+ */
+export function findTargetReach(
+  results: {
+    teamId: string | null;
+    points: number;
+    finishedAt: Date | string | null;
+  }[],
+  targetPoints: number,
+): Map<string, number> {
+  const byTeam = new Map<string, { points: number; at: number }[]>();
+  for (const result of results) {
+    if (!result.teamId || !result.finishedAt) continue;
+    const at = new Date(result.finishedAt).getTime();
+    if (!Number.isFinite(at)) continue;
+    const list = byTeam.get(result.teamId) ?? [];
+    list.push({ points: result.points, at });
+    byTeam.set(result.teamId, list);
+  }
+  const reached = new Map<string, number>();
+  for (const [teamId, list] of byTeam) {
+    let total = 0;
+    for (const item of list.sort((a, b) => a.at - b.at)) {
+      total += item.points;
+      if (total >= targetPoints) {
+        reached.set(teamId, item.at);
+        break;
+      }
+    }
+  }
+  return reached;
 }

@@ -17,6 +17,9 @@ import {
   defaultPointRuleForMode,
   isValidPointRule,
   sortScrimLeaderboard,
+  findTargetReach,
+  killMatchUsesTarget,
+  KILL_MATCH_TARGET_ONLY_CAP_MINUTES,
   type PubgPointRule,
   type ScrimLeaderboardRow,
 } from "@nexus/types";
@@ -361,6 +364,8 @@ export class ScrimService {
       collectorState: undefined,
       pointRule: this.readPointRule(scrim.pointRule),
       leaderboard: this.buildLeaderboard(scrim, teams),
+      // 목표에 먼저 닿은 팀 (목표 규칙이고 누군가 닿았을 때만)
+      targetWinner: this.findTargetWinner(scrim),
       // 시작 전에는 누가 준비했는지가 화면의 전부다.
       ready:
         scrim.status === ScrimStatus.PENDING
@@ -486,8 +491,18 @@ export class ScrimService {
     // 마지막 팀장이 누른 순간이 시작이다.
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
-      select: { killMatchDurationMinutes: true },
+      select: {
+        killMatchDurationMinutes: true,
+        killMatchWinRule: true,
+        killMatchTargetPoints: true,
+      },
     });
+    const winRule = room?.killMatchWinRule ?? "TARGET_OR_TIME";
+    // 「목표 선착만」은 시간 제한이 없지만 기록을 끝없이 받을 수는 없어 상한을 둔다.
+    const minutes =
+      winRule === "TARGET"
+        ? KILL_MATCH_TARGET_ONLY_CAP_MINUTES
+        : (room?.killMatchDurationMinutes ?? 60);
     const startsAt = new Date();
     // 아직 PENDING 인 경우에만 시작한다.
     //
@@ -500,9 +515,11 @@ export class ScrimService {
       data: {
         status: ScrimStatus.IN_PROGRESS,
         startsAt,
-        cutoffAt: new Date(
-          startsAt.getTime() + (room?.killMatchDurationMinutes ?? 60) * 60_000,
-        ),
+        cutoffAt: new Date(startsAt.getTime() + minutes * 60_000),
+        // 목표 점수는 시작 순간에 굳힌다 — 진행 중 방 설정이 바뀌어도 판정이 그대로다
+        targetPoints: killMatchUsesTarget(winRule)
+          ? (room?.killMatchTargetPoints ?? 20)
+          : null,
       },
     });
     this.readyCaptains.delete(roomId);
@@ -838,10 +855,39 @@ export class ScrimService {
    * 결과가 없는 라운드는 0점이 아니라 null 로 둔다. "아직 안 한 판"과
    * "0점을 받은 판"은 다르고, 합계에도 다르게 들어가야 한다.
    */
+  /** 목표 점수에 가장 먼저 닿은 팀과 그 시각 */
+  private findTargetWinner(scrim: {
+    targetPoints?: number | null;
+    rounds: {
+      results: {
+        teamId: string | null;
+        teamName: string;
+        points: number;
+        finishedAt?: Date | null;
+      }[];
+    }[];
+  }): { teamId: string; teamName: string; reachedAt: string } | null {
+    if (!scrim.targetPoints) return null;
+    const results = scrim.rounds.flatMap((round) => round.results);
+    const reach = findTargetReach(
+      results.map((r) => ({ ...r, finishedAt: r.finishedAt ?? null })),
+      scrim.targetPoints,
+    );
+    const first = [...reach.entries()].sort((a, b) => a[1] - b[1])[0];
+    if (!first) return null;
+    return {
+      teamId: first[0],
+      teamName:
+        results.find((r) => r.teamId === first[0])?.teamName ?? "삭제된 팀",
+      reachedAt: new Date(first[1]).toISOString(),
+    };
+  }
+
   private buildLeaderboard(
     scrim: {
       cutoffAt?: Date | null;
       pointRule?: unknown;
+      targetPoints?: number | null;
       rounds: {
         roundNumber: number;
         results: {
@@ -852,6 +898,7 @@ export class ScrimService {
           deaths: number;
           damage?: number;
           points: number;
+          finishedAt?: Date | null;
         }[];
       }[];
     },
@@ -859,6 +906,18 @@ export class ScrimService {
   ): ScrimLeaderboardRow[] {
     const roundCount = scrim.rounds.length;
     const rows = new Map<string, ScrimLeaderboardRow>();
+    // 목표 선착 — 팀별 도달 시각. 정렬에서 도달한 팀을 먼저 올린다.
+    const reach = scrim.targetPoints
+      ? findTargetReach(
+          scrim.rounds.flatMap((round) =>
+            round.results.map((r) => ({
+              ...r,
+              finishedAt: r.finishedAt ?? null,
+            })),
+          ),
+          scrim.targetPoints,
+        )
+      : new Map<string, number>();
 
     // 결과가 아직 없는 팀도 리더보드에 나와야 한다. 빠져 있으면 누가 몇 팀인지 안 보인다.
     for (const team of teams) {
@@ -915,6 +974,10 @@ export class ScrimService {
       }
     });
 
+    for (const row of rows.values()) {
+      const at = row.teamId ? reach.get(row.teamId) : undefined;
+      if (at !== undefined) row.targetReachedAt = new Date(at).toISOString();
+    }
     return sortScrimLeaderboard([...rows.values()]);
   }
 }
