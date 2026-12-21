@@ -389,14 +389,15 @@ describe("수집 주기와 전역 예산", () => {
   it("새 판이 없는 사이클은 목록 확인 한 번으로 끝난다", () => {
     // 비용이 할 일에 따라 붙는다는 게 요점이다 — 노는 동안은 거의 안 쓴다.
     const idle = perMinute(1, TICK_MS);
-    expect(idle).toBeCloseTo(0.33, 2);
-    expect(idle / BUDGET_PER_MIN).toBeLessThan(1 / 20);
+    expect(idle).toBe(1);
+    expect(idle / BUDGET_PER_MIN).toBeLessThan(1 / 8);
   });
 
-  it("판이 끝난 사이클에도 예산의 6분의 1을 넘지 않는다", () => {
+  it("판이 끝난 사이클에도 예산의 3분의 1을 넘지 않는다", () => {
+    // 1분 주기(사용자 결정 2026-12-21). 사용자 조회에 3분의 2가 남는다
     const busy = perMinute(MAX_CALLS_PER_CYCLE, TICK_MS);
-    expect(busy).toBe(1);
-    expect(busy / BUDGET_PER_MIN).toBeLessThanOrEqual(1 / 6);
+    expect(busy).toBe(3);
+    expect(busy / BUDGET_PER_MIN).toBeLessThanOrEqual(1 / 3);
   });
 
   it("한 사이클에 목록과 상세를 같이 받을 수 있다", () => {
