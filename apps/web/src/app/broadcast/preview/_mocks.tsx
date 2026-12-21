@@ -5,6 +5,7 @@ import {
   KillMatchBoardScene,
   KillMatchHud,
   KillMatchResultScene,
+  PubgLobbyScene,
 } from "../[token]/_components/KillMatchScenes";
 import { KILL_MATCH_MOCK_TEAMS, killMatchMock } from "./_killMatchMock";
 import { useState } from "react";
@@ -91,14 +92,15 @@ const mockRps = (key: string): BroadcastRpsLive => {
  * 실제 씬 컴포넌트를 목 스냅샷으로 렌더한다. 배포/OBS와 무관한 개발 편의 페이지.
  */
 
-const ACCENT = "#8B5CF6";
+// 미리보기 클랜 강조색 — SQUADUP 배그 노랑
+const ACCENT = "#F2A900";
 
 const THEME = {
   accentColor: ACCENT,
   logo: null as string | null,
   banner: null as string | null,
   clanName: "스쿼드업 클랜",
-  clanTag: "NX",
+  clanTag: "SQ",
 };
 
 const mkMembers = (names: [string, number][], offset = 0) =>
@@ -1439,13 +1441,32 @@ export function PreviewStage({
   const withSettings = (snap: any) => (settings ? { ...snap, settings } : snap);
 
   // 배그 킬내기 — 꾸미기 미리보기용. HUD 는 게임 화면 대신 회색 바탕 위에 띄워 자리를 가늠하게 한다
-  if (sceneKey.startsWith("kill")) {
+  if (
+    sceneKey.startsWith("kill") ||
+    sceneKey.startsWith("br") ||
+    sceneKey === "pubgLobby"
+  ) {
+    const br = sceneKey.startsWith("br");
     const km = killMatchMock(
-      sceneKey === "killResult" ? "COMPLETED" : "IN_PROGRESS",
+      sceneKey === "pubgLobby"
+        ? "PENDING"
+        : sceneKey.endsWith("Result")
+          ? "COMPLETED"
+          : "IN_PROGRESS",
+      br ? "BATTLE_ROYALE" : "KILL_MATCH",
     );
+    const mockTitle = br ? "주말 배틀로얄 내전" : "토요일 스트리머 킬내기";
     const look = normalizeBroadcastSettings(settings).killMatchHud;
     const node =
-      sceneKey === "killHud" ? (
+      sceneKey === "pubgLobby" ? (
+        <PubgLobbyScene
+          km={km}
+          teams={KILL_MATCH_MOCK_TEAMS}
+          title={mockTitle}
+          roomStatus="WAITING"
+          maxParticipants={16}
+        />
+      ) : sceneKey.endsWith("Hud") ? (
         <div
           className="absolute inset-0"
           style={{
@@ -1462,17 +1483,17 @@ export function PreviewStage({
           </div>
           <KillMatchHud km={km} teams={KILL_MATCH_MOCK_TEAMS} look={look} />
         </div>
-      ) : sceneKey === "killResult" ? (
+      ) : sceneKey.endsWith("Result") ? (
         <KillMatchResultScene
           km={km}
           teams={KILL_MATCH_MOCK_TEAMS}
-          title="토요일 스트리머 킬내기"
+          title={mockTitle}
         />
       ) : (
         <KillMatchBoardScene
           km={km}
           teams={KILL_MATCH_MOCK_TEAMS}
-          title="토요일 스트리머 킬내기"
+          title={mockTitle}
         />
       );
     return (

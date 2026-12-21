@@ -18,7 +18,8 @@ import {
  * 컨텍스트 밖(옛 미리보기 등)에서 써도 기본값으로 그려지게 기본 컨텍스트를 둔다.
  */
 
-const NEXUS_ACCENT = "#8B5CF6";
+// SQUADUP 기본 강조색 — 배그 노랑. 예전 NEXUS 보라(#8B5CF6)에서 바꿨다(2026-12-21)
+const NEXUS_ACCENT = "#F2A900";
 
 export interface BroadcastLook {
   settings: BroadcastSettings;
@@ -47,7 +48,8 @@ export function resolveLook(
     blue: settings.colors.blue ?? DEFAULT_BLUE,
     red: settings.colors.red ?? DEFAULT_RED,
     logo: settings.logoUrl ?? theme?.logo ?? null,
-    mark: (theme?.clanTag ?? "NX").slice(0, 3),
+    // 로고가 없을 때 글자 배지 — 클랜 태그, 없으면 SQUADUP 의 SQ
+    mark: (theme?.clanTag ?? "SQ").slice(0, 3),
   };
 }
 

@@ -36,7 +36,9 @@ import {
   KillMatchBoardScene,
   KillMatchHud,
   KillMatchResultScene,
+  PubgLobbyScene,
   killMatchViewOf,
+  pubgModeLabel,
   type KillMatchSnapshot,
 } from "./_components/KillMatchScenes";
 import { DEFAULT_BROADCAST_SETTINGS } from "@nexus/types";
@@ -484,15 +486,28 @@ export default function BroadcastPage() {
     return <div className="fixed inset-0 bg-transparent" />;
   }
 
-  // 배그 킬내기 방 — 롤 장면 대신 킬내기 화면(HUD·전체 현황·결과)만 그린다
-  const killMatch = (snapshot.killMatch ?? null) as KillMatchSnapshot | null;
+  // 배그 방(킬내기·배틀로얄·자유 매치) — 롤 장면 대신 배그 화면(대기실·HUD·현황·결과)만 그린다.
+  // killMatch 는 첫 배포 때 이름 — 배포가 엇갈린 동안에도 읽게 둔다
+  const killMatch = (snapshot.pubg ??
+    snapshot.killMatch ??
+    null) as KillMatchSnapshot | null;
   const killMatchView = killMatch
     ? killMatchViewOf(killMatch, controlScene)
     : null;
   const killMatchTitle =
-    snapshot.settings?.title || snapshot.room?.name || "킬내기";
+    snapshot.settings?.title ||
+    snapshot.room?.name ||
+    pubgModeLabel(killMatch?.mode);
   const killMatchNode = killMatch ? (
-    killMatchView === "hud" ? (
+    killMatchView === "lobby" ? (
+      <PubgLobbyScene
+        km={killMatch}
+        teams={snapshot.teams ?? []}
+        title={killMatchTitle}
+        roomStatus={snapshot.room?.status}
+        maxParticipants={snapshot.room?.maxParticipants}
+      />
+    ) : killMatchView === "hud" ? (
       <KillMatchHud
         km={killMatch}
         teams={snapshot.teams ?? []}
@@ -665,14 +680,18 @@ export default function BroadcastPage() {
                     ? "FINAL RESULT"
                     : killMatchView === "board"
                       ? "STANDINGS"
-                      : "KILL MATCH",
+                      : killMatchView === "lobby"
+                        ? "WAITING ROOM"
+                        : "MATCH LIVE",
                 subLabel:
                   killMatchView === "result"
                     ? "최종 결과"
                     : killMatchView === "board"
                       ? "현황"
-                      : "킬내기",
-                eyebrow: "PUBG KILL MATCH",
+                      : killMatchView === "lobby"
+                        ? "대기실"
+                        : pubgModeLabel(killMatch?.mode),
+                eyebrow: "SQUADUP · PUBG",
                 tone: "phase" as const,
               }
             : rpsActive

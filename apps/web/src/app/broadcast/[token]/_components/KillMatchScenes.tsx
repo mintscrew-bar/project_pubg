@@ -10,7 +10,9 @@ import {
 import { SERIES_COLORS } from "@/app/[game]/tournaments/[id]/scrim/_components/ScrimProgressChart";
 
 /**
- * 배그 킬내기 방송 오버레이.
+ * 배그 방송 오버레이 — 킬내기·배틀로얄·자유 매치 공통.
+ *
+ *  - 대기실        : 시작 전. 방 이름·규칙·인원과 스쿼드(팀 배정 전이면 참가자) 명단
  *
  *  - 게임 위 HUD   : 진행 중. 배경 투명, 왼쪽(또는 오른쪽) 가운데에 작게 —
  *                    배그 화면은 위 가운데(나침반)·오른쪽 위(킬 로그)·왼쪽 아래(팀원 체력)·
@@ -24,8 +26,25 @@ import { SERIES_COLORS } from "@/app/[game]/tournaments/[id]/scrim/_components/S
  * 글자는 K·D·A·PTS·WWCD 처럼 배그 방송에서 쓰는 말을 그대로 쓴다(사망·치킨 같은 억지 한글 X).
  */
 
+export type PubgMode = "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH";
+
+/** 대기실 명단 한 사람 */
+export type PubgLobbyPlayer = {
+  userId: string;
+  username: string | null;
+  /** 대표 배그 닉네임 — 연동 안 했으면 null */
+  pubgName: string | null;
+  teamId: string | null;
+  isReady: boolean;
+  isCaptain: boolean;
+};
+
 export type KillMatchSnapshot = {
-  scrim: (KillMatchScrim & { status: string }) | null;
+  /** 없으면 킬내기로 본다(첫 배포 때의 응답) */
+  mode?: PubgMode;
+  /** 대기실 명단 */
+  players?: PubgLobbyPlayer[];
+  scrim: (KillMatchScrim & { status: string; totalRounds?: number }) | null;
   rule: {
     winRule: string;
     targetPoints: number | null;
@@ -47,22 +66,38 @@ export type KillMatchHudLook = {
   showMyTeam: boolean;
 };
 
-type KillMatchView = "hud" | "board" | "result";
+type KillMatchView = "lobby" | "hud" | "board" | "result";
 
-/** 지금 그릴 장면 — 조작 패널의 장면 선택(controlScene)을 킬내기 장면에 맞춰 읽는다 */
+/** 모드 이름 — 화면 머리글에 쓴다 */
+export function pubgModeLabel(mode: PubgMode | undefined) {
+  return mode === "BATTLE_ROYALE"
+    ? "배틀로얄"
+    : mode === "FREE_MATCH"
+      ? "자유 매치"
+      : "킬내기";
+}
+
+/** 지금 그릴 장면 — 조작 패널의 장면 선택(controlScene)을 배그 장면에 맞춰 읽는다 */
 export function killMatchViewOf(
   km: KillMatchSnapshot,
   controlScene: string,
 ): KillMatchView {
-  const status = km.scrim?.status ?? "PENDING";
-  // 조작 패널에서 결과·요약을 고르면 결과, 휴식·대진표·대기를 고르면 전체 현황
-  if (controlScene === "result" || controlScene === "summary") return "result";
-  if (["break", "bracket", "idle", "room"].includes(controlScene)) {
+  const scrim = km.scrim;
+  const status = scrim?.status ?? "PENDING";
+  // 집계된 매치가 하나라도 있어야 현황·결과를 그릴 수 있다
+  const hasRecords = (scrim?.leaderboard.length ?? 0) > 0;
+  // 조작 패널에서 결과·요약을 고르면 결과, 휴식·대진표를 고르면 전체 현황, 대기를 고르면 대기실
+  if ((controlScene === "result" || controlScene === "summary") && hasRecords) {
+    return "result";
+  }
+  if (["break", "bracket"].includes(controlScene) && hasRecords) {
     return "board";
   }
-  if (status === "COMPLETED") return "result";
+  if (["idle", "room"].includes(controlScene)) return "lobby";
+  if (!scrim) return "lobby";
+  if (status === "COMPLETED") return hasRecords ? "result" : "lobby";
   if (status === "IN_PROGRESS") return "hud";
-  return "board";
+  return "lobby";
 }
 
 const YELLOW = "#F2A900";
@@ -121,15 +156,28 @@ function targetOf(km: KillMatchSnapshot) {
   return km.scrim?.targetPoints ?? km.rule.targetPoints ?? null;
 }
 
-/** 남은 시간(ms). 시작 전이면 진행시간 전체, 끝났으면 null */
+/** 남은 시간(ms). 시작 전이면 진행시간 전체, 끝났으면 null. 배틀로얄은 시간이 아니라 매치 수로 간다 */
 function remainingOf(km: KillMatchSnapshot, now: number) {
   const scrim = km.scrim;
+  if (km.mode && km.mode !== "KILL_MATCH") return null;
   if (scrim?.status === "COMPLETED") return null;
   if (scrim?.cutoffAt && scrim.status === "IN_PROGRESS") {
     return Date.parse(scrim.cutoffAt) - now;
   }
   if (km.rule.winRule === "TARGET") return null;
   return (km.rule.durationMinutes ?? 60) * 60_000;
+}
+
+/** 배틀로얄 진행 — 끝난 매치 수 / 정한 매치 수 */
+function roundProgress(km: KillMatchSnapshot) {
+  const rounds = km.scrim?.rounds ?? [];
+  const done = rounds.filter((round) => round.results.length > 0).length;
+  return { done, total: km.scrim?.totalRounds ?? rounds.length };
+}
+
+/** 사망 감점이 있는 규칙(킬내기)에서만 D 칸을 보여준다 — 배틀로얄은 어차피 거의 다 죽는다 */
+function showDeathsOf(km: KillMatchSnapshot) {
+  return !!km.scrim?.pointRule?.deathPoints;
 }
 
 /** 링크 주인 팀의 팀원 — 방 명단(4명 틀)에 경기 기록을 붙인다 */
@@ -226,7 +274,19 @@ export function KillMatchHud({
         .join(" · ")
     : null;
 
-  const grid = "22px minmax(0,1fr) 24px 30px 26px 40px 40px";
+  const showDeaths = showDeathsOf(km);
+  const grid = showDeaths
+    ? "22px minmax(0,1fr) 24px 30px 26px 40px 40px"
+    : "22px minmax(0,1fr) 24px 30px 40px 40px";
+  const memberGrid = showDeaths
+    ? "1fr 30px 30px 30px 40px"
+    : "1fr 30px 30px 40px";
+  const progress = roundProgress(km);
+  // 팀이 많으면(배틀로얄 16팀 등) 위 8팀만 — 내 팀이 밖이면 맨 아래에 붙인다
+  const HUD_ROWS = 8;
+  const shown = rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ index }) => index < HUD_ROWS || index === myIndex);
 
   return (
     <div
@@ -245,9 +305,16 @@ export function KillMatchHud({
           className="flex h-full items-center px-3.5 font-black text-[#0B0B0B]"
           style={{ background: YELLOW }}
         >
-          {target !== null ? `목표 ${target}` : "킬내기"}
+          {target !== null ? `목표 ${target}` : pubgModeLabel(km.mode)}
         </div>
-        {remaining !== null ? (
+        {km.mode === "BATTLE_ROYALE" ? (
+          <div className="flex-1 px-3.5 text-[15px] font-bold text-[#D0D0D0]">
+            <b className="mr-1 text-[23px] font-black text-[#EDEDED]">
+              {progress.done}
+            </b>
+            / {progress.total} 매치
+          </div>
+        ) : remaining !== null ? (
           <>
             <div className="px-3.5 text-[23px] font-black">
               {clock(remaining)}
@@ -289,7 +356,7 @@ export function KillMatchHud({
           <span>TEAM</span>
           <span className="text-right">W</span>
           <span className="text-right">K</span>
-          <span className="text-right">D</span>
+          {showDeaths && <span className="text-right">D</span>}
           <span />
           <span className="text-right">PTS</span>
         </div>
@@ -298,7 +365,7 @@ export function KillMatchHud({
             첫 매치가 끝나면 순위가 나옵니다
           </p>
         )}
-        {rows.map((row, index) => {
+        {shown.map(({ row, index }) => {
           const mine = !!row.teamId && row.teamId === km.viewerTeamId;
           const delta = flash?.deltas.get(row.teamId ?? row.teamName);
           return (
@@ -344,9 +411,11 @@ export function KillMatchHud({
               <span className="text-right text-[#E0E0E0]">
                 {row.totalKills}
               </span>
-              <span className="text-right text-[#E0E0E0]">
-                {row.totalDeaths}
-              </span>
+              {showDeaths && (
+                <span className="text-right text-[#E0E0E0]">
+                  {row.totalDeaths}
+                </span>
+              )}
               <span className="text-right">
                 {delta !== undefined && (
                   <span
@@ -403,11 +472,11 @@ export function KillMatchHud({
           </div>
           <div
             className="grid gap-1.5 px-3 py-1.5 text-xs font-extrabold tracking-wide text-[#A8A8A8]"
-            style={{ gridTemplateColumns: "1fr 30px 30px 30px 40px" }}
+            style={{ gridTemplateColumns: memberGrid }}
           >
             <span>PLAYER</span>
             <span className="text-right">K</span>
-            <span className="text-right">D</span>
+            {showDeaths && <span className="text-right">D</span>}
             <span className="text-right">A</span>
             <span className="text-right">PTS</span>
           </div>
@@ -415,13 +484,15 @@ export function KillMatchHud({
             <div
               key={member.key}
               className="grid gap-1.5 border-t border-white/[0.05] px-3 py-1.5 text-[15px]"
-              style={{ gridTemplateColumns: "1fr 30px 30px 30px 40px" }}
+              style={{ gridTemplateColumns: memberGrid }}
             >
               <b className="truncate font-extrabold">{member.name}</b>
               <span className="text-right">{member.player?.kills ?? 0}</span>
-              <span className="text-right" style={{ color: "#ff7a7a" }}>
-                {member.player?.deaths ?? 0}
-              </span>
+              {showDeaths && (
+                <span className="text-right" style={{ color: "#ff7a7a" }}>
+                  {member.player?.deaths ?? 0}
+                </span>
+              )}
               <span className="text-right">{member.player?.assists ?? 0}</span>
               <span
                 className="text-right"
@@ -513,14 +584,24 @@ export function KillMatchBoardScene({
     .sort((a, b) => Date.parse(b.finishedAt!) - Date.parse(a.finishedAt!))
     .slice(0, 5);
 
+  const progress = roundProgress(km);
+  // 팀이 많으면 줄 높이를 줄인다 — 5팀까지 150px, 그 뒤로는 판 높이를 나눠 쓴다
+  const rowH = Math.min(150, Math.floor(730 / Math.max(1, rows.length)) - 8);
+  const roomy = rowH >= 96;
   const ruleLine = [
+    km.mode === "BATTLE_ROYALE" ? `${progress.total}매치` : null,
+    km.mode === "BATTLE_ROYALE" && rule?.placementPoints?.[0]
+      ? `1위 +${rule.placementPoints[0]}`
+      : null,
     target !== null ? `목표 ${target}점 선착` : null,
     km.rule.winRule !== "TARGET" && km.rule.durationMinutes
       ? `제한 ${km.rule.durationMinutes}분`
       : null,
     rule ? `K +${rule.killPoints}` : null,
     rule?.deathPoints ? `D ${rule.deathPoints}` : null,
-    rule?.placementPoints?.[0] ? `WWCD +${rule.placementPoints[0]}` : null,
+    km.mode !== "BATTLE_ROYALE" && rule?.placementPoints?.[0]
+      ? `WWCD +${rule.placementPoints[0]}`
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -531,7 +612,7 @@ export function KillMatchBoardScene({
         <div className="flex items-end justify-between">
           <div>
             <p className="text-xl font-extrabold" style={{ color: YELLOW }}>
-              킬내기 ·{" "}
+              {pubgModeLabel(km.mode)} ·{" "}
               {scrim?.status === "IN_PROGRESS"
                 ? "현황"
                 : scrim?.status === "COMPLETED"
@@ -541,6 +622,7 @@ export function KillMatchBoardScene({
             <h1 className="mt-1 text-[52px] font-black">{title}</h1>
             <p className="mt-2 text-xl text-[#B4B4B4]">{ruleLine}</p>
           </div>
+          {/* 배틀로얄 매치 수는 규칙 줄(「3매치」)과 게임 위 HUD 에 있어 큰 카드는 두지 않는다 */}
           {remaining !== null && (
             <div className="rounded-md bg-[#141414] px-6 py-4 text-right">
               <small className="block text-base font-bold text-[#9A9A9A]">
@@ -595,8 +677,9 @@ export function KillMatchBoardScene({
               return (
                 <div
                   key={row.teamId ?? row.teamName}
-                  className="mt-2 grid h-[150px] grid-cols-[44px_250px_1fr_150px] items-center rounded pr-3"
+                  className="mt-2 grid grid-cols-[44px_250px_1fr_150px] items-center rounded pr-3"
                   style={{
+                    height: rowH,
                     background:
                       index === 0
                         ? "linear-gradient(90deg, rgba(242,169,0,0.16), rgba(242,169,0,0.03))"
@@ -607,14 +690,16 @@ export function KillMatchBoardScene({
                   }}
                 >
                   <span
-                    className="text-center text-[34px] font-black"
+                    className={`text-center font-black ${roomy ? "text-[34px]" : "text-2xl"}`}
                     style={{ color: index === 0 ? YELLOW : "#777" }}
                   >
                     {index + 1}
                   </span>
-                  <span className="flex min-w-0 items-center text-[26px] font-black">
+                  <span
+                    className={`flex min-w-0 items-center font-black ${roomy ? "text-[26px]" : "text-xl"}`}
+                  >
                     <i
-                      className="mr-3 inline-block h-8 w-8 flex-none rounded"
+                      className={`mr-3 inline-block flex-none rounded ${roomy ? "h-8 w-8" : "h-5 w-5"}`}
                       style={{ background: color }}
                     />
                     <span className="truncate">{row.teamName}</span>
@@ -625,7 +710,9 @@ export function KillMatchBoardScene({
                     )}
                   </span>
                   <div>
-                    <div className="relative mx-[22px] ml-1.5 h-[34px] rounded bg-[#1b1b1b]">
+                    <div
+                      className={`relative mx-[22px] ml-1.5 rounded bg-[#1b1b1b] ${roomy ? "h-[34px]" : "h-[22px]"}`}
+                    >
                       <i
                         className="absolute bottom-0 top-0 rounded"
                         style={{
@@ -657,7 +744,10 @@ export function KillMatchBoardScene({
                         {row.totalPoints}점
                       </em>
                     </div>
-                    <div className="ml-2 mt-2 flex gap-6 text-base text-[#B4B4B4]">
+                    <div
+                      className="ml-2 mt-2 flex gap-6 text-base text-[#B4B4B4]"
+                      hidden={!roomy}
+                    >
                       <span>
                         <b className="text-lg text-[#EDEDED]">
                           {row.roundPoints.filter((p) => p !== null).length}
@@ -670,12 +760,14 @@ export function KillMatchBoardScene({
                         </b>{" "}
                         K
                       </span>
-                      <span>
-                        <b className="text-lg text-[#EDEDED]">
-                          {row.totalDeaths}
-                        </b>{" "}
-                        D
-                      </span>
+                      {showDeathsOf(km) && (
+                        <span>
+                          <b className="text-lg text-[#EDEDED]">
+                            {row.totalDeaths}
+                          </b>{" "}
+                          D
+                        </span>
+                      )}
                       <span style={{ color: YELLOW }}>
                         <b className="text-lg">{row.wins}</b> WWCD
                       </span>
@@ -683,12 +775,12 @@ export function KillMatchBoardScene({
                   </div>
                   <div className="text-right">
                     <b
-                      className="block text-[52px] font-black leading-none"
+                      className={`block font-black leading-none ${roomy ? "text-[52px]" : "text-[30px]"}`}
                       style={{ color: row.totalPoints < 0 ? RED : undefined }}
                     >
                       {row.totalPoints}
                     </b>
-                    {target !== null && (
+                    {target !== null && roomy && (
                       <small className="text-[15px] text-[#9A9A9A]">
                         {row.totalPoints >= target
                           ? "목표 달성"
@@ -859,7 +951,7 @@ export function KillMatchResultScene({
             className="text-[22px] font-black tracking-wide"
             style={{ color: YELLOW }}
           >
-            킬내기 최종 우승
+            {pubgModeLabel(km.mode)} 최종 우승
           </p>
           <h1 className="mt-3.5 flex items-center text-[84px] font-black leading-none">
             <i
@@ -878,7 +970,9 @@ export function KillMatchResultScene({
             {[
               ["PTS", winner.totalPoints, true],
               ["KILLS", winner.totalKills, false],
-              ["DEATHS", winner.totalDeaths, false],
+              ...(showDeathsOf(km)
+                ? [["DEATHS", winner.totalDeaths, false]]
+                : []),
               ["WWCD", winner.wins, false],
             ].map(([label, value, accent]) => (
               <div key={label as string}>
@@ -959,7 +1053,8 @@ export function KillMatchResultScene({
         </div>
 
         <div className="flex flex-col gap-4">
-          {rows.slice(1).map((row, index) => (
+          {/* 2위 아래로 4팀까지 — 나머지는 한 줄로 */}
+          {rows.slice(1, 5).map((row, index) => (
             <div
               key={row.teamId ?? row.teamName}
               className="grid grid-cols-[50px_1fr_auto] items-center gap-x-3.5 rounded-md bg-[#121212] px-7 py-8"
@@ -987,10 +1082,24 @@ export function KillMatchResultScene({
                 {row.totalPoints}
               </span>
               <span className="text-base text-[#B4B4B4]">
-                {row.totalKills}K {row.totalDeaths}D · WWCD {row.wins}
+                {row.totalKills}K
+                {showDeathsOf(km) ? ` ${row.totalDeaths}D` : ""} · WWCD{" "}
+                {row.wins}
               </span>
             </div>
           ))}
+          {rows.length > 5 && (
+            <p className="px-2 text-lg text-[#9A9A9A]">
+              외 {rows.length - 5}팀 —{" "}
+              {rows
+                .slice(5, 8)
+                .map(
+                  (row, i) => `${i + 6}위 ${row.teamName} ${row.totalPoints}`,
+                )
+                .join(" · ")}
+              {rows.length > 8 ? " …" : ""}
+            </p>
+          )}
           <div className="mt-auto grid grid-cols-3 gap-2.5 rounded-md border border-[#222] bg-[#121212] px-7 py-6">
             <div>
               <small className="block text-[15px] font-bold text-[#9A9A9A]">
@@ -1016,5 +1125,296 @@ export function KillMatchResultScene({
         </div>
       </div>
     </Stage>
+  );
+}
+
+/* ───────────────────────── 대기실 ───────────────────────── */
+
+/** 방 상태를 사람이 읽는 말로 — 하단 상태 칸 */
+function lobbyStatusOf(roomStatus: string | undefined, km: KillMatchSnapshot) {
+  if (km.scrim?.status === "COMPLETED" || roomStatus === "COMPLETED") {
+    return "경기 종료";
+  }
+  if (km.scrim?.status === "IN_PROGRESS" || roomStatus === "IN_PROGRESS") {
+    return "경기 중";
+  }
+  if (roomStatus && roomStatus !== "WAITING") return "팀 편성 중";
+  return "모이는 중";
+}
+
+/**
+ * 배그 방 대기실 — 시작 전 화면.
+ *
+ * 팀이 정해졌으면 스쿼드 카드(팀마다 4명), 아직이면 참가자 칸을 깐다.
+ * 팀 수·인원에 따라 칸 수를 바꿔 한 화면에 다 들어가게 한다(최대 16팀·64명).
+ * 롤 시절 대기실의 티어·LP 는 배그와 상관없어 뺐다 — 대신 배그 닉네임을 보여준다.
+ */
+export function PubgLobbyScene({
+  km,
+  teams,
+  title,
+  roomStatus,
+  maxParticipants,
+}: {
+  km: KillMatchSnapshot;
+  teams: SnapshotTeam[];
+  title: string;
+  roomStatus?: string;
+  maxParticipants?: number | null;
+}) {
+  const colors = useTeamColors(teams);
+  const players = km.players ?? [];
+  const playerById = new Map(players.map((p) => [p.userId, p]));
+  const target = targetOf(km);
+  const max = maxParticipants ?? players.length;
+  const status = lobbyStatusOf(roomStatus, km);
+  const fill = max > 0 ? Math.min(100, (players.length / max) * 100) : 0;
+
+  // 팀이 있으면 팀에 든 사람 기준으로 카드를 만든다 (snapshot.teams 와 players.teamId 둘 다 본다)
+  const squads = teams
+    .map((team) => {
+      const ids = new Set<string>([
+        ...(team.members ?? []).map((m) => m.userId),
+        ...players.filter((p) => p.teamId === team.id).map((p) => p.userId),
+      ]);
+      const members = [...ids].map(
+        (id) =>
+          playerById.get(id) ?? {
+            userId: id,
+            username:
+              team.members?.find((m) => m.userId === id)?.username ?? null,
+            pubgName: null,
+            teamId: team.id,
+            isReady: false,
+            isCaptain: false,
+          },
+      );
+      return { team, members };
+    })
+    .filter((squad) => squad.members.length > 0);
+  const assigned = new Set(
+    squads.flatMap((squad) => squad.members.map((m) => m.userId)),
+  );
+  const unassigned = players.filter((p) => !assigned.has(p.userId));
+
+  const ruleLine = [
+    km.mode === "KILL_MATCH" && target !== null ? `목표 ${target}점` : null,
+    km.mode === "KILL_MATCH" && km.rule.durationMinutes
+      ? `제한 ${km.rule.durationMinutes}분`
+      : null,
+    km.mode === "BATTLE_ROYALE" && km.scrim?.totalRounds
+      ? `${km.scrim.totalRounds}매치`
+      : null,
+    km.scrim?.pointRule ? `K +${km.scrim.pointRule.killPoints}` : null,
+    km.scrim?.pointRule?.deathPoints
+      ? `D ${km.scrim.pointRule.deathPoints}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  // 스쿼드 카드 칸 수 — 4팀까지 4칸, 8팀 4칸 2줄, 12팀 6칸, 그 이상 8칸
+  const squadCols =
+    squads.length <= 4
+      ? 4
+      : squads.length <= 8
+        ? 4
+        : squads.length <= 12
+          ? 6
+          : 8;
+  const compact = squads.length > 8;
+  // 참가자 칸 수 — 팀 배정 전
+  const playerCols = players.length <= 24 ? 4 : players.length <= 40 ? 5 : 8;
+
+  return (
+    <Stage>
+      <div className="absolute inset-0 flex flex-col px-20 pb-14 pt-16">
+        {/* 머리글 */}
+        <div className="flex items-end justify-between gap-10">
+          <div className="min-w-0">
+            <p className="text-xl font-extrabold" style={{ color: YELLOW }}>
+              {pubgModeLabel(km.mode)} · 대기실
+            </p>
+            <h1 className="mt-1 truncate text-[60px] font-black leading-tight">
+              {title}
+            </h1>
+            {ruleLine && (
+              <p className="mt-2 text-xl text-[#B4B4B4]">{ruleLine}</p>
+            )}
+          </div>
+          <div className="w-[400px] flex-none rounded-md bg-[#141414] px-7 py-5">
+            <div className="flex items-baseline justify-between">
+              <small className="text-base font-bold text-[#9A9A9A]">
+                PLAYERS
+              </small>
+              <span
+                className="rounded-sm px-2 text-sm font-black text-[#0B0B0B]"
+                style={{ background: YELLOW }}
+              >
+                {status}
+              </span>
+            </div>
+            <b className="mt-1 block text-[64px] font-black leading-none">
+              {players.length}
+              <span className="text-[34px] text-[#777]"> / {max}</span>
+            </b>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#262626]">
+              <i
+                className="block h-full rounded-full"
+                style={{ width: `${fill}%`, background: YELLOW }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 명단 */}
+        <div className="mt-10 min-h-0 flex-1">
+          {squads.length > 0 ? (
+            <div
+              className="grid gap-4"
+              style={{
+                gridTemplateColumns: `repeat(${squadCols}, minmax(0, 1fr))`,
+              }}
+            >
+              {squads.map(({ team, members }, index) => {
+                const mine = team.id === km.viewerTeamId;
+                return (
+                  <div
+                    key={team.id}
+                    className={`rounded-md bg-[#121212] ${compact ? "px-4 py-3" : "px-6 py-5"}`}
+                    style={{
+                      boxShadow: mine
+                        ? "inset 0 0 0 2px rgba(255,255,255,0.6)"
+                        : undefined,
+                    }}
+                  >
+                    <div
+                      className={`flex items-center font-black ${compact ? "text-lg" : "text-[26px]"}`}
+                    >
+                      <i
+                        className={`mr-3 inline-block flex-none rounded ${compact ? "h-4 w-4" : "h-6 w-6"}`}
+                        style={{
+                          background:
+                            colors.get(team.id) ??
+                            SERIES_COLORS[index % SERIES_COLORS.length],
+                        }}
+                      />
+                      <span className="truncate">{team.name}</span>
+                      {mine && (
+                        <span className="ml-2 flex-none rounded-sm bg-[#EDEDED] px-1.5 text-xs font-black text-[#0B0B0B]">
+                          MY
+                        </span>
+                      )}
+                    </div>
+                    <ul className={compact ? "mt-2" : "mt-4"}>
+                      {members.map((member) => (
+                        <li
+                          key={member.userId}
+                          className={`flex items-center justify-between gap-3 border-t border-white/[0.06] first:border-t-0 ${compact ? "py-1 text-[15px]" : "py-2.5 text-xl"}`}
+                        >
+                          <span className="flex min-w-0 items-baseline gap-2">
+                            <b className="truncate font-extrabold">
+                              {member.username ?? "참가자"}
+                            </b>
+                            {member.isCaptain && (
+                              <span
+                                className="flex-none text-xs font-black"
+                                style={{ color: YELLOW }}
+                              >
+                                C
+                              </span>
+                            )}
+                            {!compact && member.pubgName && (
+                              <small className="truncate text-sm text-[#8a8a8a]">
+                                {member.pubgName}
+                              </small>
+                            )}
+                          </span>
+                          {member.isReady && (
+                            <span
+                              className={`flex-none font-black ${compact ? "text-[11px]" : "text-sm"}`}
+                              style={{ color: YELLOW }}
+                            >
+                              READY
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <PlayerTiles players={players} cols={playerCols} />
+          )}
+          {squads.length > 0 && unassigned.length > 0 && (
+            <div className="mt-6">
+              <p className="mb-3 text-base font-bold text-[#9A9A9A]">
+                팀 미배정 {unassigned.length}명
+              </p>
+              <PlayerTiles players={unassigned} cols={8} small />
+            </div>
+          )}
+          {players.length === 0 && (
+            <p className="mt-10 text-2xl text-[#9A9A9A]">
+              참가자를 기다리고 있습니다
+            </p>
+          )}
+        </div>
+      </div>
+    </Stage>
+  );
+}
+
+/** 팀 배정 전 참가자 칸 — 번호·이름·배그 닉네임·준비 */
+function PlayerTiles({
+  players,
+  cols,
+  small = false,
+}: {
+  players: PubgLobbyPlayer[];
+  cols: number;
+  small?: boolean;
+}) {
+  const dense = small || cols >= 8;
+  return (
+    <div
+      className="grid gap-2.5"
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+    >
+      {players.map((player, index) => (
+        <div
+          key={player.userId}
+          className={`flex items-center gap-3 rounded-md bg-[#121212] ${dense ? "px-3 py-2" : "px-5 py-3.5"}`}
+        >
+          <span
+            className={`flex-none font-black text-[#666] ${dense ? "text-sm" : "text-lg"}`}
+          >
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <span className="min-w-0 flex-1">
+            <b
+              className={`block truncate font-extrabold ${dense ? "text-[15px]" : "text-xl"}`}
+            >
+              {player.username ?? "참가자"}
+            </b>
+            {!dense && (
+              <small className="block truncate text-sm text-[#8a8a8a]">
+                {player.pubgName ?? "배그 계정 미연동"}
+              </small>
+            )}
+          </span>
+          {player.isReady && (
+            <span
+              className={`flex-none font-black ${dense ? "text-[11px]" : "text-sm"}`}
+              style={{ color: YELLOW }}
+            >
+              READY
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

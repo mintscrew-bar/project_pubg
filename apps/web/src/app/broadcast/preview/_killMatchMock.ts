@@ -2,7 +2,10 @@
  * 방송 「꾸미기」 미리보기용 킬내기 가짜 데이터.
  * 4팀 × 4명, 목표 30점 · 제한 90분. 보는 사람은 검정팀(2위) 스트리머.
  */
-import type { KillMatchSnapshot } from "../[token]/_components/KillMatchScenes";
+import type {
+  KillMatchSnapshot,
+  PubgMode,
+} from "../[token]/_components/KillMatchScenes";
 
 const TEAM_NAMES = ["노랑팀", "검정팀", "고구마치즈", "아주아주긴닉네임사람팀"];
 const MEMBERS = [
@@ -52,9 +55,33 @@ const TEAM_TOTALS = [
   [-20, 7, 9, 0, 2],
 ];
 
+/**
+ * status — PENDING 이면 대기실(스크림 시작 전), IN_PROGRESS·COMPLETED 는 진행·결과.
+ * mode   — 배틀로얄이면 사망 감점 없이 순위 점수 규칙, 3매치 중 2매치 진행.
+ */
 export function killMatchMock(
-  status: "IN_PROGRESS" | "COMPLETED",
+  status: "PENDING" | "IN_PROGRESS" | "COMPLETED",
+  mode: PubgMode = "KILL_MATCH",
 ): KillMatchSnapshot {
+  const br = mode === "BATTLE_ROYALE";
+  const rule = br
+    ? { winRule: "ROUNDS", targetPoints: null, durationMinutes: null }
+    : { winRule: "TARGET_OR_TIME", targetPoints: 30, durationMinutes: 90 };
+  // 대기실 명단 — 한 명은 배그 계정 미연동
+  const players = MEMBERS.flatMap((names, t) =>
+    names.map((username, m) => ({
+      userId: `km-user-${t}-${m}`,
+      username,
+      pubgName: m === 3 && t === 2 ? null : `${username}_pubg`,
+      teamId: `km-team-${t}`,
+      isReady: (t + m) % 3 !== 0,
+      isCaptain: m === 0,
+    })),
+  );
+  if (status === "PENDING") {
+    return { mode, players, rule, viewerTeamId: "km-team-1", scrim: null };
+  }
+
   const now = Date.now();
   const startsAt = new Date(now - 66 * 60_000).toISOString();
   const cutoffAt = new Date(now + 23 * 60_000 + 41_000).toISOString();
@@ -77,40 +104,49 @@ export function killMatchMock(
         placement: r.placement,
         kills: r.kills,
         deaths: r.deaths,
-        points: r.points,
+        points: br ? Math.abs(r.points) : r.points,
         finishedAt: finished(r.at),
       },
     ],
   }));
-  const totals =
-    status === "COMPLETED"
+  // 배틀로얄은 2매치만 끝났다(3매치 중)
+  const brRounds = rounds.slice(0, 2);
+  const totals = br
+    ? [
+        [29, 17, 6, 1, 2],
+        [24, 15, 7, 1, 2],
+        [13, 8, 8, 0, 2],
+        [6, 4, 8, 0, 2],
+      ]
+    : status === "COMPLETED"
       ? TEAM_TOTALS.map((t, i) => (i === 0 ? [36, 39, 9, 3, 5] : t))
       : TEAM_TOTALS;
 
   return {
-    rule: { winRule: "TARGET_OR_TIME", targetPoints: 30, durationMinutes: 90 },
+    mode,
+    players,
+    rule,
     viewerTeamId: "km-team-1",
     scrim: {
       status,
+      totalRounds: br ? 3 : undefined,
       startsAt,
-      cutoffAt,
+      cutoffAt: br ? null : cutoffAt,
       lastCollectedAt: new Date(now - 40_000).toISOString(),
       collectionError: null,
-      targetPoints: 30,
+      targetPoints: br ? null : 30,
       targetWinner:
-        status === "COMPLETED"
+        status === "COMPLETED" && !br
           ? {
               teamId: "km-team-0",
               teamName: TEAM_NAMES[0],
               reachedAt: finished(62),
             }
           : null,
-      pointRule: {
-        placementPoints: [8],
-        killPoints: 1,
-        deathPoints: -3,
-      },
-      rounds,
+      pointRule: br
+        ? { placementPoints: [10, 6, 5, 4, 3, 2, 1, 1], killPoints: 1 }
+        : { placementPoints: [8], killPoints: 1, deathPoints: -3 },
+      rounds: br ? brRounds : rounds,
       leaderboard: totals.map(([points, kills, deaths, wins, matches], t) => ({
         teamId: `km-team-${t}`,
         teamName: TEAM_NAMES[t],
@@ -122,9 +158,9 @@ export function killMatchMock(
         bestPlacement: wins ? 1 : 5,
         wins,
       })),
-      teamPlayers: PLAYER_STATS.map((players, t) => ({
+      teamPlayers: PLAYER_STATS.map((stats, t) => ({
         teamId: `km-team-${t}`,
-        players: players.map(([kills, deaths, assists, damage], m) => ({
+        players: stats.map(([kills, deaths, assists, damage], m) => ({
           playerId: `km-p-${t}-${m}`,
           playerName: `${MEMBERS[t][m]}_pubg`,
           userId: `km-user-${t}-${m}`,
@@ -132,7 +168,7 @@ export function killMatchMock(
           deaths,
           assists,
           damage,
-          points: kills - 3 * deaths,
+          points: br ? kills : kills - 3 * deaths,
         })),
       })),
     },

@@ -943,6 +943,12 @@ export class BroadcastService {
                   // gameName — 방송인이 "Riot ID 로 표시"를 고르면 쓴다
                   select: { tier: true, rank: true, lp: true, gameName: true },
                 },
+                // 배그 방 대기실 — 대표 배그 닉네임(대표가 없으면 먼저 등록한 것)
+                pubgAccounts: {
+                  orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+                  take: 1,
+                  select: { playerName: true },
+                },
               },
             },
           },
@@ -1058,31 +1064,46 @@ export class BroadcastService {
       liveGame: (await this.liveGame?.snapshotFor(roomId)) ?? null,
     };
 
-    // 배그 킬내기 — 장면 고르기와 상관없이 킬내기 화면(HUD·전체 현황·결과)으로 그린다.
+    // 배그 방(킬내기·배틀로얄·자유 매치) — 롤 장면 대신 배그 화면(대기실·HUD·현황·결과)으로 그린다.
     // 링크 주인이 참가자면 그 사람 팀이 「내 팀」이다(스트리머마다 자기 팀 기준 화면).
-    if (room.pubgGameMode === "KILL_MATCH") {
+    if (room.pubgGameMode) {
       const viewer = (room.participants ?? []).find(
         (p: any) => p.userId === streamer.id,
       );
+      // 자유 매치는 결과를 남기지 않는다 — 스크림이 없다
+      const scrim =
+        room.pubgGameMode === "FREE_MATCH"
+          ? null
+          : ((await this.scrims?.getScrimByRoom(room.id)) ?? null);
       return {
         ...common,
-        killMatch: {
-          scrim: (await this.scrims?.getScrimByRoom(room.id)) ?? null,
+        pubg: {
+          mode: room.pubgGameMode,
+          scrim,
           rule: {
-            winRule: room.killMatchWinRule ?? "TARGET_OR_TIME",
-            targetPoints: room.killMatchTargetPoints ?? null,
-            durationMinutes: room.killMatchDurationMinutes ?? null,
+            winRule:
+              room.pubgGameMode === "KILL_MATCH"
+                ? (room.killMatchWinRule ?? "TARGET_OR_TIME")
+                : "ROUNDS",
+            targetPoints:
+              room.pubgGameMode === "KILL_MATCH"
+                ? (room.killMatchTargetPoints ?? null)
+                : null,
+            durationMinutes:
+              room.pubgGameMode === "KILL_MATCH"
+                ? (room.killMatchDurationMinutes ?? null)
+                : null,
           },
           viewerTeamId: viewer?.teamId ?? null,
-          // 팀원 명단(기록 전에도 4명 틀을 그린다) — 팀별 참가자
-          rosters: (room.teams ?? []).map((t: any) => ({
-            teamId: t.id,
-            members: (room.participants ?? [])
-              .filter((p: any) => p.teamId === t.id)
-              .map((p: any) => ({
-                userId: p.userId,
-                username: p.user?.username ?? null,
-              })),
+          // 대기실 명단 — 팀 배정 전에도 참가자를 보여준다
+          players: (room.participants ?? []).map((p: any) => ({
+            userId: p.userId,
+            username: p.user?.username ?? null,
+            pubgName: p.user?.pubgAccounts?.[0]?.playerName ?? null,
+            avatar: p.user?.avatar ?? null,
+            teamId: p.teamId ?? null,
+            isReady: !!p.isReady,
+            isCaptain: !!p.isCaptain,
           })),
         },
       };

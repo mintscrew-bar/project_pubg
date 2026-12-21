@@ -44,19 +44,15 @@ const CONTROL_KEYS: (keyof BroadcastSettings)[] = [
 ];
 
 const PREVIEW_SCENES = [
-  // 배그 킬내기 — 진행 중 게임 위 HUD · 시작 전/휴식 전체 현황 · 확정 뒤 결과
+  // 배그 방송 장면만 — 롤 시절 경매·팀 확정·경기 중·대진표 장면은 배그 방에서 나오지 않는다(2026-12-21)
+  { key: "pubgLobby", label: "대기실" },
   { key: "killHud", label: "킬내기 HUD" },
   { key: "killBoard", label: "킬내기 현황" },
   { key: "killResult", label: "킬내기 결과" },
-  { key: "auction", label: "경매" },
-  { key: "waiting", label: "대기실" },
-  { key: "teamReveal", label: "팀 확정" },
-  { key: "matchIntro", label: "경기 소개" },
-  { key: "match", label: "경기 중" },
-  { key: "bracketSingle", label: "대진표" },
-  { key: "matchDone", label: "경기 결과" },
+  { key: "brHud", label: "배틀로얄 HUD" },
+  { key: "brBoard", label: "배틀로얄 현황" },
+  { key: "brResult", label: "배틀로얄 결과" },
   { key: "idle", label: "방송 대기" },
-  { key: "break", label: "휴식" },
 ] as const;
 
 /** 빠른 설정 — 여러 항목을 한 번에 바꾼다. 바꾼 뒤에도 하나씩 더 고칠 수 있다 */
@@ -553,7 +549,7 @@ export default function BroadcastSettingsEditor({
             </p>
           </Section>
           <Section
-            title={`이 장면 · ${PREVIEW_SCENES.find((item) => item.key === scene)?.label ?? "경매"}`}
+            title={`이 장면 · ${PREVIEW_SCENES.find((item) => item.key === scene)?.label ?? "대기실"}`}
             defaultOpen
           >
             <p className="mb-3 text-xs leading-relaxed text-text-tertiary">

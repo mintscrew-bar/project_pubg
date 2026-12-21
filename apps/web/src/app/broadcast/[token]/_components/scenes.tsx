@@ -29,7 +29,8 @@ import {
  * 공통 언어: 검정 기반, 얇은 라인, 큰 숫자, 팀 컬러 포인트.
  */
 
-const DEFAULT_ACCENT = "#8B5CF6";
+// SQUADUP 기본 강조색 — 배그 노랑 (look.tsx 와 같은 값)
+const DEFAULT_ACCENT = "#F2A900";
 
 const broadcastBgCss = `
 @keyframes nexus-particle-rise {
