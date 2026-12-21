@@ -134,11 +134,14 @@ export default function ScrimPage() {
     staleTime: 10_000,
     // 방장이 종료하면 방이 「대기」로 돌아간다. 스크림 소켓으로는 그 알림이
     // 오지 않아서, 진행 중에는 15초마다 방 상태를 다시 본다.
-    refetchInterval: (query) =>
-      (query.state.data as { status?: string } | undefined)?.status ===
-      "IN_PROGRESS"
-        ? 15_000
-        : false,
+    // 결과 화면(COMPLETED)에서는 누가 먼저 로비로 돌렸는지 5초마다 본다.
+    refetchInterval: (query) => {
+      const status = (query.state.data as { status?: string } | undefined)
+        ?.status;
+      if (status === "IN_PROGRESS") return 15_000;
+      if (status === "COMPLETED") return 5_000;
+      return false;
+    },
   });
   // 직접 불러온 방도 스토어의 방과 같은 모양이다(같은 서버 응답)
   const room: typeof storeRoom =
@@ -171,16 +174,8 @@ export default function ScrimPage() {
         ? `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 시간 제한 없음(최대 6시간)`
         : `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 제한 ${room?.killMatchDurationMinutes ?? 60}분(그때까지 못 채우면 점수로)`;
 
-  // 방장이 종료해 방이 대기실로 돌아갔으면 모두 로비로 보낸다.
-  // (종료한 방장 본인은 아래 handleEnd 에서 바로 이동한다)
   const roomStatus = (roomQuery.data as { status?: string } | undefined)
     ?.status;
-  useEffect(() => {
-    if (roomStatus !== "WAITING" || ending) return;
-    addToast(`방장이 ${endLabel}했습니다. 로비로 이동합니다.`, "warning");
-    useLobbyStore.getState().disconnect({ skipLeave: true });
-    router.push(`${gamePrefix}/tournaments/${roomId}/lobby`);
-  }, [roomStatus, ending, endLabel, addToast, router, gamePrefix, roomId]);
 
   /**
    * 길게 눌러 종료 — 진행 중이면 중단, 확정까지 끝났으면 대기실로 복귀.
@@ -217,6 +212,48 @@ export default function ScrimPage() {
     },
   });
   const scrim = scrimQuery.data ?? null;
+  const scrimDone = scrim?.status === "COMPLETED";
+
+  // 방이 대기실로 돌아갔으면 모두 로비로 보낸다 — 방장이 종료했거나,
+  // 결과 화면 카운트다운이 끝나 누군가 먼저 돌려놓은 경우다.
+  // (직접 돌린 사람은 handleEnd·returnAfterResult 에서 바로 이동한다)
+  useEffect(() => {
+    if (roomStatus !== "WAITING" || ending) return;
+    addToast(
+      scrimDone
+        ? "결과 보기 시간이 끝나 로비로 이동합니다."
+        : `방장이 ${endLabel}했습니다. 로비로 이동합니다.`,
+      scrimDone ? "info" : "warning",
+    );
+    useLobbyStore.getState().disconnect({ skipLeave: true });
+    router.push(`${gamePrefix}/tournaments/${roomId}/lobby`);
+  }, [
+    roomStatus,
+    ending,
+    scrimDone,
+    endLabel,
+    addToast,
+    router,
+    gamePrefix,
+    roomId,
+  ]);
+
+  /**
+   * 결과 화면 카운트다운이 끝나면(또는 「지금 로비로」) 방을 대기실로 돌린다.
+   * 넥서스 결과 화면과 같다 — 방장이 아니어도 참가자면 누구나 돌릴 수 있고,
+   * 여럿이 동시에 불러도 서버가 두 번째부터는 성공으로 넘긴다.
+   */
+  const returnAfterResult = useCallback(async () => {
+    if (ending) return;
+    setEnding(true);
+    try {
+      await roomApi.returnToLobby(roomId);
+    } catch {
+      /* 이미 다른 사람이 돌렸거나 방 상태가 바뀌었어도 이동은 계속한다 */
+    }
+    useLobbyStore.getState().disconnect({ skipLeave: true });
+    router.push(`${gamePrefix}/tournaments/${roomId}/lobby`);
+  }, [ending, roomId, router, gamePrefix]);
   // 방 정보가 오기 전에 설정 화면을 그리면 경기 모드가 기본값(배틀로얄)으로 잡힌다
   const loading = scrimQuery.isLoading || (!room && roomQuery.isLoading);
   useEffect(() => {
@@ -609,6 +646,13 @@ export default function ScrimPage() {
           </div>
         )}
 
+        {scrimDone && roomStatus === "COMPLETED" && (
+          <ResultReturnCountdown
+            seconds={RESULT_RETURN_SECONDS}
+            busy={ending}
+            onExpire={returnAfterResult}
+          />
+        )}
         {/* 킬내기는 현황 장 맨 위 카드가 최종 결과를 보여주므로 시상대를 겹쳐 띄우지 않는다 */}
         {!scrim.ready && !isTimed && <FinalResultSummary scrim={scrim} />}
         {/* 킬내기: 현황·팀원 기록·매치 기록·점수 추이를 좌우로 넘기는 화면 */}
@@ -1036,8 +1080,8 @@ function ScrimFlowStepper({
 }) {
   const labels =
     mode === "KILL_MATCH"
-      ? ["설정", "팀장 준비", "매치 진행", "결과 검토", "최종 확정"]
-      : ["설정", "라운드 시작", "경기 진행", "누적 순위", "최종 확정"];
+      ? ["설정", "팀장 준비", "매치 진행", "결과 검토", "결과"]
+      : ["설정", "라운드 시작", "경기 진행", "누적 순위", "결과"];
   return (
     <div
       className="rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3"
@@ -1783,6 +1827,65 @@ function RoundResultForm({
         <Button size="sm" onClick={submit} disabled={saving}>
           {saving ? "저장 중..." : "결과 저장"}
         </Button>
+      </div>
+    </div>
+  );
+}
+
+/** 결과 화면을 보여 주는 시간 — 넥서스 결과 화면과 같은 30초 */
+const RESULT_RETURN_SECONDS = 30;
+
+/**
+ * 「N초 후 로비로 돌아갑니다」 띠.
+ * 이 띠가 처음 그려진 때부터 센다 — 결과를 늦게 연 사람도 30초는 본다.
+ * 시간이 다 되거나 「지금 로비로」를 누르면 onExpire 를 한 번 부른다.
+ */
+function ResultReturnCountdown({
+  seconds,
+  busy,
+  onExpire,
+}: {
+  seconds: number;
+  busy: boolean;
+  onExpire: () => void;
+}) {
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    const timer = setInterval(
+      () => setLeft((prev) => Math.max(0, prev - 1)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (left === 0) onExpire();
+  }, [left, onExpire]);
+
+  return (
+    <div className="mt-4 rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="break-keep text-sm text-text-secondary">
+          <span className="font-mono font-bold tabular-nums text-accent-primary">
+            {left}초
+          </span>{" "}
+          후 모두 로비로 돌아갑니다
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={onExpire}
+          className="whitespace-nowrap"
+        >
+          지금 로비로
+        </Button>
+      </div>
+      {/* 남은 시간 막대 */}
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-bg-tertiary">
+        <div
+          className="h-full rounded-full bg-accent-primary transition-[width] duration-1000 ease-linear"
+          style={{ width: `${(left / seconds) * 100}%` }}
+        />
       </div>
     </div>
   );
