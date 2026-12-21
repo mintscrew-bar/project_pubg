@@ -1,5 +1,6 @@
 "use client";
 
+import { GameTierBadge } from "@/components/domain/GameTierBadge";
 import { useParams, useRouter } from "next/navigation";
 import { useCurrentGame, useGamePrefix } from "@/hooks/useCurrentGame";
 import { afterTeamsPath } from "@nexus/types";
@@ -840,9 +841,9 @@ export default function AuctionRoomPage() {
             </h1>
             <p className="text-text-secondary">
               {stageError?.retryable
-                ? "역할 선택이 열리지 않아 이동을 멈췄습니다."
+                ? `${game === "PUBG" ? "경기 화면" : "역할 선택"}이 열리지 않아 이동을 멈췄습니다.`
                 : completeCountdown > 0
-                  ? `${completeCountdown}초 후 역할 선택으로 이동합니다...`
+                  ? `${completeCountdown}초 후 ${game === "PUBG" ? "경기 화면으로" : "역할 선택으로"} 이동합니다...`
                   : "이동 중..."}
             </p>
             {stageError && (
@@ -916,7 +917,8 @@ export default function AuctionRoomPage() {
                             <span className="font-medium text-text-primary truncate flex-1">
                               {m.username}
                             </span>
-                            <TierBadge
+                            <GameTierBadge
+                              player={m as any}
                               tier={m.tier}
                               size="sm"
                               showIcon={false}

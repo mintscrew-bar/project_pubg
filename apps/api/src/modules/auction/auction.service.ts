@@ -799,22 +799,11 @@ export class AuctionService implements OnModuleInit {
 
     if (phase.volunteers.length === 0) {
       // Fallback: MMR ?먮룞
-      const sorted = [...room.participants].sort((a, b) => {
-        const aAcc = a.user.riotAccounts[0];
-        const bAcc = b.user.riotAccounts[0];
-        return (
-          calculateTierScore(
-            bAcc?.tier || "UNRANKED",
-            bAcc?.rank || "",
-            bAcc?.lp || 0,
-          ) -
-          calculateTierScore(
-            aAcc?.tier || "UNRANKED",
-            aAcc?.rank || "",
-            aAcc?.lp || 0,
-          )
-        );
-      });
+      const sorted = [...room.participants].sort(
+        (a, b) =>
+          this._getParticipantScore(b, room.gameTitle) -
+          this._getParticipantScore(a, room.gameTitle),
+      );
       captainUserIds = sorted.slice(0, numTeams).map((p) => p.userId);
     } else if (phase.volunteers.length <= numTeams) {
       // Not enough volunteers or exactly enough: keep volunteers and fill the rest by MMR.
@@ -823,22 +812,13 @@ export class AuctionService implements OnModuleInit {
       if (remaining > 0) {
         const nonVolunteers = room.participants
           .filter((p) => !phase.volunteers.includes(p.userId))
-          .sort((a, b) => {
-            const aAcc = a.user.riotAccounts[0];
-            const bAcc = b.user.riotAccounts[0];
-            return (
-              calculateTierScore(
-                bAcc?.tier || "UNRANKED",
-                bAcc?.rank || "",
-                bAcc?.lp || 0,
-              ) -
-              calculateTierScore(
-                aAcc?.tier || "UNRANKED",
-                aAcc?.rank || "",
-                aAcc?.lp || 0,
-              )
-            );
-          });
+          // 자원자가 모자란 몫은 그 게임의 점수 상위로 채운다(배그는 편성 점수).
+          // 예전에는 롤 티어만 봐서 배그 방에서는 전원 동점이었다.
+          .sort(
+            (a, b) =>
+              this._getParticipantScore(b, room.gameTitle) -
+              this._getParticipantScore(a, room.gameTitle),
+          );
         captainUserIds.push(
           ...nonVolunteers.slice(0, remaining).map((p) => p.userId),
         );
@@ -1019,6 +999,20 @@ export class AuctionService implements OnModuleInit {
     if (!room) return null;
 
     const participants = room.participants.map((p) => {
+      // 배그: 방장이 팀장을 지명할 때 편성 등급·점수를 보고 고른다
+      if (room.gameTitle === "PUBG") {
+        const mapped = this._mapAuctionParticipant(p, room.gameTitle);
+        return {
+          id: p.userId,
+          username: p.user.username,
+          avatar: p.user.avatar,
+          tier: mapped.tier,
+          rank: mapped.rank,
+          mmr: mapped.mmr,
+          nexusTier: (mapped as any).nexusTier ?? null,
+          pubgName: (mapped as any).pubgName ?? null,
+        };
+      }
       const acc = p.user.riotAccounts[0];
       return {
         id: p.userId,
@@ -1995,6 +1989,11 @@ export class AuctionService implements OnModuleInit {
       remainingBudget: t.remainingBudget,
       remainingGold: t.remainingBudget,
       members: t.members.map((m: any) => {
+        // 배그 방의 팀원도 매물과 같은 모양(편성 등급·점수)으로 싣는다.
+        // 여기만 롤 계정을 읽어 팀 칸에 "언랭" 배지가 떴다.
+        if (room.gameTitle === "PUBG") {
+          return this._mapAuctionParticipant(m, room.gameTitle);
+        }
         const acc = m.user?.riotAccounts?.[0];
         return {
           id: m.userId,

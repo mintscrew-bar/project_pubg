@@ -23,7 +23,8 @@ import {
   WinRateSparkline,
 } from "@/components/domain/ProfileStats";
 import { ClanTag } from "@/components/domain/ClanEmblem";
-import { matchApi, reputationApi, userApi } from "@/lib/api-client";
+import { matchApi, pubgApi, reputationApi, userApi } from "@/lib/api-client";
+import { pubgTierLabel } from "@nexus/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCurrentGame } from "@/hooks/useCurrentGame";
 import { getChampionIcon } from "@/components/matches/match-utils";
@@ -229,6 +230,15 @@ export function PlayerProfileModal({
     enabled: Boolean(userId),
   });
 
+  // 배그 내전 성적 — 전적을 비공개로 둔 사람은 403 이라 다시 시도하지 않는다
+  const { data: pubgHistory } = useQuery({
+    queryKey: ["pubgHistory", userId],
+    queryFn: () => pubgApi.getHistory(userId!),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    enabled: Boolean(userId) && currentGame === "PUBG",
+  });
+
   // ─── 유저 신고 상태 ────────────────────────────────────────────
   const { user } = useAuthStore();
   // 본인 프로필이면 신고 버튼을 숨긴다
@@ -285,6 +295,11 @@ export function PlayerProfileModal({
   const streamerLinks = [...(profile?.streamerLinks ?? [])]
     .filter((s: any) => s.isActive !== false)
     .sort((a: any, b: any) => a.order - b.order);
+
+  // 배그 방에서는 롤 전적 대신 배그 계정·내전 성적을 보인다
+  const isPubg = currentGame === "PUBG";
+  const pubg = (profile as any)?.pubgAccounts?.[0] ?? null;
+  const pubgSummary = pubgHistory?.summary ?? null;
 
   const riot = getPrimaryRiot(profile);
   const mainRole = riot?.mainRole || null;
@@ -540,101 +555,150 @@ export function PlayerProfileModal({
             </div>
           </section>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <SummaryChip
-              icon={Swords}
-              label="전적"
-              value={`${wins}승 ${losses}패`}
-              detail={`${gamesPlayed}게임 · 참여 ${participations}회`}
-            />
-            <SummaryChip
-              icon={TrendingUp}
-              label="승률"
-              value={`${winRate}%`}
-              detail={gamesPlayed > 0 ? `${wins}승 ${losses}패` : "전적 없음"}
-              side={<WinRateSparkline matches={recentMatches} />}
-              valueClassName={
-                winRate >= 50 ? "text-accent-success" : "text-accent-danger"
-              }
-            />
-            <SummaryChip
-              icon={Activity}
-              label="최근 KDA"
-              value={recent.games > 0 ? recent.avgKda.toFixed(2) : "-"}
-              detail={
-                recent.games > 0
-                  ? `${formatOneDecimal(recent.avgKills)} / ${formatOneDecimal(recent.avgDeaths)} / ${formatOneDecimal(recent.avgAssists)}`
-                  : "최근 기록 없음"
-              }
-            />
-          </div>
+          {isPubg ? (
+            // 배그: 롤 승률·KDA 대신 편성 등급과 내전 성적
+            <div className="grid gap-3 sm:grid-cols-3">
+              <SummaryChip
+                icon={Swords}
+                label="편성 등급"
+                value={pubgTierLabel(pubg?.nexusTier)}
+                detail={
+                  pubg
+                    ? `${pubg.playerName}${pubg.nexusScore != null ? ` · ${pubg.nexusScore}점` : ""}${pubg.pubgTier ? ` · 공식 ${pubg.pubgTier}` : ""}`
+                    : "등록한 PUBG 계정 없음"
+                }
+              />
+              <SummaryChip
+                icon={TrendingUp}
+                label="배틀로얄 평균 순위"
+                value={
+                  pubgSummary?.averageScrimRank != null
+                    ? `${pubgSummary.averageScrimRank}위`
+                    : "-"
+                }
+                detail={
+                  pubgSummary
+                    ? `배틀로얄 ${pubgSummary.scrimCount}회 · 킬내기 ${pubgSummary.killMatchCount}회`
+                    : "기록 없음"
+                }
+              />
+              <SummaryChip
+                icon={Activity}
+                label="라운드당 팀 킬"
+                value={
+                  pubgSummary?.averageKillsPerRound != null
+                    ? String(pubgSummary.averageKillsPerRound)
+                    : "-"
+                }
+                detail={
+                  pubgSummary && pubgSummary.killMatchCount > 0
+                    ? `킬내기 ${pubgSummary.killMatchWins}승`
+                    : "내전 기록 기준"
+                }
+              />
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <SummaryChip
+                icon={Swords}
+                label="전적"
+                value={`${wins}승 ${losses}패`}
+                detail={`${gamesPlayed}게임 · 참여 ${participations}회`}
+              />
+              <SummaryChip
+                icon={TrendingUp}
+                label="승률"
+                value={`${winRate}%`}
+                detail={gamesPlayed > 0 ? `${wins}승 ${losses}패` : "전적 없음"}
+                side={<WinRateSparkline matches={recentMatches} />}
+                valueClassName={
+                  winRate >= 50 ? "text-accent-success" : "text-accent-danger"
+                }
+              />
+              <SummaryChip
+                icon={Activity}
+                label="최근 KDA"
+                value={recent.games > 0 ? recent.avgKda.toFixed(2) : "-"}
+                detail={
+                  recent.games > 0
+                    ? `${formatOneDecimal(recent.avgKills)} / ${formatOneDecimal(recent.avgDeaths)} / ${formatOneDecimal(recent.avgAssists)}`
+                    : "최근 기록 없음"
+                }
+              />
+            </div>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-            <section className="rounded-xl bg-bg-secondary p-4">
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-sm font-black text-text-primary">
-                  포지션 및 선호 챔피언
-                </h3>
-              </div>
-
-              {!mainRole && !subRole && (
-                <p className="text-sm text-text-tertiary">
-                  등록된 포지션이 없습니다
-                </p>
-              )}
-              {!showChampStats ? (
-                <p className="text-sm text-text-tertiary">
-                  선호 챔피언을 비공개로 설정했습니다
-                </p>
-              ) : championGroups.length > 0 ? (
-                <div className="space-y-2">
-                  {championGroups.map((group) => (
-                    <div
-                      key={group.role}
-                      className="rounded-xl bg-bg-primary p-3"
-                    >
-                      <div className="mb-2 flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-text-primary">
-                          <PositionIcon position={group.role} />
-                          {POSITION_LABELS[group.role] || group.role}
-                          {group.role === mainRole && (
-                            <span className="text-text-tertiary">주</span>
-                          )}
-                          {group.role === subRole && (
-                            <span className="text-text-tertiary">부</span>
-                          )}
-                        </span>
-                        <span className="flex items-center gap-2">
-                          <span className="text-[10px] font-semibold text-text-muted">
-                            {group.champions.length}개
-                          </span>
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {group.champions.map((champion: any, index: number) => (
-                          <div
-                            key={`${group.role}-${champion.championId}-${index}`}
-                            className="relative"
-                          >
-                            <ChampionIcon
-                              championId={champion.championId}
-                              size={34}
-                            />
-                            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-bg-primary px-1 text-[9px] font-black text-text-primary ring-1 ring-bg-elevated">
-                              {champion.order ?? index + 1}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+            {/* 배그에는 포지션·챔피언이 없다 */}
+            {!isPubg && (
+              <section className="rounded-xl bg-bg-secondary p-4">
+                <div className="mb-4 flex items-center justify-between">
+                  <h3 className="text-sm font-black text-text-primary">
+                    포지션 및 선호 챔피언
+                  </h3>
                 </div>
-              ) : (
-                <span className="text-sm text-text-tertiary">
-                  등록된 선호 챔피언이 없습니다
-                </span>
-              )}
-            </section>
+
+                {!mainRole && !subRole && (
+                  <p className="text-sm text-text-tertiary">
+                    등록된 포지션이 없습니다
+                  </p>
+                )}
+                {!showChampStats ? (
+                  <p className="text-sm text-text-tertiary">
+                    선호 챔피언을 비공개로 설정했습니다
+                  </p>
+                ) : championGroups.length > 0 ? (
+                  <div className="space-y-2">
+                    {championGroups.map((group) => (
+                      <div
+                        key={group.role}
+                        className="rounded-xl bg-bg-primary p-3"
+                      >
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-text-primary">
+                            <PositionIcon position={group.role} />
+                            {POSITION_LABELS[group.role] || group.role}
+                            {group.role === mainRole && (
+                              <span className="text-text-tertiary">주</span>
+                            )}
+                            {group.role === subRole && (
+                              <span className="text-text-tertiary">부</span>
+                            )}
+                          </span>
+                          <span className="flex items-center gap-2">
+                            <span className="text-[10px] font-semibold text-text-muted">
+                              {group.champions.length}개
+                            </span>
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {group.champions.map(
+                            (champion: any, index: number) => (
+                              <div
+                                key={`${group.role}-${champion.championId}-${index}`}
+                                className="relative"
+                              >
+                                <ChampionIcon
+                                  championId={champion.championId}
+                                  size={34}
+                                />
+                                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-bg-primary px-1 text-[9px] font-black text-text-primary ring-1 ring-bg-elevated">
+                                  {champion.order ?? index + 1}
+                                </span>
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-sm text-text-tertiary">
+                    등록된 선호 챔피언이 없습니다
+                  </span>
+                )}
+              </section>
+            )}
 
             <section className="rounded-xl bg-bg-secondary p-4">
               <div className="mb-4 flex items-center gap-2">
@@ -645,92 +709,97 @@ export function PlayerProfileModal({
             </section>
           </div>
 
-          <section className="rounded-xl bg-bg-secondary p-4">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-black text-text-primary">
-                최근 5경기
-              </h3>
-              <span className="text-xs text-text-muted">내전 기록</span>
-            </div>
-            {recentMatches.length > 0 ? (
-              <div className="grid gap-2 md:grid-cols-2">
-                {recentMatches.slice(0, 5).map((match: any) => {
-                  const participant = match.participant || {};
-                  return (
-                    <div
-                      key={match.matchId}
-                      className="rounded-xl bg-bg-primary p-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Image
-                          src={getChampionIcon(participant.championName)}
-                          alt={participant.championName || "champion"}
-                          width={36}
-                          height={36}
-                          className="h-9 w-9 rounded-full"
-                          unoptimized
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-text-primary">
-                            {participant.kills ?? 0}/{participant.deaths ?? 0}/
-                            {participant.assists ?? 0} ·{" "}
-                            {participant.championNameKorean ||
-                              participant.championName ||
-                              "챔피언"}
-                          </p>
-                          <p className="text-xs text-text-muted">
-                            {POSITION_LABELS[participant.position] ||
-                              participant.position ||
-                              "포지션 미상"}{" "}
-                            · {match.team?.name || "팀 미상"} ·{" "}
-                            {formatTimeAgo(
-                              match.match?.completedAt ||
-                                match.match?.createdAt,
-                            )}
-                          </p>
-                        </div>
-                        <span
-                          className={`rounded-md px-2 py-1 text-xs font-black ${participant.win ? "bg-accent-success/10 text-accent-success" : "bg-accent-danger/10 text-accent-danger"}`}
-                        >
-                          {participant.win ? "승" : "패"}
-                        </span>
-                      </div>
-                      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                        <div className="rounded-lg bg-bg-secondary px-2 py-1.5">
-                          <p className="text-[10px] text-text-muted">KDA</p>
-                          <p className="text-xs font-black text-text-primary">
-                            {getKdaRatio(
-                              participant.kills,
-                              participant.deaths,
-                              participant.assists,
-                            ).toFixed(2)}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-bg-secondary px-2 py-1.5">
-                          <p className="text-[10px] text-text-muted">피해량</p>
-                          <p className="text-xs font-black text-text-primary">
-                            {formatDamage(participant.damage)}
-                          </p>
-                        </div>
-                        <div className="rounded-lg bg-bg-secondary px-2 py-1.5">
-                          <p className="text-[10px] text-text-muted">상대</p>
-                          <p className="truncate text-xs font-black text-text-primary">
-                            {match.match?.teamA?.id === match.team?.id
-                              ? match.match?.teamB?.name
-                              : match.match?.teamA?.name}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+          {/* 최근 5경기는 롤 내전 기록(챔피언·KDA)이다. 배그 방에서는 그리지 않는다. */}
+          {!isPubg && (
+            <section className="rounded-xl bg-bg-secondary p-4">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-sm font-black text-text-primary">
+                  최근 5경기
+                </h3>
+                <span className="text-xs text-text-muted">내전 기록</span>
               </div>
-            ) : (
-              <p className="rounded-xl bg-bg-primary py-8 text-center text-sm text-text-tertiary">
-                최근 경기 없음
-              </p>
-            )}
-          </section>
+              {recentMatches.length > 0 ? (
+                <div className="grid gap-2 md:grid-cols-2">
+                  {recentMatches.slice(0, 5).map((match: any) => {
+                    const participant = match.participant || {};
+                    return (
+                      <div
+                        key={match.matchId}
+                        className="rounded-xl bg-bg-primary p-3"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Image
+                            src={getChampionIcon(participant.championName)}
+                            alt={participant.championName || "champion"}
+                            width={36}
+                            height={36}
+                            className="h-9 w-9 rounded-full"
+                            unoptimized
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold text-text-primary">
+                              {participant.kills ?? 0}/{participant.deaths ?? 0}
+                              /{participant.assists ?? 0} ·{" "}
+                              {participant.championNameKorean ||
+                                participant.championName ||
+                                "챔피언"}
+                            </p>
+                            <p className="text-xs text-text-muted">
+                              {POSITION_LABELS[participant.position] ||
+                                participant.position ||
+                                "포지션 미상"}{" "}
+                              · {match.team?.name || "팀 미상"} ·{" "}
+                              {formatTimeAgo(
+                                match.match?.completedAt ||
+                                  match.match?.createdAt,
+                              )}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-md px-2 py-1 text-xs font-black ${participant.win ? "bg-accent-success/10 text-accent-success" : "bg-accent-danger/10 text-accent-danger"}`}
+                          >
+                            {participant.win ? "승" : "패"}
+                          </span>
+                        </div>
+                        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                          <div className="rounded-lg bg-bg-secondary px-2 py-1.5">
+                            <p className="text-[10px] text-text-muted">KDA</p>
+                            <p className="text-xs font-black text-text-primary">
+                              {getKdaRatio(
+                                participant.kills,
+                                participant.deaths,
+                                participant.assists,
+                              ).toFixed(2)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg bg-bg-secondary px-2 py-1.5">
+                            <p className="text-[10px] text-text-muted">
+                              피해량
+                            </p>
+                            <p className="text-xs font-black text-text-primary">
+                              {formatDamage(participant.damage)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg bg-bg-secondary px-2 py-1.5">
+                            <p className="text-[10px] text-text-muted">상대</p>
+                            <p className="truncate text-xs font-black text-text-primary">
+                              {match.match?.teamA?.id === match.team?.id
+                                ? match.match?.teamB?.name
+                                : match.match?.teamA?.name}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="rounded-xl bg-bg-primary py-8 text-center text-sm text-text-tertiary">
+                  최근 경기 없음
+                </p>
+              )}
+            </section>
+          )}
 
           {/* ─── 유저 신고 모달 ──────────────────────────────────── */}
           {reportOpen && (

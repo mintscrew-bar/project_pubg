@@ -1,5 +1,6 @@
 "use client";
 
+import { GameTierBadge } from "@/components/domain/GameTierBadge";
 import React, {
   useMemo,
   useState,
@@ -385,14 +386,18 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                   </UserName>
                 </p>
               </div>
-              <TierBadge
+              <GameTierBadge
+                player={auctionState.currentPlayer as any}
                 tier={auctionState.currentPlayer.tier}
                 size="sm"
                 showIcon={false}
               />
-              <Badge variant="primary" className="text-[10px] px-1.5 py-0.5">
-                {getPlayerPosition(auctionState.currentPlayer)}
-              </Badge>
+              {/* 배그에는 포지션이 없다 — 빈 배지를 그리지 않는다 */}
+              {getPlayerPosition(auctionState.currentPlayer) && (
+                <Badge variant="primary" className="text-[10px] px-1.5 py-0.5">
+                  {getPlayerPosition(auctionState.currentPlayer)}
+                </Badge>
+              )}
               {auctionState.yuchalCount > 0 && (
                 <div className="flex items-center gap-0.5 text-accent-warning text-[10px] font-medium ml-auto flex-shrink-0">
                   <AlertTriangle className="w-3 h-3" />
@@ -906,7 +911,9 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                                 </UserName>
                               </p>
                               <p className="text-sm text-text-secondary">
-                                {getPlayerPosition(player)}
+                                {getPlayerPosition(player) ||
+                                  (player as any).pubgName ||
+                                  ""}
                               </p>
                             </div>
                             <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -915,7 +922,8 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                                   {player.mmr}
                                 </span>
                               )}
-                              <TierBadge
+                              <GameTierBadge
+                                player={player as any}
                                 tier={player.tier}
                                 size="sm"
                                 showIcon={false}
@@ -1064,7 +1072,8 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                                 {player.username}
                               </UserName>
                             </span>
-                            <TierBadge
+                            <GameTierBadge
+                              player={player as any}
                               tier={player.tier}
                               size="sm"
                               showIcon={false}

@@ -140,7 +140,8 @@ export function teamModeGuides(
  * 게임을 특정할 수 없는 자리에서 쓰는 기본값.
  * 화면 안에서는 `teamModeGuides(game)` 를 쓴다.
  */
-export const TEAM_MODE_GUIDES = LOL_GUIDES;
+// 이 사이트는 배그 전용이라 기본값도 배그 안내다(예전 기본값은 롤 — "각 팀을 5명씩", "라인 선택")
+export const TEAM_MODE_GUIDES = PUBG_GUIDES;
 
 export function RoleSelectionHelp({ compact = false }: { compact?: boolean }) {
   const tooltipId = useId();
