@@ -50,7 +50,7 @@ import { useOpenCount } from "@/hooks/useOpenCount";
 
 type TeamCaptainSelection = "RANDOM" | "TIER" | "MANUAL" | "VOLUNTEER";
 type AuctionCaptainSelection = "TIER" | "MANUAL" | "VOLUNTEER";
-type SnakeCaptainSelection = "RANDOM" | "TIER";
+type SnakeCaptainSelection = "RANDOM" | "TIER" | "MANUAL" | "VOLUNTEER";
 
 interface RoomSettingsModalProps {
   isOpen: boolean;
@@ -131,7 +131,7 @@ const toAuctionCaptainSelection = (
 
 const toSnakeCaptainSelection = (
   value?: TeamCaptainSelection,
-): SnakeCaptainSelection => (value === "TIER" ? "TIER" : "RANDOM");
+): SnakeCaptainSelection => value ?? "RANDOM";
 
 function RoomSettingsModalInner({
   isOpen,
@@ -653,7 +653,20 @@ function RoomSettingsModalInner({
               >
                 <option value="RANDOM">랜덤 선정</option>
                 <option value="TIER">티어 기반 (높은 티어 우선)</option>
+                <option value="MANUAL">방장 직접 지명</option>
+                <option value="VOLUNTEER">자원 모집 (30초 타이머)</option>
               </select>
+              {snakeCaptainSelection === "VOLUNTEER" && (
+                <p className="text-xs text-text-tertiary mt-1">
+                  드래프트 시작 시 30초 동안 자원자를 모집합니다. 모자란 자리는
+                  점수 상위로 채웁니다.
+                </p>
+              )}
+              {snakeCaptainSelection === "MANUAL" && (
+                <p className="text-xs text-text-tertiary mt-1">
+                  드래프트 시작 전 방장이 참가자 중 팀장을 직접 지명합니다.
+                </p>
+              )}
             </div>
 
             <div>

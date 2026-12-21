@@ -18,6 +18,7 @@ import {
 } from "@/components/ui";
 import { useToast } from "@/components/ui/Toast";
 import { TeamModeHelp } from "@/components/rooms/TeamModeHelp";
+import { CaptainSelectionPanel } from "@/components/domain/CaptainSelectionPanel";
 
 export default function SnakeDraftPage() {
   const params = useParams();
@@ -36,6 +37,11 @@ export default function SnakeDraftPage() {
   const { user } = useAuthStore();
   const {
     draftState,
+    captainSelectionPhase,
+    captainError,
+    volunteerAsCaptain,
+    finalizeVolunteers,
+    selectManualCaptains,
     isConnected,
     isLoading,
     error,
@@ -188,6 +194,43 @@ export default function SnakeDraftPage() {
             </Button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // 팀장 선정 단계 (방장 직접 지명 · 자원 모집) — 픽은 팀장이 확정된 뒤에 열린다
+  if (!draftState && captainSelectionPhase) {
+    return (
+      <div className="flex h-full flex-col overflow-y-auto">
+        <CaptainSelectionPanel
+          phase={captainSelectionPhase}
+          currentUserId={user?.id}
+          isHost={user?.id === captainSelectionPhase.hostId}
+          helpMode="SNAKE_DRAFT"
+          onVolunteer={() => volunteerAsCaptain(draftId)}
+          onFinalizeVolunteers={(ids) => finalizeVolunteers(draftId, ids)}
+          onSelectManual={(ids) => selectManualCaptains(draftId, ids)}
+          headerExtra={
+            <>
+              {captainError && (
+                <span className="mr-auto text-sm text-accent-danger">
+                  {captainError}
+                </span>
+              )}
+              <Badge variant={isConnected ? "success" : "danger"}>
+                {isConnected ? "● 연결됨" : "● 연결 끊김"}
+              </Badge>
+              {user?.id === captainSelectionPhase.hostId && (
+                <HoldToEndButton
+                  size="sm"
+                  isBusy={isAborting}
+                  onConfirm={handleAbortConfirm}
+                />
+              )}
+            </>
+          }
+        />
+        <GameChatPanel roomId={draftId} />
       </div>
     );
   }

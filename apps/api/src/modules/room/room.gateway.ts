@@ -861,21 +861,39 @@ export class RoomGateway
           data.roomId,
         ); // Assert client.userId is string
 
-        // Get client-friendly state with timerEnd at top level
-        const clientState = await this.snakeDraftService.getClientDraftState(
-          data.roomId,
-        );
-        const draftData = clientState ?? result;
-
-        // Emit draft-started event to room (for lobby clients) and draft room (for draft page clients)
-        try {
-          this.server.to(data.roomId).emit("draft-started", draftData);
-          this.snakeDraftGateway.emitDraftStarted(data.roomId, draftData);
-        } catch (emitError) {
-          console.error(
-            `[Room] Failed to emit draft-started for room ${data.roomId}:`,
-            emitError,
+        const captainPhase = (result as any).captainSelectionPhase;
+        if (captainPhase) {
+          // 방장 직접 지명 · 자원 모집: 픽은 아직 열리지 않았다. 선정 단계를
+          // 알리고(자원 모집은 마감 타이머도 건다) 화면은 아래 game-starting 으로
+          // 드래프트 화면에 보낸다. 드래프트 시작은 팀장이 확정될 때 알린다.
+          try {
+            this.snakeDraftGateway.emitCaptainSelectionPhase(
+              data.roomId,
+              captainPhase,
+            );
+          } catch (emitError) {
+            console.error(
+              `[Room] Failed to emit captain-selection-phase for room ${data.roomId}:`,
+              emitError,
+            );
+          }
+        } else {
+          // Get client-friendly state with timerEnd at top level
+          const clientState = await this.snakeDraftService.getClientDraftState(
+            data.roomId,
           );
+          const draftData = clientState ?? result;
+
+          // Emit draft-started event to room (for lobby clients) and draft room (for draft page clients)
+          try {
+            this.server.to(data.roomId).emit("draft-started", draftData);
+            this.snakeDraftGateway.emitDraftStarted(data.roomId, draftData);
+          } catch (emitError) {
+            console.error(
+              `[Room] Failed to emit draft-started for room ${data.roomId}:`,
+              emitError,
+            );
+          }
         }
       } else if (room.teamMode === TeamMode.AUTO_BALANCE) {
         // 팀과 라인을 함께 편성하고 DRAFT_COMPLETED 에서 멈춘다.

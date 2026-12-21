@@ -743,7 +743,36 @@ export const snakeDraftSocketHelpers = {
     snakeDraftSocket?.on("timer-expired", callback);
   },
 
+  // ── 팀장 선정 단계 (방장 직접 지명 · 자원 모집) ──
+  onCaptainSelectionPhase: (callback: (data: any) => void) => {
+    snakeDraftSocket?.on("captain-selection-phase", callback);
+  },
+
+  onVolunteerListUpdated: (callback: (data: any) => void) => {
+    snakeDraftSocket?.on("volunteer-list-updated", callback);
+  },
+
+  /** 선정 단계 요청 공통 — 응답이 없으면 10초 뒤 실패로 돌려준다 */
+  captainAction: (event: string, payload: object): Promise<any> => {
+    return new Promise((resolve) => {
+      if (!snakeDraftSocket?.connected) {
+        resolve({ error: "소켓이 연결되어 있지 않습니다." });
+        return;
+      }
+      const timeout = setTimeout(
+        () => resolve({ error: "응답이 없습니다. 다시 시도해주세요." }),
+        10000,
+      );
+      snakeDraftSocket.emit(event, payload, (response: any) => {
+        clearTimeout(timeout);
+        resolve(response ?? {});
+      });
+    });
+  },
+
   offAllListeners: () => {
+    snakeDraftSocket?.off("captain-selection-phase");
+    snakeDraftSocket?.off("volunteer-list-updated");
     snakeDraftSocket?.off("draft-started");
     snakeDraftSocket?.off("pick-made");
     snakeDraftSocket?.off("draft-complete");

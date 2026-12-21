@@ -140,7 +140,7 @@ describe("SnakeDraftService", () => {
         name: args.data.name,
       }));
 
-      const result = await service.startSnakeDraft(hostId, roomId);
+      const result: any = await service.startSnakeDraft(hostId, roomId);
 
       expect(result.teams).toHaveLength(2);
       expect(result.pickOrder).toHaveLength(8);
@@ -263,7 +263,7 @@ describe("SnakeDraftService", () => {
         name: args.data.name,
       }));
 
-      const result = await service.startSnakeDraft(hostId, roomId);
+      const result: any = await service.startSnakeDraft(hostId, roomId);
 
       // 16명 / 4인 스쿼드 = 4팀, 팀장 제외 팀당 3픽.
       expect(result.teams).toHaveLength(4);
@@ -297,9 +297,158 @@ describe("SnakeDraftService", () => {
         name: args.data.name,
       }));
 
-      const result = await service.startSnakeDraft(hostId, roomId);
+      const result: any = await service.startSnakeDraft(hostId, roomId);
 
       expect(result.teams).toHaveLength(2);
+    });
+  });
+
+  /**
+   * 팀장 선정 단계 (방장 직접 지명 · 자원 모집).
+   *
+   * 예전 드래프트 서버에는 이 단계가 없어, 방에서 골라도 무작위로 뽑혔다.
+   * 사람이 고르는 동안에는 팀을 만들지 않고, 확정된 뒤에 픽을 연다.
+   */
+  describe("팀장 선정 단계", () => {
+    const roomId = "room-cap";
+    const hostId = "u0";
+    const player = (i: number, nexusScore: number | null) => ({
+      id: `p${i}`,
+      userId: `u${i}`,
+      role: "PLAYER",
+      user: {
+        username: `user${i}`,
+        riotAccounts: [],
+        pubgAccounts: nexusScore === null ? [] : [{ nexusScore }],
+      },
+    });
+    // 8명 / 4인 스쿼드 = 2팀. 점수는 u7 이 가장 높다.
+    const room = (captainSelection: string) => ({
+      id: roomId,
+      hostId,
+      gameTitle: "PUBG",
+      pubgGameMode: "KILL_MATCH",
+      maxParticipants: 8,
+      status: RoomStatus.WAITING,
+      teamMode: TeamMode.SNAKE_DRAFT,
+      participants: new Array(8).fill(0).map((_, i) => player(i, 10 * (i + 1))),
+      teams: [],
+      captainSelection,
+    });
+    const captainIds = () =>
+      prisma.team.create.mock.calls.map((c: any[]) => c[0].data.captainId);
+
+    beforeEach(() => {
+      prisma.team.create.mockImplementation((args: any) => ({
+        id: `team-${args.data.captainId}`,
+        captainId: args.data.captainId,
+        name: args.data.name,
+      }));
+      prisma.roomParticipant.findFirst.mockResolvedValue({ id: "p" });
+    });
+
+    it("직접 지명은 시작해도 팀을 만들지 않고 선정 단계를 연다", async () => {
+      prisma.room.findUnique.mockResolvedValue(room("MANUAL"));
+
+      const result: any = await service.startSnakeDraft(hostId, roomId);
+
+      expect(result.captainSelectionPhase).toMatchObject({
+        mode: "MANUAL",
+        requiredCount: 2,
+        timerEnd: null,
+        hostId,
+      });
+      expect(result.captainSelectionPhase.participants).toHaveLength(8);
+      expect(prisma.team.create).not.toHaveBeenCalled();
+      expect(service.getDraftState(roomId)).toBeUndefined();
+    });
+
+    it("방장이 지명한 사람이 팀장이 되고 픽이 열린다", async () => {
+      prisma.room.findUnique.mockResolvedValue(room("MANUAL"));
+      await service.startSnakeDraft(hostId, roomId);
+
+      await service.selectManualCaptains(hostId, roomId, ["u2", "u5"]);
+
+      expect(captainIds()).toEqual(["u2", "u5"]);
+      expect(service.getCaptainPhase(roomId)).toBeUndefined();
+      // 팀장 2명을 뺀 6명이 픽 대상
+      expect(service.getDraftState(roomId)?.availablePlayers).toHaveLength(6);
+    });
+
+    it("방장이 아니면 지명할 수 없고, 인원이 안 맞아도 거부한다", async () => {
+      prisma.room.findUnique.mockResolvedValue(room("MANUAL"));
+      await service.startSnakeDraft(hostId, roomId);
+
+      await expect(
+        service.selectManualCaptains("u3", roomId, ["u2", "u5"]),
+      ).rejects.toThrow("방장만");
+      await expect(
+        service.selectManualCaptains(hostId, roomId, ["u2", "u2"]),
+      ).rejects.toThrow("2명");
+      await expect(
+        service.selectManualCaptains(hostId, roomId, ["u2", "ghost"]),
+      ).rejects.toThrow("방에 있는 선수");
+      // 거부된 뒤에도 단계는 살아 있어 다시 고를 수 있다
+      expect(service.getCaptainPhase(roomId)).toBeDefined();
+      expect(prisma.team.create).not.toHaveBeenCalled();
+    });
+
+    it("자원자가 모자라면 남은 자리를 편성 점수 상위로 채운다", async () => {
+      prisma.room.findUnique.mockResolvedValue(room("VOLUNTEER"));
+      const started: any = await service.startSnakeDraft(hostId, roomId);
+      expect(started.captainSelectionPhase.timerEnd).toBeGreaterThan(
+        Date.now(),
+      );
+
+      await service.toggleVolunteer("u1", roomId);
+      // 마감 타이머가 부른 경우(hostId 없음)
+      await service.finalizeVolunteers(null, roomId);
+
+      // 자원자 u1 + 점수 최상위 u7
+      expect(captainIds()).toEqual(["u1", "u7"]);
+    });
+
+    it("자원은 한 번 더 누르면 취소된다", async () => {
+      prisma.room.findUnique.mockResolvedValue(room("VOLUNTEER"));
+      await service.startSnakeDraft(hostId, roomId);
+
+      expect(await service.toggleVolunteer("u1", roomId)).toEqual({
+        volunteers: ["u1"],
+      });
+      expect(await service.toggleVolunteer("u1", roomId)).toEqual({
+        volunteers: [],
+      });
+    });
+
+    it("자원자가 넘치면 방장이 골라야 하고, 타이머는 대신 정하지 않는다", async () => {
+      prisma.room.findUnique.mockResolvedValue(room("VOLUNTEER"));
+      await service.startSnakeDraft(hostId, roomId);
+      for (const id of ["u1", "u2", "u3"]) {
+        await service.toggleVolunteer(id, roomId);
+      }
+
+      await expect(service.finalizeVolunteers(null, roomId)).rejects.toThrow(
+        "2명을 골라야",
+      );
+      await expect(
+        service.finalizeVolunteers(hostId, roomId, ["u1", "u6"]),
+      ).rejects.toThrow("자원한 사람");
+      expect(prisma.team.create).not.toHaveBeenCalled();
+
+      await service.finalizeVolunteers(hostId, roomId, ["u3", "u1"]);
+      expect(captainIds()).toEqual(["u3", "u1"]);
+    });
+
+    it("내전 종료로 상태를 지우면 선정 단계도 함께 사라진다", async () => {
+      prisma.room.findUnique.mockResolvedValue(room("MANUAL"));
+      await service.startSnakeDraft(hostId, roomId);
+
+      service.clearDraftState(roomId);
+
+      expect(service.getCaptainPhase(roomId)).toBeUndefined();
+      await expect(
+        service.selectManualCaptains(hostId, roomId, ["u2", "u5"]),
+      ).rejects.toThrow();
     });
   });
 

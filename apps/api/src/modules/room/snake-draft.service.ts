@@ -49,8 +49,32 @@ export interface SnakeDraftState {
   timerEnd: number;
 }
 
+/**
+ * 팀장 선정 단계(방장 직접 지명 · 자원 모집).
+ *
+ * 무작위·점수 기준은 시작과 동시에 팀장이 정해지지만, 이 두 방식은 사람이 고르는
+ * 시간이 필요하다. 그동안 방은 DRAFT 상태로 두고 픽 상태(`SnakeDraftState`)는
+ * 아직 만들지 않는다. 팀장이 확정되면 그때 팀을 만들고 픽을 연다.
+ */
+export interface DraftCaptainPhase {
+  mode: "MANUAL" | "VOLUNTEER";
+  /** 뽑아야 하는 팀장 수(= 팀 수) */
+  requiredCount: number;
+  /** 자원한 사람(userId). 직접 지명에서는 늘 비어 있다 */
+  volunteers: string[];
+  /** 자원 모집 마감 시각(ms). 직접 지명은 마감이 없다 */
+  timerEnd: number | null;
+  hostId: string;
+}
+
+/** 자원 모집 시간. 경매와 같게 둔다 */
+const VOLUNTEER_WINDOW_MS = 30_000;
+
 /** Redis 키 — 진행 중인 드래프트 상태 */
 const DRAFT_STATE_KEY = (roomId: string) => `snake-draft:state:${roomId}`;
+/** Redis 키 — 팀장 선정 단계 */
+const CAPTAIN_PHASE_KEY = (roomId: string) =>
+  `snake-draft:captain-phase:${roomId}`;
 /** 진행 중인 드래프트 최대 지속 시간. 경매(4시간)와 같게 둔다 */
 const DRAFT_STATE_TTL_SECONDS = 4 * 60 * 60;
 /**
@@ -89,6 +113,8 @@ export class SnakeDraftService implements OnModuleInit {
   private readonly logger = new Logger(SnakeDraftService.name);
 
   private draftStates = new Map<string, SnakeDraftState>();
+  /** 팀장 선정 단계에 있는 방. 팀장이 확정되면 지우고 draftStates 로 넘어간다 */
+  private captainPhases = new Map<string, DraftCaptainPhase>();
   private discordVoiceService: any; // DiscordVoiceService (optional dependency)
   private discordBotService: any; // DiscordBotService (optional dependency) — 공지 해산용
 
@@ -134,6 +160,25 @@ export class SnakeDraftService implements OnModuleInit {
     for (const { id: roomId } of rooms) {
       const raw = await this.redis.get(DRAFT_STATE_KEY(roomId));
       if (!raw) {
+        // 픽 상태가 없으면 팀장 선정 단계에서 끊긴 방일 수 있다.
+        // 자원 모집 타이머는 게이트웨이가 첫 재접속 때 다시 건다.
+        const phaseRaw = await this.redis.get(CAPTAIN_PHASE_KEY(roomId));
+        if (phaseRaw) {
+          try {
+            const phase = JSON.parse(phaseRaw) as DraftCaptainPhase;
+            if (phase.timerEnd !== null) {
+              phase.timerEnd = Math.max(
+                phase.timerEnd,
+                Date.now() + RESTORE_MIN_REMAINING_MS,
+              );
+            }
+            this.setCaptainPhase(roomId, phase);
+            restored++;
+            continue;
+          } catch {
+            // 손상된 값은 아래 경고로 넘긴다
+          }
+        }
         // 이 배포 이전에 시작된 드래프트는 저장된 상태가 없다 — 호스트가 "내전 종료"로 빠져나온다.
         this.logger.warn(`방 ${roomId}: 저장된 드래프트 상태 없음 — 복원 불가`);
         continue;
@@ -187,18 +232,44 @@ export class SnakeDraftService implements OnModuleInit {
       );
   }
 
-  /** 메모리와 Redis 에서 상태를 지운다 */
+  /**
+   * 메모리와 Redis 에서 상태를 지운다.
+   *
+   * 팀장 선정 단계도 함께 지운다 — 내전 종료·시작 실패·방 삭제가 전부 이 길을
+   * 타므로, 여기서 빠지면 끝난 방의 선정 단계가 남아 재시작 때 되살아난다.
+   */
   private deleteState(roomId: string): void {
     this.draftStates.delete(roomId);
     this.redis?.del(DRAFT_STATE_KEY(roomId)).catch(() => undefined);
+    this.deleteCaptainPhase(roomId);
   }
 
-  // ========================================
-  // Draft Initialization
-  // ========================================
+  /** 팀장 선정 단계를 메모리와 Redis 에 저장한다 */
+  private setCaptainPhase(roomId: string, phase: DraftCaptainPhase): void {
+    this.captainPhases.set(roomId, phase);
+    this.redis
+      ?.set(
+        CAPTAIN_PHASE_KEY(roomId),
+        JSON.stringify(phase),
+        DRAFT_STATE_TTL_SECONDS,
+      )
+      .catch((error: unknown) =>
+        this.logger.warn(
+          `팀장 선정 단계 저장 실패 (${roomId}): ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        ),
+      );
+  }
 
-  async startSnakeDraft(hostId: string, roomId: string) {
-    const room = await this.prisma.room.findUnique({
+  private deleteCaptainPhase(roomId: string): void {
+    this.captainPhases.delete(roomId);
+    this.redis?.del(CAPTAIN_PHASE_KEY(roomId)).catch(() => undefined);
+  }
+
+  /** 드래프트에 필요한 방 정보(선수와 그 계정, 팀)를 읽는다 */
+  private loadDraftRoom(roomId: string) {
+    return this.prisma.room.findUnique({
       where: { id: roomId },
       include: {
         participants: {
@@ -218,6 +289,14 @@ export class SnakeDraftService implements OnModuleInit {
         teams: true,
       },
     });
+  }
+
+  // ========================================
+  // Draft Initialization
+  // ========================================
+
+  async startSnakeDraft(hostId: string, roomId: string) {
+    const room = await this.loadDraftRoom(roomId);
 
     if (!room) {
       throw new NotFoundException("Room not found");
@@ -268,12 +347,55 @@ export class SnakeDraftService implements OnModuleInit {
       room.participants.length,
     );
 
+    // 방장 직접 지명 · 자원 모집은 팀장을 사람이 고른다. 선정 단계를 열어 두고
+    // 팀 생성과 픽은 확정된 뒤(`beginDraft`)로 미룬다.
+    if (
+      room.captainSelection === TeamCaptainSelection.MANUAL ||
+      room.captainSelection === TeamCaptainSelection.VOLUNTEER
+    ) {
+      await this.prisma.room.update({
+        where: { id: roomId },
+        data: { status: RoomStatus.DRAFT },
+      });
+      const phase: DraftCaptainPhase = {
+        mode: room.captainSelection,
+        requiredCount: numTeams,
+        volunteers: [],
+        timerEnd:
+          room.captainSelection === TeamCaptainSelection.VOLUNTEER
+            ? Date.now() + VOLUNTEER_WINDOW_MS
+            : null,
+        hostId: room.hostId,
+      };
+      this.setCaptainPhase(roomId, phase);
+      return {
+        captainSelectionPhase: this.buildCaptainPayload(room, phase),
+      };
+    }
+
     const captains = await this.selectCaptains(
       room.participants,
       numTeams,
       room.captainSelection,
       room.gameTitle,
     );
+    return this.beginDraft(room, captains);
+  }
+
+  /**
+   * 정해진 팀장으로 팀을 만들고 픽을 연다.
+   *
+   * 시작과 동시에 팀장이 정해지는 방식(무작위·점수 기준)과 선정 단계를 거친
+   * 방식(직접 지명·자원 모집)이 여기서 만난다.
+   */
+  private async beginDraft(
+    room: NonNullable<Awaited<ReturnType<SnakeDraftService["loadDraftRoom"]>>>,
+    captains: NonNullable<
+      Awaited<ReturnType<SnakeDraftService["loadDraftRoom"]>>
+    >["participants"],
+  ) {
+    const roomId = room.id;
+    const numTeams = captains.length;
     const players = room.participants.filter(
       (p: (typeof room.participants)[number]) =>
         !captains.find(
@@ -485,6 +607,197 @@ export class SnakeDraftService implements OnModuleInit {
       ),
       position: assignedRole ?? acc?.mainRole ?? "FLEX",
     };
+  }
+
+  /** 팀장 후보를 고를 때 쓰는 점수. 배그는 편성 점수, 롤은 티어 점수 */
+  private captainScoreOf(p: any, gameTitle: string | null | undefined) {
+    if (gameTitle === "PUBG") {
+      // 점수 없는 사람은 뒤로 민다 (selectCaptains 의 TIER 와 같은 규칙)
+      return p.user?.pubgAccounts?.[0]?.nexusScore ?? -1;
+    }
+    return calculateCaptainScore(p.user?.riotAccounts?.[0]);
+  }
+
+  /** 선정 화면에 싣는 내용 — 단계 정보와 고를 수 있는 선수 목록 */
+  private buildCaptainPayload(
+    room: {
+      hostId: string;
+      gameTitle: string | null;
+      participants: any[];
+    },
+    phase: DraftCaptainPhase,
+  ) {
+    return {
+      mode: phase.mode,
+      requiredCount: phase.requiredCount,
+      volunteers: phase.volunteers,
+      timerEnd: phase.timerEnd,
+      hostId: room.hostId,
+      participants: room.participants.map((p: any) => ({
+        avatar: p.user?.avatar ?? null,
+        ...this.mapDraftPlayer(p.userId, p.user, room.gameTitle),
+      })),
+    };
+  }
+
+  getCaptainPhase(roomId: string): DraftCaptainPhase | undefined {
+    return this.captainPhases.get(roomId);
+  }
+
+  /** 재접속한 화면이 선정 단계를 다시 그릴 수 있게 전체 내용을 돌려준다 */
+  async getCaptainSelectionPayload(roomId: string) {
+    const phase = this.captainPhases.get(roomId);
+    if (!phase) return null;
+    const room = await this.loadDraftRoom(roomId);
+    if (!room) return null;
+    return this.buildCaptainPayload(room, phase);
+  }
+
+  /** 팀장 자원 / 자원 취소 (한 번 더 누르면 취소) */
+  async toggleVolunteer(
+    userId: string,
+    roomId: string,
+  ): Promise<{ volunteers: string[] }> {
+    const phase = this.captainPhases.get(roomId);
+    if (!phase || phase.mode !== "VOLUNTEER") {
+      throw new BadRequestException("Not in volunteer phase");
+    }
+    // 관전자는 팀장이 될 수 없다 — 선수로 들어온 사람만 받는다
+    const participant = await this.prisma.roomParticipant.findFirst({
+      where: { roomId, userId, role: "PLAYER" },
+      select: { id: true },
+    });
+    if (!participant) {
+      throw new ForbiddenException("방에 참가한 선수만 자원할 수 있습니다.");
+    }
+    // 조회하는 사이 마감됐을 수 있다
+    if (this.captainPhases.get(roomId) !== phase) {
+      throw new BadRequestException("Not in volunteer phase");
+    }
+    const idx = phase.volunteers.indexOf(userId);
+    if (idx === -1) phase.volunteers.push(userId);
+    else phase.volunteers.splice(idx, 1);
+    this.setCaptainPhase(roomId, phase);
+    return { volunteers: [...phase.volunteers] };
+  }
+
+  /**
+   * 자원 모집을 마감하고 드래프트를 연다.
+   *
+   * - 자원자가 없으면 점수 상위로 뽑는다.
+   * - 모자라면 자원자는 그대로 두고 남은 자리를 점수 상위로 채운다.
+   * - 넘치면 방장이 그중에서 골라야 한다(`selectedUserIds`).
+   *
+   * `hostId` 가 null 이면 마감 타이머가 부른 것이다. 넘친 경우에는 타이머가
+   * 대신 정하지 않고 방장의 선택을 기다린다.
+   */
+  async finalizeVolunteers(
+    hostId: string | null,
+    roomId: string,
+    selectedUserIds?: string[],
+  ) {
+    const phase = this.captainPhases.get(roomId);
+    if (!phase || phase.mode !== "VOLUNTEER") {
+      throw new BadRequestException("Not in volunteer phase");
+    }
+    const room = await this.loadDraftRoom(roomId);
+    if (!room) throw new NotFoundException("Room not found");
+    if (hostId !== null && room.hostId !== hostId) {
+      throw new ForbiddenException("방장만 마감할 수 있습니다.");
+    }
+
+    const numTeams = phase.requiredCount;
+    // 그 사이 방을 나간 사람은 뺀다
+    const present = new Set(room.participants.map((p) => p.userId));
+    const volunteers = phase.volunteers.filter((id) => present.has(id));
+    const byScore = [...room.participants].sort(
+      (a, b) =>
+        this.captainScoreOf(b, room.gameTitle) -
+        this.captainScoreOf(a, room.gameTitle),
+    );
+
+    let captainUserIds: string[];
+    if (volunteers.length <= numTeams) {
+      captainUserIds = [
+        ...volunteers,
+        ...byScore
+          .filter((p) => !volunteers.includes(p.userId))
+          .slice(0, numTeams - volunteers.length)
+          .map((p) => p.userId),
+      ];
+    } else {
+      const picked = [...new Set(selectedUserIds ?? [])];
+      if (picked.length !== numTeams) {
+        throw new BadRequestException(
+          `자원자 중 ${numTeams}명을 골라야 합니다.`,
+        );
+      }
+      if (picked.some((id) => !volunteers.includes(id))) {
+        throw new BadRequestException("자원한 사람 중에서만 고를 수 있습니다.");
+      }
+      captainUserIds = picked;
+    }
+
+    return this.confirmCaptains(room, phase, captainUserIds);
+  }
+
+  /** 방장이 팀장을 직접 지명하고 드래프트를 연다 */
+  async selectManualCaptains(
+    hostId: string,
+    roomId: string,
+    userIds: string[],
+  ) {
+    const phase = this.captainPhases.get(roomId);
+    if (!phase || phase.mode !== "MANUAL") {
+      throw new BadRequestException("Not in manual captain phase");
+    }
+    const room = await this.loadDraftRoom(roomId);
+    if (!room) throw new NotFoundException("Room not found");
+    if (room.hostId !== hostId) {
+      throw new ForbiddenException("방장만 팀장을 지명할 수 있습니다.");
+    }
+    const picked = [...new Set(userIds)];
+    if (picked.length !== phase.requiredCount) {
+      throw new BadRequestException(
+        `팀장 ${phase.requiredCount}명을 골라야 합니다.`,
+      );
+    }
+    const present = new Set(room.participants.map((p) => p.userId));
+    if (picked.some((id) => !present.has(id))) {
+      throw new BadRequestException(
+        "방에 있는 선수 중에서만 고를 수 있습니다.",
+      );
+    }
+    return this.confirmCaptains(room, phase, picked);
+  }
+
+  /**
+   * 선정 단계를 닫고 픽을 연다.
+   *
+   * 마감 타이머와 방장의 확정이 겹칠 수 있다. 단계를 먼저 지워 한쪽만
+   * 통과시키고, 팀 생성이 실패하면 되살려 다시 시도할 수 있게 한다.
+   */
+  private async confirmCaptains(
+    room: NonNullable<Awaited<ReturnType<SnakeDraftService["loadDraftRoom"]>>>,
+    phase: DraftCaptainPhase,
+    captainUserIds: string[],
+  ) {
+    if (this.captainPhases.get(room.id) !== phase) {
+      throw new BadRequestException("Not in captain selection phase");
+    }
+    this.captainPhases.delete(room.id);
+    try {
+      // 고른 순서대로 팀을 만든다
+      const captains = captainUserIds.map((id) =>
+        room.participants.find((p) => p.userId === id)!,
+      );
+      const result = await this.beginDraft(room, captains);
+      this.redis?.del(CAPTAIN_PHASE_KEY(room.id)).catch(() => undefined);
+      return result;
+    } catch (error) {
+      this.captainPhases.set(room.id, phase);
+      throw error;
+    }
   }
 
   private async selectCaptains(

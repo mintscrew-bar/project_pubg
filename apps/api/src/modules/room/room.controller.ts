@@ -422,11 +422,17 @@ export class RoomController {
   ) {
     const result = await this.snakeDraftService.startSnakeDraft(userId, roomId);
 
-    // Broadcast draft-started to all connected clients + start auto-pick timer
-    const clientState =
-      await this.snakeDraftService.getClientDraftState(roomId);
-    if (clientState) {
-      this.snakeDraftGateway.emitDraftStarted(roomId, clientState);
+    const captainPhase = (result as any).captainSelectionPhase;
+    if (captainPhase) {
+      // 방장 직접 지명 · 자원 모집: 픽은 팀장이 확정된 뒤에 열린다
+      this.snakeDraftGateway.emitCaptainSelectionPhase(roomId, captainPhase);
+    } else {
+      // Broadcast draft-started to all connected clients + start auto-pick timer
+      const clientState =
+        await this.snakeDraftService.getClientDraftState(roomId);
+      if (clientState) {
+        this.snakeDraftGateway.emitDraftStarted(roomId, clientState);
+      }
     }
     // 스네이크 드래프트 시작 → 방 상태 변경 delta 전송
     this.roomGateway.broadcastRoomDelta("update", roomId);
