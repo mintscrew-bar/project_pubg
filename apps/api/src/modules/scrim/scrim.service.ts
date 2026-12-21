@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -133,6 +134,9 @@ export function buildTeamPlayers(
       ),
   }));
 }
+
+/** 수기 결과 중복으로 보는 시간 — 같은 팀·같은 순위가 이 안에 또 오면 막는다 */
+const PROVISIONAL_DUPLICATE_MS = 2 * 60_000;
 
 @Injectable()
 export class ScrimService {
@@ -450,6 +454,22 @@ export class ScrimService {
 
     const rule = this.readPointRule(scrim.pointRule);
     await this.prisma.$transaction(async (tx) => {
+      // 같은 판 중복 막기 — 팀원 둘이 같은 판을 각자 올리면 점수가 두 번 더해진다.
+      // 같은 팀이 2분 안에 같은 순위로 또 올리면 이미 올라온 판으로 본다.
+      const duplicate = await tx.scrimRound.findFirst({
+        where: {
+          scrimId: scrim.id,
+          resultSource: PROVISIONAL_SOURCE,
+          createdAt: { gte: new Date(Date.now() - PROVISIONAL_DUPLICATE_MS) },
+          results: { some: { teamId, placement: dto.placement } },
+        },
+        select: { id: true },
+      });
+      if (duplicate) {
+        throw new ConflictException(
+          "이미 올라온 판 같습니다. 같은 순위 결과가 방금 올라왔어요. 잘못 올렸다면 매치 기록에서 지우고 다시 올려 주세요.",
+        );
+      }
       const last = await tx.scrimRound.aggregate({
         where: { scrimId: scrim.id },
         _max: { roundNumber: true },

@@ -29,6 +29,7 @@ describe("킬내기 수기 결과", () => {
       scrimRound: {
         aggregate: jest.fn().mockResolvedValue({ _max: { roundNumber: 3 } }),
         create: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         findUnique: jest.fn(),
         delete: jest.fn(),
       },
@@ -55,6 +56,22 @@ describe("킬내기 수기 결과", () => {
     expect(row).toMatchObject({ teamId: "t1", teamName: "A팀", points: 10 });
     // 끝난 시각이 없어야 목표 선착·동점 판정에서 빠진다
     expect(row.finishedAt).toBeUndefined();
+  });
+
+  it("같은 팀이 방금 같은 순위로 올린 판이 있으면 또 받지 않는다", async () => {
+    const { db, service } = makeDb();
+    db.scrimRound.findFirst.mockResolvedValueOnce({ id: "r-prev" });
+    await expect(
+      service.addProvisionalResult("p1", "room", {
+        placement: 3,
+        kills: 2,
+        deaths: 1,
+      }),
+    ).rejects.toThrow("이미 올라온 판");
+    expect(db.scrimRound.create).not.toHaveBeenCalled();
+    const where = db.scrimRound.findFirst.mock.calls[0][0].where;
+    expect(where.results.some).toEqual({ teamId: "t1", placement: 3 });
+    expect(where.resultSource).toBe("PROVISIONAL");
   });
 
   it("팀원은 다른 팀 결과를 적을 수 없다", async () => {

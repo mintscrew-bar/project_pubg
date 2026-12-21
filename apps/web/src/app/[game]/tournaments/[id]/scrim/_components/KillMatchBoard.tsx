@@ -154,7 +154,20 @@ type TeamView = {
   }[];
   chickens: number;
   reached: boolean;
+  /** PUBG 확인 전 수기 결과가 섞여 있다 */
+  hasProvisional: boolean;
 };
+
+/**
+ * 목표까지 남은 점수 글.
+ * 수기 점수로 목표를 넘었어도 PUBG 기록으로 확인되기 전에는 달성이 아니다 —
+ * 「목표까지 -3점」 대신 확인 대기로 보여 준다.
+ */
+function targetGapText(target: number, total: number, short = false) {
+  if (total < target) return `목표까지 ${target - total}점`;
+  // 순위표 오른쪽 칸은 좁아서 짧게
+  return short ? "PUBG 확인 대기" : "목표 넘음 · PUBG 확인 대기";
+}
 
 const TABS = ["현황", "팀원 기록", "매치 기록", "점수 추이"] as const;
 
@@ -255,6 +268,7 @@ export function KillMatchBoard({
         matches,
         chickens: matches.filter((m) => m.result.placement === 1).length,
         reached: !!row.targetReachedAt,
+        hasProvisional: matches.some((match) => match.provisional),
       };
     });
   }, [scrim.leaderboard, scrim.rounds, teams]);
@@ -490,7 +504,7 @@ function StatusSlide({
               <p className="mt-1 break-keep text-xs text-text-secondary sm:text-sm">
                 {[
                   target !== null && !lead.reached
-                    ? `목표까지 ${target - lead.row.totalPoints}점`
+                    ? targetGapText(target, lead.row.totalPoints)
                     : null,
                   `${lead.matches.length}매치`,
                   `${lead.row.totalKills}킬 ${lead.row.totalDeaths}사망`,
@@ -697,7 +711,7 @@ function StatusSlide({
                   {view.reached
                     ? "목표 달성"
                     : target !== null
-                      ? `목표까지 ${target - total}점`
+                      ? targetGapText(target, total, true)
                       : `${view.matches.length}매치`}
                 </small>
               </div>

@@ -198,6 +198,39 @@ function colorFor(
   );
 }
 
+/** PUBG 확인 전 수기 결과가 섞인 팀 id — 방송에서 점수 옆에 「수기」를 붙인다 */
+function provisionalTeamsOf(km: KillMatchSnapshot) {
+  const ids = new Set<string>();
+  for (const round of km.scrim?.rounds ?? []) {
+    if (round.resultSource !== "PROVISIONAL") continue;
+    for (const result of round.results)
+      if (result.teamId) ids.add(result.teamId);
+  }
+  return ids;
+}
+
+/**
+ * 목표 글 — 달성은 PUBG 기록으로 확인된 때만.
+ * 수기 점수로 넘었으면 「확인 대기」, 아니면 남은 점수.
+ */
+function targetText(row: ScrimLeaderboardRow, target: number) {
+  if (row.targetReachedAt) return "목표 달성";
+  if (row.totalPoints >= target) return "확인 대기";
+  return `목표까지 ${target - row.totalPoints}`;
+}
+
+/** 수기 점수 표시 — 점수 옆 작은 글자 */
+function ProvisionalMark() {
+  return (
+    <small
+      className="ml-1 inline-block rounded-[3px] bg-white/15 px-1 align-[3px] text-[10px] font-extrabold leading-[14px] text-[#D0D0D0]"
+      title="팀이 직접 적은 점수 — PUBG 기록이 오면 바뀝니다"
+    >
+      수기
+    </small>
+  );
+}
+
 /** 목표 점수 — 시간제(TIME)는 없다 */
 function targetOf(km: KillMatchSnapshot) {
   if (km.rule.winRule === "TIME") return null;
@@ -319,15 +352,12 @@ export function KillMatchHud({
   const myIndex = rows.findIndex((row) => row.teamId === km.viewerTeamId);
   const myRow = myIndex >= 0 ? rows[myIndex] : null;
   const leader = rows[0];
+  const provisional = provisionalTeamsOf(km);
 
   // 내 팀 칸 아래 한 줄 — 목표까지·1위와 차
   const gapLine = myRow
     ? [
-        target !== null
-          ? myRow.totalPoints >= target
-            ? "목표 달성"
-            : `목표까지 ${target - myRow.totalPoints}`
-          : null,
+        target !== null ? targetText(myRow, target) : null,
         myIndex === 0
           ? rows[1]
             ? `2위와 ${myRow.totalPoints - rows[1].totalPoints}점 차`
@@ -505,6 +535,10 @@ export function KillMatchHud({
                     {signed(delta)}
                   </span>
                 )}
+                {/* 비어 있는 증감 칸에 「수기」 — 점수 칸·팀 이름 칸을 줄이지 않는다 */}
+                {delta === undefined &&
+                  row.teamId &&
+                  provisional.has(row.teamId) && <ProvisionalMark />}
               </span>
               <span
                 className="text-right text-[19px] font-black"
@@ -541,6 +575,9 @@ export function KillMatchHud({
               <small className="ml-1 text-xs font-extrabold text-[#B4B4B4]">
                 PTS
               </small>
+              {myRow.teamId && provisional.has(myRow.teamId) && (
+                <ProvisionalMark />
+              )}
             </span>
           </div>
           <div
@@ -855,9 +892,7 @@ export function KillMatchBoardScene({
                     </b>
                     {target !== null && roomy && (
                       <small className="text-[15px] text-[#9A9A9A]">
-                        {row.totalPoints >= target
-                          ? "목표 달성"
-                          : `목표까지 ${target - row.totalPoints}`}
+                        {targetText(row, target)}
                       </small>
                     )}
                   </div>

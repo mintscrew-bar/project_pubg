@@ -132,6 +132,9 @@ export function killMatchMock(
     id: `km-round-${i}`,
     roundNumber: i + 1,
     status: "COMPLETED",
+    // 마지막 매치는 팀이 직접 올린 수기 결과 — PUBG 기록 대기 중(「수기」 표시 미리보기)
+    resultSource:
+      status === "IN_PROGRESS" && !br && i === 3 ? "PROVISIONAL" : "AUTO",
     results: [
       {
         teamId: `km-team-${r.team}`,
