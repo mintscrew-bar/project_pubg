@@ -17,6 +17,7 @@ import { summarizeCommendations } from "../reputation/commendation.service";
 import type { SeriesScore } from "../match/match-series.service";
 import { LiveDraftService } from "./live-draft.service";
 import { LiveGameService } from "./live-game.service";
+import { ScrimService } from "../scrim/scrim.service";
 import {
   hashBroadcastToken,
   broadcastStreamerWhere,
@@ -90,6 +91,8 @@ export class BroadcastService {
     @Optional() private readonly liveDraft?: LiveDraftService,
     // 롤 경기 중 실시간 — 스냅샷 복원
     @Optional() private readonly liveGame?: LiveGameService,
+    // 배그 킬내기 순위·기록 — 킬내기 방이면 스냅샷에 싣는다(단위 테스트는 안 넘겨도 된다)
+    @Optional() private readonly scrims?: ScrimService,
   ) {}
 
   /**
@@ -887,6 +890,11 @@ export class BroadcastService {
         autoBalanceRerollCount: true,
         broadcastFocusMatchId: true,
         broadcastFocusChangedAt: true,
+        // 배그 킬내기 오버레이 — 승부 방식·목표·진행시간
+        pubgGameMode: true,
+        killMatchWinRule: true,
+        killMatchTargetPoints: true,
+        killMatchDurationMinutes: true,
         host: {
           select: {
             username: true,
@@ -910,6 +918,8 @@ export class BroadcastService {
           where: { role: "PLAYER" },
           orderBy: { joinedAt: "asc" },
           select: {
+            // 킬내기 오버레이의 「내 팀」 — 링크 주인이 어느 팀인지
+            teamId: true,
             userId: true,
             isReady: true,
             isCaptain: true,
@@ -1047,6 +1057,36 @@ export class BroadcastService {
       // 관전 중인 롤 경기(데스크톱 앱) — 새로고침해도 경기 중 화면이 바로 복원되게
       liveGame: (await this.liveGame?.snapshotFor(roomId)) ?? null,
     };
+
+    // 배그 킬내기 — 장면 고르기와 상관없이 킬내기 화면(HUD·전체 현황·결과)으로 그린다.
+    // 링크 주인이 참가자면 그 사람 팀이 「내 팀」이다(스트리머마다 자기 팀 기준 화면).
+    if (room.pubgGameMode === "KILL_MATCH") {
+      const viewer = (room.participants ?? []).find(
+        (p: any) => p.userId === streamer.id,
+      );
+      return {
+        ...common,
+        killMatch: {
+          scrim: (await this.scrims?.getScrimByRoom(room.id)) ?? null,
+          rule: {
+            winRule: room.killMatchWinRule ?? "TARGET_OR_TIME",
+            targetPoints: room.killMatchTargetPoints ?? null,
+            durationMinutes: room.killMatchDurationMinutes ?? null,
+          },
+          viewerTeamId: viewer?.teamId ?? null,
+          // 팀원 명단(기록 전에도 4명 틀을 그린다) — 팀별 참가자
+          rosters: (room.teams ?? []).map((t: any) => ({
+            teamId: t.id,
+            members: (room.participants ?? [])
+              .filter((p: any) => p.teamId === t.id)
+              .map((p: any) => ({
+                userId: p.userId,
+                username: p.user?.username ?? null,
+              })),
+          })),
+        },
+      };
+    }
 
     if (effectiveScene === "side-swap") {
       const completed = await this.latestCompletedMatch(roomId);

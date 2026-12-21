@@ -128,6 +128,21 @@ export interface BroadcastSettings {
   announcementPresets: string[];
   /** 롤 밴픽 오버레이 — 앱이 챔피언 선택을 보내면 지금 장면 위로 밴픽 장면을 띄울지(끄면 조작 패널에서 직접) */
   draft: { autoShow: boolean };
+  /**
+   * 배그 킬내기 게임 위 HUD 자리.
+   * 배그 화면은 위 가운데(나침반)·오른쪽 위(킬 로그)·왼쪽 아래(팀원 체력)·오른쪽 아래(미니맵)를
+   * 쓰므로 비어 있는 왼쪽 가운데에 둔다. 화면 비율·HUD 크기 설정이 사람마다 달라 스트리머가 맞춘다.
+   */
+  killMatchHud: {
+    /** 붙는 쪽 */
+    side: "left" | "right";
+    /** 1080p 기준 위에서 떨어진 거리(px) 40 ~ 700 */
+    top: number;
+    /** 크기 배율 0.7 ~ 1.4 */
+    scale: number;
+    /** 내 팀 팀원 기록 칸 */
+    showMyTeam: boolean;
+  };
 }
 
 export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
@@ -171,6 +186,7 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   teamLabel: "team",
   announcementPresets: [],
   draft: { autoShow: true },
+  killMatchHud: { side: "left", top: 300, scale: 1, showMyTeam: true },
 };
 
 /** 넥서스 기본 진영 색 — 설정이 비었을 때 */
@@ -333,6 +349,18 @@ export function normalizeBroadcastSettings(raw: unknown): BroadcastSettings {
     draft: {
       autoShow: bool(asRecord(r.draft).autoShow, d.draft.autoShow),
     },
+    killMatchHud: (() => {
+      const hud = asRecord(r.killMatchHud);
+      return {
+        side: oneOf(hud.side, ["left", "right"] as const, d.killMatchHud.side),
+        top: Math.round(clampNumber(hud.top, 40, 700, d.killMatchHud.top)),
+        scale:
+          Math.round(
+            clampNumber(hud.scale, 0.7, 1.4, d.killMatchHud.scale) * 20,
+          ) / 20,
+        showMyTeam: bool(hud.showMyTeam, d.killMatchHud.showMyTeam),
+      };
+    })(),
   };
 }
 

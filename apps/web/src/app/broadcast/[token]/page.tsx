@@ -32,6 +32,14 @@ import {
 import { BroadcastAuctionLive } from "./_components/BroadcastAuctionLive";
 import { BroadcastSnakeDraftLive } from "./_components/BroadcastSnakeDraftLive";
 import { DraftScene } from "./_components/DraftScene";
+import {
+  KillMatchBoardScene,
+  KillMatchHud,
+  KillMatchResultScene,
+  killMatchViewOf,
+  type KillMatchSnapshot,
+} from "./_components/KillMatchScenes";
+import { DEFAULT_BROADCAST_SETTINGS } from "@nexus/types";
 import type { LiveDraftView, LiveGameView } from "@nexus/types";
 import { LiveGameHud } from "./_components/LiveGameHud";
 import { LIVE_STALE_MS, shouldShowLiveHud } from "./_live/live-game-rules";
@@ -476,7 +484,39 @@ export default function BroadcastPage() {
     return <div className="fixed inset-0 bg-transparent" />;
   }
 
-  const rpsActive = !!rpsLive?.state;
+  // 배그 킬내기 방 — 롤 장면 대신 킬내기 화면(HUD·전체 현황·결과)만 그린다
+  const killMatch = (snapshot.killMatch ?? null) as KillMatchSnapshot | null;
+  const killMatchView = killMatch
+    ? killMatchViewOf(killMatch, controlScene)
+    : null;
+  const killMatchTitle =
+    snapshot.settings?.title || snapshot.room?.name || "킬내기";
+  const killMatchNode = killMatch ? (
+    killMatchView === "hud" ? (
+      <KillMatchHud
+        km={killMatch}
+        teams={snapshot.teams ?? []}
+        look={
+          snapshot.settings?.killMatchHud ??
+          DEFAULT_BROADCAST_SETTINGS.killMatchHud
+        }
+      />
+    ) : killMatchView === "result" ? (
+      <KillMatchResultScene
+        km={killMatch}
+        teams={snapshot.teams ?? []}
+        title={killMatchTitle}
+      />
+    ) : (
+      <KillMatchBoardScene
+        km={killMatch}
+        teams={snapshot.teams ?? []}
+        title={killMatchTitle}
+      />
+    )
+  ) : null;
+
+  const rpsActive = !killMatch && !!rpsLive?.state;
   // 롤 밴픽 — 자동 전환(설정)이면 지금 장면 위로, 조작 패널에서 「밴픽」을 골랐으면 늘
   const draftActive =
     !rpsActive &&
@@ -494,7 +534,9 @@ export default function BroadcastPage() {
     !!liveGame &&
     // 5초 끊김은 위 타이머가 liveGame 을 비워 처리한다(그리는 중에 시계를 읽지 않게)
     shouldShowLiveHud(controlScene, true);
-  const sceneNode = rpsActive ? (
+  const sceneNode = killMatchNode ? (
+    killMatchNode
+  ) : rpsActive ? (
     <RpsBroadcastScene snapshot={snapshot} rps={rpsLive!} />
   ) : liveActive ? (
     <LiveGameHud game={liveGame!.view} receivedAt={liveGame!.receivedAt} />
@@ -540,8 +582,10 @@ export default function BroadcastPage() {
     <RoomScene snapshot={snapshot} />
   );
 
-  const sceneOverlay =
-    rpsActive ||
+  const sceneOverlay = killMatch ? (
+    // 킬내기는 하단바를 쓰지 않는다(HUD 가 게임 화면을 덜 가리게). 공지만 띄운다
+    <BroadcastAnnouncement text={snapshot?.broadcast?.announcement} />
+  ) : rpsActive ||
     draftActive ||
     liveActive ||
     snapshot?.broadcast?.lowerThirdVisible === false ||
@@ -551,11 +595,11 @@ export default function BroadcastPage() {
     displayScene === "result" ||
     displayScene === "side-swap" ||
     displayScene === "summary" ? null : (
-      <>
-        <LowerThird snapshot={snapshot} bg={bg} />
-        <BroadcastAnnouncement text={snapshot?.broadcast?.announcement} />
-      </>
-    );
+    <>
+      <LowerThird snapshot={snapshot} bg={bg} />
+      <BroadcastAnnouncement text={snapshot?.broadcast?.announcement} />
+    </>
+  );
   // 선수 카드는 장면과 상관없이 맨 위에 잠깐 올라온다
   const persistent = (
     <>
@@ -603,22 +647,41 @@ export default function BroadcastPage() {
         scene={sceneNode}
         persistent={persistent}
         transitionKey={
-          rpsActive
-            ? "rps"
-            : draftActive
-              ? "champ-select"
-              : liveActive
-                ? "live-game"
-                : broadcastSceneKey
+          killMatchView
+            ? `kill-match-${killMatchView}`
+            : rpsActive
+              ? "rps"
+              : draftActive
+                ? "champ-select"
+                : liveActive
+                  ? "live-game"
+                  : broadcastSceneKey
         }
         transition={
-          rpsActive
-            ? rpsTransition
-            : draftActive
-              ? draftTransition
-              : liveActive
-                ? liveTransition
-                : transition
+          killMatchView
+            ? {
+                label:
+                  killMatchView === "result"
+                    ? "FINAL RESULT"
+                    : killMatchView === "board"
+                      ? "STANDINGS"
+                      : "KILL MATCH",
+                subLabel:
+                  killMatchView === "result"
+                    ? "최종 결과"
+                    : killMatchView === "board"
+                      ? "현황"
+                      : "킬내기",
+                eyebrow: "PUBG KILL MATCH",
+                tone: "phase" as const,
+              }
+            : rpsActive
+              ? rpsTransition
+              : draftActive
+                ? draftTransition
+                : liveActive
+                  ? liveTransition
+                  : transition
         }
       />
     </>
