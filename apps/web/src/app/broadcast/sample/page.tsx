@@ -24,7 +24,8 @@ function SampleStage() {
       if (event.origin !== window.location.origin) return;
       if (event.data?.type !== MESSAGE_TYPE) return;
       setSettings(event.data.settings);
-      if (typeof event.data.sceneKey === "string") setSceneKey(event.data.sceneKey);
+      if (typeof event.data.sceneKey === "string")
+        setSceneKey(event.data.sceneKey);
     };
     window.addEventListener("message", onMessage);
     // 준비됐다고 알려 부모가 첫 설정을 보내게 한다
@@ -35,7 +36,10 @@ function SampleStage() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  return <PreviewStage sceneKey={sceneKey} bg="opaque" settings={settings} />;
+  // ?bg=transparent — 실제 오버레이처럼 배경 없이 그린다(방송 프로그램 투명 점검용).
+  // 방송 설정 화면 미리보기는 기본(불투명)으로 둔다.
+  const bg = params.get("bg") === "transparent" ? "transparent" : "opaque";
+  return <PreviewStage sceneKey={sceneKey} bg={bg} settings={settings} />;
 }
 
 export default function BroadcastSamplePage() {

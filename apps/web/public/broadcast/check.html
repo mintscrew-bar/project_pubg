@@ -13,7 +13,9 @@
       돌지 않아 「왜 안 나오는지」조차 볼 수 없다. 그래서 이 파일의 스크립트는 오래된 문법(ES5)만
       쓴다 — var, function, 문자열 이어 붙이기. 화살표 함수·템플릿 문자열을 넣지 않는다.
 
-      주소: /broadcast/check.html (브라우저 소스 1920×1080 권장)
+      주소: /broadcast/check.html (브라우저 소스 1920×1080)
+      2026-08 에 오버레이 배경이 검게 잡힌 적이 있다(4bff38b0) — 같은 일이 다시 생기는지
+      방송 프로그램 안에서 바로 보려는 것이 이 페이지의 주 목적이다.
     -->
     <style>
       html,
@@ -25,15 +27,19 @@
           "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
         color: #f5f5f5;
       }
-      /* 1920×1080 한 화면에 점검표(왼쪽)와 HUD 예시(오른쪽)가 함께 들어오게 나란히 둔다.
-         오래된 엔진도 읽도록 flex·grid 대신 float 를 쓴다. */
+      /* 실제 송출과 똑같이 그린다 — HUD 는 1920×1080 투명 iframe 을 화면 전체에 깔아
+         실제 자리(왼쪽 가운데)에 실제 크기로 나오고, 점검표는 HUD 와 안 겹치게 가운데 오른쪽에.
+         HUD 주변과 이 점검표 바깥으로 게임 화면이 비치면 투명 배경이 정상이다.
+         오래된 엔진도 읽도록 flex·grid 대신 position 을 쓴다. */
       .wrap {
-        float: left;
+        position: absolute;
+        left: 560px;
+        top: 150px;
         width: 760px;
-        margin: 40px 20px 40px 40px;
         padding: 28px 32px;
         background: rgba(12, 12, 14, 0.88);
         border-radius: 16px;
+        z-index: 1;
       }
       h1 {
         margin: 0 0 6px;
@@ -99,63 +105,47 @@
           opacity: 0.15;
         }
       }
-      .frame {
-        float: left;
-        margin-top: 40px;
-        width: 960px;
-      }
-      .frame p {
-        margin: 0 0 8px;
-        font-size: 18px;
-        color: #d4d4d4;
-        background: rgba(12, 12, 14, 0.88);
-        display: inline-block;
-        padding: 6px 12px;
-        border-radius: 8px;
-      }
-      /* 오버레이는 1920×1080 기준이라 그 크기로 띄우고 절반으로 줄여 보여 준다 */
-      .stage {
-        width: 960px;
-        height: 540px;
-        overflow: hidden;
-        border-radius: 12px;
-      }
-      iframe {
-        display: block;
+      /* 화면 전체에 까는 투명 HUD — 클릭은 통과시킨다 */
+      iframe.hud {
+        position: fixed;
+        left: 0;
+        top: 0;
         width: 1920px;
         height: 1080px;
         border: 0;
-        -webkit-transform: scale(0.5);
-        transform: scale(0.5);
-        -webkit-transform-origin: 0 0;
-        transform-origin: 0 0;
+        background: transparent;
+        pointer-events: none;
+      }
+      .note {
+        margin: 16px 0 0;
+        font-size: 18px;
+        line-height: 1.5;
+        color: #fde047;
       }
     </style>
   </head>
   <body>
     <div class="wrap">
       <h1>SQUADUP 오버레이 점검</h1>
-      <p class="sub">
-        이 글 뒤로 방송 화면이 비쳐 보이면 투명 배경도 정상입니다.
-      </p>
+      <p class="sub">브라우저 소스 크기 1920×1080 으로 넣어 주세요.</p>
       <div id="verdict" class="verdict bad">
         스크립트가 돌지 않습니다 — 이 브라우저에서는 오버레이를 쓸 수 없습니다.
       </div>
       <table id="rows"></table>
+      <p class="note">
+        ← 왼쪽에 킬내기 HUD 예시가 실제 자리·크기로 떠 있습니다. HUD 주변과 이
+        상자 바깥으로 <b>게임 화면이 보이면</b> 투명 배경 정상,
+        <b>검게(또는 하얗게) 덮이면</b>
+        투명이 안 되는 것입니다 — 그때는 캡처해서 보내 주세요.
+      </p>
       <p class="ua" id="ua"></p>
     </div>
-    <div class="frame">
-      <p>
-        아래 킬내기 HUD 예시(절반 크기)가 보이면 실제 오버레이도 나옵니다.<br />
-        비어 있거나 깨지면 캡처해서 보내 주세요.
-      </p>
-      <div class="stage">
-        <iframe
-          src="/broadcast/sample?scene=killHud"
-          title="킬내기 HUD 예시"
-        ></iframe>
-      </div>
-    </div>
+    <iframe
+      class="hud"
+      src="/broadcast/sample?scene=killHud&amp;bg=transparent"
+      title="킬내기 HUD 예시"
+      allowtransparency="true"
+    ></iframe>
     <script>
       (function () {
         var ua = navigator.userAgent || "";
@@ -184,10 +174,7 @@
           ["화살표 함수·클래스", syntax("var f = () => 1; class A {}")],
           ["옵셔널 체이닝 ?.", syntax("var a = null; a?.b")],
           ["널 병합 ??=", syntax("var a; a ??= 1")],
-          [
-            "Array.prototype.at",
-            typeof Array.prototype.at === "function",
-          ],
+          ["Array.prototype.at", typeof Array.prototype.at === "function"],
           ["structuredClone", typeof window.structuredClone === "function"],
           ["웹소켓", typeof window.WebSocket === "function"],
           ["CSS 변수", css("--x", "1")],
@@ -215,7 +202,7 @@
             '<tr><td class="k">' +
             checks[i][0] +
             "</td><td>" +
-            (checks[i][1] ? "지원" : "<b style=\"color:#fca5a5\">미지원</b>") +
+            (checks[i][1] ? "지원" : '<b style="color:#fca5a5">미지원</b>') +
             "</td></tr>";
         }
         document.getElementById("rows").innerHTML = rows;

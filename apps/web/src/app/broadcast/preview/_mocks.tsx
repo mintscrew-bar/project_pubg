@@ -1520,6 +1520,10 @@ export function PreviewStage({
           roomStatus={lobbyStatus}
           maxParticipants={16}
         />
+      ) : sceneKey.endsWith("Hud") && bg === "transparent" ? (
+        // 투명 미리보기 — 가짜 게임 배경 없이 HUD 만. 방송 프로그램 점검
+        // (/broadcast/check.html)에서 HUD 주변으로 실제 방송 화면이 비치는지 보는 데 쓴다.
+        <KillMatchHud km={km} teams={KILL_MATCH_MOCK_TEAMS} look={look} />
       ) : sceneKey.endsWith("Hud") ? (
         <div
           className="absolute inset-0"
