@@ -37,6 +37,7 @@ import {
 import {
   COLLECT_GRACE_AFTER_CUTOFF_MS,
   type KillMatchCollectionState,
+  killMatchAnchors,
   killMatchFinalizeAt,
   PROVISIONAL_SOURCE,
   TICK_MS,
@@ -280,15 +281,15 @@ export class ScrimService {
       collection = { roster, cursor: 0, pending: [], seen: [] };
       // 시작 전에 기존 경기 ID를 제외해 첫 집계가 과거 기록 탐색으로 밀리지 않게 한다.
       // 각 스쿼드의 네 계정은 같은 경기에 참가하므로 팀당 한 계정의 목록을 조회한다.
-      for (const teamId of new Set(roster.map((p) => p.teamId))) {
-        const anchor = roster.find((p) => p.teamId === teamId)!;
-        collection.seen.push(
-          ...(await this.pubgApi!.getPlayerMatchIds(
-            anchor.platform,
-            anchor.playerId,
-            false,
-          )),
+      // 10명씩 묶어 부르므로 25팀 방도 3콜이다(팀마다 1콜이면 예산 9를 넘겨 시작이 막혔다).
+      const anchors = killMatchAnchors(roster);
+      for (const platform of new Set(anchors.map((p) => p.platform))) {
+        const lists = await this.pubgApi!.getPlayersMatchIds(
+          platform,
+          anchors.filter((p) => p.platform === platform).map((p) => p.playerId),
+          false,
         );
+        for (const ids of lists.values()) collection.seen.push(...ids);
       }
       collection.seen = [...new Set(collection.seen)];
     }

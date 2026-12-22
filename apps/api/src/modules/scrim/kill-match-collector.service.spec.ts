@@ -1,7 +1,10 @@
 import {
   COLLECT_GRACE_AFTER_CUTOFF_MS,
   KillMatchCollectorService,
-  MAX_CALLS_PER_CYCLE,
+  INTERVAL_SLACK_MS,
+  LIST_CALLS_PER_TICK,
+  MAX_DETAILS_PER_ROOM,
+  listCallsFor,
   POST_CUTOFF_INTERVAL_MS,
   TICK_MS,
 } from "./kill-match-collector.service";
@@ -36,13 +39,9 @@ describe("시간제 킬내기 자동 집계", () => {
     };
     const db: any = {
       scrim: {
-        findFirst: jest.fn().mockResolvedValue(scrim),
-        // 사이클은 방을 고른 뒤 단계마다 다시 읽는다. 두 번째부터 null 을
-        // 돌려 한 단계만 돌게 한다 — 여러 콜은 아래 전용 테스트에서 본다.
-        findUnique: jest
-          .fn()
-          .mockResolvedValueOnce(scrim)
-          .mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([scrim]),
+        // 사이클은 방을 고른 뒤 단계(목록 → 상세)마다 다시 읽는다.
+        findUnique: jest.fn().mockResolvedValue(scrim),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn(),
       },
@@ -58,6 +57,8 @@ describe("시간제 킬내기 자동 집계", () => {
     db.$transaction = (fn: any) => fn(db);
     const api: any = {
       isEnabled: true,
+      // 새로 찾은 판은 없다 — 이미 쌓인 "match" 하나만 읽는다
+      getPlayersMatchIds: jest.fn().mockResolvedValue(new Map()),
       getMatch: jest.fn().mockResolvedValue({
         matchId: "match",
         createdAt,
@@ -237,7 +238,7 @@ describe("시간제 킬내기 자동 집계", () => {
       const { service, db } = fixture(startsAt.toISOString());
       await service.tick();
 
-      const where = db.scrim.findFirst.mock.calls[0][0].where;
+      const where = db.scrim.findMany.mock.calls[0][0].where;
       expect(where.cutoffAt.gt).toEqual(
         new Date(now.getTime() - COLLECT_GRACE_AFTER_CUTOFF_MS),
       );
@@ -261,7 +262,7 @@ describe("시간제 킬내기 자동 집계", () => {
       const { service, db } = fixture(startsAt.toISOString());
       await service.tick();
 
-      const or = db.scrim.findFirst.mock.calls[0][0].where.OR;
+      const or = db.scrim.findMany.mock.calls[0][0].where.OR;
       // 첫 갈래가 "아직 종료 전" — 주기 제한 없이 뽑힌다.
       expect(or[0]).toEqual({ cutoffAt: { gt: now } });
     } finally {
@@ -276,11 +277,11 @@ describe("시간제 킬내기 자동 집계", () => {
       const { service, db } = fixture(startsAt.toISOString());
       await service.tick();
 
-      const or = db.scrim.findFirst.mock.calls[0][0].where.OR;
+      const or = db.scrim.findMany.mock.calls[0][0].where.OR;
       // 종료 뒤에는 `lastCollectedAt` 이 느린 주기보다 오래됐을 때만 뽑힌다.
       const throttled = or.find((clause: any) => clause.lastCollectedAt?.lt);
       expect(throttled.lastCollectedAt.lt.getTime()).toBe(
-        now.getTime() - POST_CUTOFF_INTERVAL_MS,
+        now.getTime() - POST_CUTOFF_INTERVAL_MS + INTERVAL_SLACK_MS,
       );
       // 한 번도 조회 안 한 방은 기다리지 않는다.
       expect(or).toContainEqual({ lastCollectedAt: null });
@@ -320,7 +321,13 @@ describe("사이클당 여러 콜", () => {
     };
     const db: any = {
       scrim: {
-        findFirst: jest.fn().mockResolvedValue({ id: "s" }),
+        findMany: jest
+          .fn()
+          .mockImplementation(() =>
+            Promise.resolve([
+              { id: "s", collectorState: scrim.collectorState },
+            ]),
+          ),
         // 단계마다 다시 읽는다. 앞 단계가 쓴 상태를 그대로 물려준다.
         findUnique: jest.fn().mockImplementation(() => Promise.resolve(scrim)),
         updateMany: jest.fn().mockImplementation(({ data }: any) => {
@@ -344,7 +351,9 @@ describe("사이클당 여러 콜", () => {
     db.$transaction = (fn: any) => fn(db);
     const api: any = {
       isEnabled: true,
-      getPlayerMatchIds: jest.fn().mockResolvedValue(["m1", "m2"]),
+      getPlayersMatchIds: jest
+        .fn()
+        .mockResolvedValue(new Map([["a", ["m1", "m2"]]])),
       getMatch: jest.fn().mockImplementation((_p: string, id: string) =>
         Promise.resolve({
           matchId: id,
@@ -372,6 +381,7 @@ describe("사이클당 여러 콜", () => {
       } as any),
       db,
       api,
+      scrim,
     };
   }
 
@@ -379,62 +389,188 @@ describe("사이클당 여러 콜", () => {
     const { service, db, api } = burstFixture();
     await service.tick();
 
-    // 상한이 3콜이므로 목록 1 + 상세 2 다.
-    expect(api.getPlayerMatchIds).toHaveBeenCalledTimes(1);
+    expect(api.getPlayersMatchIds).toHaveBeenCalledTimes(1);
     expect(api.getMatch).toHaveBeenCalledTimes(2);
     expect(db.scrimRound.create).toHaveBeenCalledTimes(2);
   });
 
-  it("상한을 넘겨 호출하지 않는다", async () => {
-    const { service, api } = burstFixture();
-    api.getPlayerMatchIds.mockResolvedValue(["m1", "m2", "m3", "m4", "m5"]);
+  it("상세는 예산을 안 쓰므로 끝난 판이 여러 개여도 한 사이클에 다 읽는다", async () => {
+    const { service, api, db } = burstFixture();
+    api.getPlayersMatchIds.mockResolvedValue(
+      new Map([["a", ["m1", "m2", "m3", "m4", "m5"]]]),
+    );
     await service.tick();
 
-    const calls =
-      api.getPlayerMatchIds.mock.calls.length + api.getMatch.mock.calls.length;
-    expect(calls).toBe(MAX_CALLS_PER_CYCLE);
+    expect(api.getPlayersMatchIds).toHaveBeenCalledTimes(1);
+    expect(api.getMatch).toHaveBeenCalledTimes(5);
+    expect(db.scrimRound.create).toHaveBeenCalledTimes(5);
+  });
+
+  it("한 사이클에 읽는 상세는 상한까지만 — 나머지는 다음 사이클", async () => {
+    const { service, api } = burstFixture();
+    const many = Array.from(
+      { length: MAX_DETAILS_PER_ROOM + 3 },
+      (_, i) => `m${i}`,
+    );
+    api.getPlayersMatchIds.mockResolvedValue(new Map([["a", many]]));
+    await service.tick();
+
+    expect(api.getMatch).toHaveBeenCalledTimes(MAX_DETAILS_PER_ROOM);
+  });
+
+  it("상세가 늦는 판은 뒤로 돌리고 나머지 판을 이어서 읽는다", async () => {
+    const { service, api, db } = burstFixture();
+    const real = api.getMatch.getMockImplementation();
+    api.getMatch.mockImplementation((p: string, id: string) =>
+      id === "m1" ? Promise.resolve(null) : real(p, id),
+    );
+    await service.tick();
+
+    // m1 은 한 번만 두드리고, m2 는 기록된다
+    expect(api.getMatch).toHaveBeenCalledTimes(2);
+    expect(db.scrimRound.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("모든 팀 대표 계정을 한 번에 묶어 목록을 받는다", async () => {
+    const { service, api, scrim } = burstFixture();
+    // 팀 A(a~d) + 팀 B(e~h)
+    scrim.collectorState.roster = [
+      ...scrim.collectorState.roster,
+      ...["e", "f", "g", "h"].map((playerId) => ({
+        playerId,
+        teamId: "teamB",
+        teamName: "B",
+        platform: "STEAM",
+      })),
+    ];
+    await service.tick();
+
+    expect(api.getPlayersMatchIds).toHaveBeenCalledTimes(1);
+    expect(api.getPlayersMatchIds).toHaveBeenCalledWith("STEAM", ["a", "e"]);
+  });
+
+  it("같은 판이 두 팀 목록에 다 있어도 한 번만 읽는다", async () => {
+    const { service, api } = burstFixture();
+    api.getPlayersMatchIds.mockResolvedValue(
+      new Map([
+        ["a", ["m1"]],
+        ["e", ["m1"]],
+      ]),
+    );
+    await service.tick();
+    expect(api.getMatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("목록 조회가 실패해도 이미 쌓인 판은 읽는다", async () => {
+    const { service, api, scrim } = burstFixture();
+    scrim.collectorState.pending = [{ id: "m9", platform: "STEAM" }];
+    api.getPlayersMatchIds.mockRejectedValue(new Error("429"));
+    await service.tick();
+    expect(api.getMatch).toHaveBeenCalledWith("STEAM", "m9");
   });
 });
 
-/**
- * 주기와 사이클당 콜 수가 곧 예산 소비량이다.
- *
- * 예산은 앱 전체 9 req/분이고(`PubgRateLimiterService`, 무료 키 10 에서
- * 마진 1) 닉네임 조회 같은 사용자 대기 호출이 같은 예산을 쓴다. 주기를
- * 줄이거나 상한을 올리는 건 한 줄이면 되는데 그 비용이 코드에 드러나지
- * 않으므로, 산식을 여기 못박는다.
- */
+describe("여러 방을 한 사이클에", () => {
+  function roomsFixture(teamCounts: number[]) {
+    const startsAt = new Date("2026-09-08T01:00:00Z");
+    const scrims = teamCounts.map((teams, i) => ({
+      id: `s${i}`,
+      startsAt,
+      cutoffAt: new Date("2026-09-08T02:00:00Z"),
+      updatedAt: startsAt,
+      pointRule: KILL_MATCH_POINT_RULE,
+      collectorState: {
+        roster: Array.from({ length: teams }, (_, t) => ({
+          playerId: `p${i}-${t}`,
+          teamId: `t${i}-${t}`,
+          teamName: `T${t}`,
+          platform: "STEAM",
+        })),
+        cursor: 0,
+        pending: [],
+        seen: [],
+      },
+    }));
+    const db: any = {
+      scrim: {
+        findMany: jest.fn().mockResolvedValue(scrims),
+        findUnique: jest
+          .fn()
+          .mockImplementation(({ where }: any) =>
+            Promise.resolve(scrims.find((s) => s.id === where.id)),
+          ),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const api: any = {
+      isEnabled: true,
+      getPlayersMatchIds: jest.fn().mockResolvedValue(new Map()),
+      getMatch: jest.fn(),
+    };
+    const redis: any = {
+      acquireLock: jest.fn().mockResolvedValue("token"),
+      extendLock: jest.fn().mockResolvedValue(true),
+      releaseLock: jest.fn(),
+    };
+    const service = new KillMatchCollectorService(db, redis, api, {
+      get: () => undefined,
+    } as any);
+    return { service, db, api };
+  }
+
+  it("방 여러 개를 매분 모두 본다", async () => {
+    const { service, db, api } = roomsFixture([4, 3, 2]);
+    await service.tick();
+    expect(db.scrim.findMany.mock.calls[0][0].take).toBe(LIST_CALLS_PER_TICK);
+    expect(api.getPlayersMatchIds).toHaveBeenCalledTimes(3);
+  });
+
+  it("목록 예산을 넘는 방은 다음 사이클로 미룬다", async () => {
+    // 4팀 방 1콜 + 25팀 방 3콜 = 예산 4. 세 번째 방은 다음 사이클로.
+    // (10명씩 끊는 건 `getPlayersMatchIds` 안이라 목에서는 방마다 한 번으로 보인다)
+    const { service, api } = roomsFixture([4, 25, 4]);
+    await service.tick();
+    const rooms = api.getPlayersMatchIds.mock.calls.map(
+      (call: any[]) => call[1][0].split("-")[0],
+    );
+    expect(rooms).toEqual(["p0", "p1"]);
+  });
+
+  it("첫 방은 아무리 커도 본다 — 안 그러면 영영 차례가 안 온다", async () => {
+    const { service, api } = roomsFixture([50, 4]);
+    await service.tick();
+    expect(api.getPlayersMatchIds).toHaveBeenCalledTimes(1);
+    expect(api.getPlayersMatchIds.mock.calls[0][1]).toHaveLength(50);
+  });
+});
+
 describe("수집 주기와 전역 예산", () => {
   /** `PubgRateLimiterService` 의 기본값(PUBG_GLOBAL_RATE_MAX) */
   const BUDGET_PER_MIN = 9;
-  const perMinute = (calls: number, intervalMs: number) =>
-    (calls * 60_000) / intervalMs;
 
-  it("새 판이 없는 사이클은 목록 확인 한 번으로 끝난다", () => {
-    // 비용이 할 일에 따라 붙는다는 게 요점이다 — 노는 동안은 거의 안 쓴다.
-    const idle = perMinute(1, TICK_MS);
-    expect(idle).toBe(1);
-    expect(idle / BUDGET_PER_MIN).toBeLessThan(1 / 8);
+  it("팀 10개까지는 방 하나가 1분에 목록 1콜만 쓴다", () => {
+    const roster = (teams: number) =>
+      Array.from({ length: teams * 4 }, (_, i) => ({
+        teamId: `t${Math.floor(i / 4)}`,
+        platform: "STEAM",
+      }));
+    expect(listCallsFor(roster(4))).toBe(1);
+    expect(listCallsFor(roster(10))).toBe(1);
+    expect(listCallsFor(roster(11))).toBe(2);
+    expect(listCallsFor(roster(25))).toBe(3);
   });
 
-  it("판이 끝난 사이클에도 예산의 3분의 1을 넘지 않는다", () => {
-    // 1분 주기(사용자 결정 2026-12-21). 사용자 조회에 3분의 2가 남는다
-    const busy = perMinute(MAX_CALLS_PER_CYCLE, TICK_MS);
-    expect(busy).toBe(3);
-    expect(busy / BUDGET_PER_MIN).toBeLessThanOrEqual(1 / 3);
-  });
-
-  it("한 사이클에 목록과 상세를 같이 받을 수 있다", () => {
-    // 1콜이면 새 판 하나가 점수에 오르는 데 두 사이클이 든다.
-    // 목록 한 번 + 상세 두 건은 돼야 판이 몰려 끝나도 따라간다.
-    expect(MAX_CALLS_PER_CYCLE).toBeGreaterThanOrEqual(2);
+  it("방이 아무리 많아도 사용자 조회에 예산 절반 넘게 남긴다", () => {
+    // 상세(/matches)는 PUBG 한도에 안 잡힌다. 예산은 목록 콜 상한만 쓴다
+    expect(LIST_CALLS_PER_TICK / BUDGET_PER_MIN).toBeLessThan(1 / 2);
   });
 
   it("종료 뒤에도 진행 중과 같은 1분으로 본다 — 마지막 판이 우승을 가른다", () => {
-    // 사용자 결정 2026-12-21. 사이클이 방 하나만 보므로 예산은 진행 중과 같다
+    // 사용자 결정 2026-12-21
     expect(POST_CUTOFF_INTERVAL_MS).toBe(TICK_MS);
-    const after = perMinute(MAX_CALLS_PER_CYCLE, POST_CUTOFF_INTERVAL_MS);
-    expect(after / BUDGET_PER_MIN).toBeLessThanOrEqual(1 / 3);
+    // 오차가 없으면 59초 만에 돌아온 사이클이 걸러져 2분에 한 번이 된다
+    expect(INTERVAL_SLACK_MS).toBeGreaterThan(0);
+    expect(INTERVAL_SLACK_MS).toBeLessThan(TICK_MS / 2);
   });
 
   it("여유 시간은 마지막 한 판이 들어올 만큼 길다", () => {

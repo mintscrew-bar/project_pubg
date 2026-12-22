@@ -9,7 +9,7 @@ import {
 } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
-import { PubgApiService } from "../pubg/pubg-api.service";
+import { PLAYERS_PER_REQUEST, PubgApiService } from "../pubg/pubg-api.service";
 import { ConfigService } from "@nestjs/config";
 
 /**
@@ -20,17 +20,57 @@ import { ConfigService } from "@nestjs/config";
  * `acquireInteractive` 는 2초만 기다리고 429 를 낸다.
  *
  * 1분마다 본다(사용자 결정 2026-12-21 — 3분이면 판이 끝나고 점수가 오르기까지
- * 너무 오래 걸려 「안 가져온다」로 보였다). 한 사이클은 방 하나만 보므로 방이
- * 몇 개든 앱 전체 소비는 사이클 상한(3콜)/분 = 예산의 1/3 을 넘지 않는다.
+ * 너무 오래 걸려 「안 가져온다」로 보였다).
  *
- * 늦게 보는 것이 손해도 아니다 — 한 사이클에 못 받아도 다음 사이클에
- * 그때 진행 중이던 판과 그 사이 끝난 판을 **함께** 받는다. 목록 조회가
- * 매치 ID 를 통째로 돌려주므로 놓치는 게 아니라 묶여서 올 뿐이다.
- *
- * 비용은 할 일에 따라 붙는다. 새 판이 없으면 목록 확인 1콜로 끝나
- * 1 req/분(11%)이고, 판이 끝난 사이클에만 아래 상한까지 쓴다.
+ * 예산을 쓰는 건 **목록 조회뿐이다.** 매치 상세(/matches)는 PUBG 한도에 잡히지
+ * 않는다(`PubgApiService.getMatch`). 목록은 모든 팀을 10명씩 묶어 한 번에 받으므로
+ * 방 하나가 1분에 쓰는 예산은 `ceil(팀 수 / 10)` 콜 — 보통 1콜이다.
+ * 한 사이클이 여러 방을 보되 목록 콜 합이 `LIST_CALLS_PER_TICK` 을 넘지 않는다.
  */
 export const TICK_MS = 60_000;
+
+/**
+ * 한 사이클(1분)에 모든 방이 함께 쓰는 목록 조회 콜 상한.
+ *
+ * 9 중 4 — 닉네임 조회 같은 사용자 대기 호출에 절반 넘게(5) 남긴다.
+ * 방이 많아 한 사이클에 다 못 보면 가장 오래 안 본 방부터 다음 사이클에 본다.
+ */
+export const LIST_CALLS_PER_TICK = 4;
+
+/**
+ * 한 방에서 한 사이클에 읽는 매치 상세 상한.
+ *
+ * 상세는 예산을 쓰지 않지만, 한 사이클이 너무 길어지면 다음 사이클과 겹치고
+ * 락(5분)을 넘길 수 있다. 1분 사이 한 방에서 끝나는 판은 많아야 팀 수만큼이라
+ * 넉넉히 잡는다. 남은 것은 다음 사이클에 이어 읽는다.
+ */
+export const MAX_DETAILS_PER_ROOM = 12;
+
+/**
+ * 팀마다 대표 계정 하나.
+ *
+ * 정식 팀은 네 계정이 같은 판에 있어야 세므로 한 계정의 목록만 봐도 그 팀의 판을
+ * 모두 찾는다. 시험 팀(봇을 채운 팀)도 사람 계정이 모두 같은 판에 있어야 한다.
+ */
+export function killMatchAnchors<T extends { teamId: string }>(
+  roster: T[],
+): T[] {
+  return [...new Set(roster.map((p) => p.teamId))].map((teamId) =>
+    roster.find((p) => p.teamId === teamId)!,
+  );
+}
+
+/** 이 방의 목록 조회 한 번에 드는 예산(플랫폼마다 10명씩 끊는다). */
+export function listCallsFor(roster: { teamId: string; platform: string }[]) {
+  const anchors = killMatchAnchors(roster);
+  let calls = 0;
+  for (const platform of new Set(anchors.map((p) => p.platform)))
+    calls += Math.ceil(
+      anchors.filter((p) => p.platform === platform).length /
+        PLAYERS_PER_REQUEST,
+    );
+  return calls;
+}
 
 /**
  * 팀이 판 끝나자마자 직접 적은 수기(임시) 결과의 `ScrimRound.resultSource`.
@@ -48,18 +88,13 @@ export const PROVISIONAL_SOURCE = "PROVISIONAL";
 export const POST_CUTOFF_INTERVAL_MS = TICK_MS;
 
 /**
- * 한 사이클에 허용하는 PUBG 호출 수.
+ * 「마지막 조회로부터 주기가 지났나」를 볼 때 봐주는 오차.
  *
- * 한 콜만 하면 새 판 하나를 점수에 올리는 데 두 사이클이 든다 — 목록에서
- * ID 를 찾고(1콜), 다음 사이클에 상세를 읽는다(1콜). 5분 주기면 10분이
- * 걸리고, 그 사이 판이 더 끝났으면 한 판씩 차례를 기다린다.
- *
- * 몇 콜을 묶어 쓰면 목록 한 번 + 상세 두 건까지 한 자리에서 끝난다.
- * 3콜 / 3분이면 1 req/분 — 예산의 11% 이고, 그마저 판이 끝난 사이클에만
- * 든다. 몰아 쓰는 순간에도 전역 리미터가 창을 지키므로 사용자 조회를
- * 밀어내지 않는다.
+ * 사이클은 정확히 60초 간격이 아니고, `lastCollectedAt` 은 사이클 시작보다 조금
+ * 늦게 찍힌다. 오차 없이 비교하면 59.5초 < 60초로 걸러져 종료된 방이 **2분에
+ * 한 번**만 보였다.
  */
-export const MAX_CALLS_PER_CYCLE = 3;
+export const INTERVAL_SLACK_MS = 15_000;
 
 /**
  * 종료 시각이 지난 뒤에도 수집을 이어가는 시간.
@@ -114,6 +149,7 @@ export interface KillMatchCollectionState {
     /** 이 계정을 등록한 유저 — 개인 기록을 유저와 잇는다. 예전에 시작한 방에는 없다 */
     userId?: string;
   }[];
+  /** 예전에 한 팀씩 돌아가며 볼 때 쓰던 위치. 지금은 모든 팀을 한 번에 봐서 안 쓴다 */
   cursor: number;
   /** 팀장이 「마지막 판 끝남」을 누른 시각 (teamId → ISO). 종료 뒤에만 받는다 */
   finished?: Record<string, string>;
@@ -144,9 +180,9 @@ export class KillMatchCollectorService {
     if (!token) return;
     try {
       const now = new Date();
-      // 이번 사이클에 볼 방을 하나 고른다. 고르는 조건이 주기를 정하고,
-      // 아래 반복이 그 방에 쓸 수 있는 콜 수를 정한다.
-      const target = await this.prisma.scrim.findFirst({
+      // 이번 사이클에 볼 방들 — 가장 오래 안 본 방부터. 방마다 목록 1콜 이상이라
+      // 상한만큼만 뽑는다.
+      const targets = await this.prisma.scrim.findMany({
         where: {
           status: "IN_PROGRESS",
           // 종료 + 여유 시간이 지난 방은 더 보지 않는다. 그 뒤로는 새로 들어올
@@ -162,7 +198,9 @@ export class KillMatchCollectorService {
             { lastCollectedAt: null },
             {
               lastCollectedAt: {
-                lt: new Date(now.getTime() - POST_CUTOFF_INTERVAL_MS),
+                lt: new Date(
+                  now.getTime() - POST_CUTOFF_INTERVAL_MS + INTERVAL_SLACK_MS,
+                ),
               },
             },
           ],
@@ -171,15 +209,21 @@ export class KillMatchCollectorService {
           { lastCollectedAt: { sort: "asc", nulls: "first" } },
           { createdAt: "asc" },
         ],
-        select: { id: true },
+        select: { id: true, collectorState: true },
+        take: LIST_CALLS_PER_TICK,
       });
-      if (!target) return;
 
-      // 한 사이클에 목록 한 번 + 상세 몇 건까지 이어서 처리한다.
-      // 한 콜만 하면 새 판 하나가 점수에 오르는 데 두 사이클이 든다.
-      for (let call = 0; call < MAX_CALLS_PER_CYCLE; call++) {
-        const more = await this.collectStep(target.id, key, token);
-        if (!more) break;
+      let budget = LIST_CALLS_PER_TICK;
+      for (const [index, target] of targets.entries()) {
+        const state =
+          target.collectorState as unknown as KillMatchCollectionState | null;
+        const cost = state ? listCallsFor(state.roster) : 0;
+        // 예산이 모자라면 이번 사이클은 여기까지. 이 방이 가장 오래 안 본 방으로
+        // 남아 다음 사이클 맨 앞에 온다. 첫 방은 크더라도(40팀 넘게) 본다 — 안 그러면
+        // 그 방은 영영 차례가 안 온다.
+        if (index > 0 && cost > budget) break;
+        budget -= cost;
+        if (!(await this.collectRoom(target.id, key, token))) break;
       }
     } catch (error) {
       this.logger.warn((error as Error).message);
@@ -189,62 +233,109 @@ export class KillMatchCollectorService {
   }
 
   /**
-   * PUBG 호출 한 건 — 목록 조회 **또는** 상세 조회 하나.
+   * 방 하나를 본다 — 목록 한 번으로 새 판을 찾고, 읽을 판을 이어서 다 읽는다.
+   *
+   * @returns 락을 지켰는지. false 면 이번 사이클을 멈춘다
+   */
+  private async collectRoom(
+    scrimId: string,
+    key: string,
+    token: string,
+  ): Promise<boolean> {
+    const pending = await this.listStep(scrimId, key, token);
+    if (pending === null) return false;
+    // 실패한 판은 뒤로 돌리므로, 처음 쌓인 개수만큼만 시도해 같은 판을
+    // 한 사이클에 두 번 두드리지 않는다.
+    const attempts = Math.min(MAX_DETAILS_PER_ROOM, pending);
+    for (let i = 0; i < attempts; i++) {
+      const result = await this.detailStep(scrimId, key, token);
+      if (result === "lost") return false;
+      if (result === "empty") break;
+    }
+    return true;
+  }
+
+  /**
+   * 목록 조회 — 모든 팀 대표 계정의 최근 판을 묶어서 한 번에 받는다.
+   *
+   * 예전에는 1분에 한 팀씩 돌아가며 봐서 4팀이면 우리 팀 판이 잡히는 데 최대 4분이
+   * 걸렸다. 이제 10팀까지는 1콜로 모든 팀을 매분 본다.
+   *
+   * @returns 읽을 판 수. 락을 잃었으면 null
+   */
+  private async listStep(
+    scrimId: string,
+    key: string,
+    token: string,
+  ): Promise<number | null> {
+    const scrim = await this.prisma.scrim.findUnique({
+      where: { id: scrimId },
+    });
+    if (!scrim?.startsAt || !scrim.cutoffAt || !scrim.collectorState) return 0;
+    const state = scrim.collectorState as unknown as KillMatchCollectionState;
+    const anchors = killMatchAnchors(state.roster);
+    // 전원이 테스트 봇인 방은 조회할 계정이 없다 — 수집할 것도 없다.
+    if (anchors.length === 0) return 0;
+    let error: string | null = null;
+    try {
+      const known = new Set([...state.seen, ...state.pending.map((p) => p.id)]);
+      for (const platform of new Set(anchors.map((p) => p.platform))) {
+        const lists = await this.api.getPlayersMatchIds(
+          platform,
+          anchors.filter((p) => p.platform === platform).map((p) => p.playerId),
+        );
+        for (const ids of lists.values())
+          for (const id of ids) {
+            if (known.has(id)) continue;
+            known.add(id);
+            state.pending.push({ id, platform });
+          }
+      }
+    } catch (e) {
+      // 목록을 못 받아도 이미 쌓인 판은 읽는다.
+      error = "경기 조회가 지연되어 자동 재시도 중입니다.";
+      this.logger.warn(`킬내기 목록 ${scrim.id}: ${(e as Error).message}`);
+    }
+    if (!(await this.redis.extendLock(key, token, 300_000))) return null;
+    await this.prisma.scrim.updateMany({
+      where: {
+        id: scrim.id,
+        status: "IN_PROGRESS",
+        updatedAt: scrim.updatedAt,
+      },
+      data: {
+        collectorState: state as unknown as Prisma.InputJsonValue,
+        lastCollectedAt: new Date(),
+        collectionError: error,
+      },
+    });
+    return state.pending.length;
+  }
+
+  /**
+   * 상세 조회 한 건 — 읽을 판 맨 앞 하나를 점수로 올린다.
    *
    * 매번 스크림을 다시 읽는다. 같은 사이클에서 이어 돌 때 앞 단계가 이미
    * `updatedAt` 을 바꿔 놓기 때문에, 들고 있던 값으로 낙관적 잠금을 걸면
    * 두 번째 단계가 제 손으로 쓴 변경에 막힌다.
    *
-   * @returns 이번 사이클에 더 할 일이 남았는지
+   * @returns done 처리함 · retry 지연이라 뒤로 돌림 · empty 읽을 판 없음 · lost 락 잃음
    */
-  private async collectStep(
+  private async detailStep(
     scrimId: string,
     key: string,
     token: string,
-  ): Promise<boolean> {
+  ): Promise<"done" | "retry" | "empty" | "lost"> {
     const scrim = await this.prisma.scrim.findUnique({
       where: { id: scrimId },
     });
     if (!scrim?.startsAt || !scrim.cutoffAt || !scrim.collectorState)
-      return false;
+      return "empty";
     // 아래 트랜잭션 안(콜백)에서는 null 검사가 이어지지 않아 값으로 잡아 둔다
     const cutoffMs = scrim.cutoffAt.getTime();
     const state = scrim.collectorState as unknown as KillMatchCollectionState;
+    if (!state.pending.length) return "empty";
     try {
-      if (!state.pending.length) {
-        const anchors = [...new Set(state.roster.map((p) => p.teamId))].map(
-          (teamId) => state.roster.find((p) => p.teamId === teamId)!,
-        );
-        // 전원이 테스트 봇인 방은 조회할 계정이 없다 — 수집할 것도 없다.
-        if (anchors.length === 0) return false;
-        const account = anchors[state.cursor % anchors.length];
-        const ids = await this.api.getPlayerMatchIds(
-          account.platform,
-          account.playerId,
-        );
-        state.cursor = (state.cursor + 1) % anchors.length;
-        state.pending = [...new Set(ids)]
-          .filter((id) => !state.seen.includes(id))
-          .map((id) => ({ id, platform: account.platform }));
-
-        if (!(await this.redis.extendLock(key, token, 300_000))) return false;
-        await this.prisma.scrim.updateMany({
-          where: {
-            id: scrim.id,
-            status: "IN_PROGRESS",
-            updatedAt: scrim.updatedAt,
-          },
-          data: {
-            collectorState: state as unknown as Prisma.InputJsonValue,
-            lastCollectedAt: new Date(),
-            collectionError: null,
-          },
-        });
-        // 새로 찾은 경기가 있으면 이어서 상세를 읽는다. 없으면 이번 사이클은
-        // 여기서 끝 — 더 물어봐야 같은 답이다.
-        return state.pending.length > 0;
-      }
-
       const candidate = state.pending[0];
       const detail = await this.api.getMatch(candidate.platform, candidate.id);
       if (!detail)
@@ -341,7 +432,7 @@ export class KillMatchCollectorService {
           });
         }
       }
-      if (!(await this.redis.extendLock(key, token, 300_000))) return false;
+      if (!(await this.redis.extendLock(key, token, 300_000))) return "lost";
       await this.prisma.$transaction(async (tx) => {
         // 완료/삭제된 세션에 늦게 돌아온 API 응답을 쓰지 않는다.
         const active = await tx.scrim.updateMany({
@@ -439,27 +530,26 @@ export class KillMatchCollectorService {
           },
         });
       });
-      // 남은 경기가 있으면 같은 사이클에서 이어 읽는다.
-      return state.pending.length > 1;
+      return "done";
     } catch (error) {
       // 한 경기의 지연이 나머지 경기 조회를 막지 않도록 뒤로 보낸다.
       if (state.pending.length > 1) state.pending.push(state.pending.shift()!);
       this.logger.warn(`킬내기 수집 ${scrim.id}: ${(error as Error).message}`);
-      if (await this.redis.extendLock(key, token, 300_000))
-        await this.prisma.scrim.updateMany({
-          where: {
-            id: scrim.id,
-            status: "IN_PROGRESS",
-            updatedAt: scrim.updatedAt,
-          },
-          data: {
-            collectorState: state as unknown as Prisma.InputJsonValue,
-            lastCollectedAt: new Date(),
-            collectionError: "경기 조회가 지연되어 자동 재시도 중입니다.",
-          },
-        });
-      // 지연은 다음 사이클에 다시 본다. 같은 자리에서 계속 두드리지 않는다.
-      return false;
+      if (!(await this.redis.extendLock(key, token, 300_000))) return "lost";
+      await this.prisma.scrim.updateMany({
+        where: {
+          id: scrim.id,
+          status: "IN_PROGRESS",
+          updatedAt: scrim.updatedAt,
+        },
+        data: {
+          collectorState: state as unknown as Prisma.InputJsonValue,
+          lastCollectedAt: new Date(),
+          collectionError: "경기 조회가 지연되어 자동 재시도 중입니다.",
+        },
+      });
+      // 같은 판은 다음 사이클에 다시 본다. 남은 다른 판은 이어서 읽는다.
+      return "retry";
     }
   }
 }

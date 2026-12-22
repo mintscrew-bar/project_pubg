@@ -19,6 +19,9 @@ const SHARD_PATH: Record<PubgPlatform, string> = {
   KAKAO: "kakao",
 };
 
+/** `/players?filter[playerIds]=` 한 번에 넣을 수 있는 계정 수 (PUBG 문서 기준 10). */
+export const PLAYERS_PER_REQUEST = 10;
+
 /**
  * 닉네임 → 계정 조회 결과를 캐시하는 시간.
  *
@@ -196,6 +199,48 @@ export class PubgApiService {
   }
 
   /**
+   * 여러 계정의 최근 매치 목록을 묶어서 받는다.
+   *
+   * PUBG `/players?filter[playerIds]=` 는 한 번에 최대 10명까지 받는다. 10명씩
+   * 끊어 부르므로 예산은 `ceil(계정 수 / 10)` 콜만 쓴다 — 팀마다 한 콜씩 돌던
+   * 예전 방식(팀 수만큼 콜)보다 훨씬 적다. 2026-12-22 실측: 10명 묶음도 1콜.
+   *
+   * 찾지 못한 계정은 결과에서 빠진다(빈 목록으로 넣지 않는다).
+   *
+   * @returns 계정 ID → 최근 매치 ID 목록
+   */
+  async getPlayersMatchIds(
+    platform: PubgPlatform,
+    playerIds: string[],
+    background = true,
+  ): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    const unique = [...new Set(playerIds)];
+    for (let i = 0; i < unique.length; i += PLAYERS_PER_REQUEST) {
+      const chunk = unique.slice(i, i + PLAYERS_PER_REQUEST);
+      const url =
+        `${API_BASE}/${SHARD_PATH[platform]}/players` +
+        `?filter[playerIds]=${chunk.map(encodeURIComponent).join(",")}`;
+      const body = await this.request<{
+        data?: {
+          id: string;
+          relationships?: { matches?: { data?: { id: string }[] } };
+        }[];
+      }>(url, { allowNotFound: true, background });
+      if (!body?.data)
+        throw new ServiceUnavailableException(
+          "참가자의 경기 목록을 받지 못했습니다.",
+        );
+      for (const player of body.data)
+        result.set(
+          player.id,
+          (player.relationships?.matches?.data ?? []).map((m) => m.id),
+        );
+    }
+    return result;
+  }
+
+  /**
    * 현재 시즌의 공식 랭크.
    *
    * 시즌 조회 1콜 + 랭크 조회 1콜이라 캐시가 없으면 프로필 한 번에 2콜을 쓴다.
@@ -355,6 +400,11 @@ export class PubgApiService {
   /**
    * 매치 상세. 한 건에 전 팀·전원의 순위와 킬이 들어 있어 인원수와 무관하게 1콜이다.
    * 응답 구조는 실측으로 확인했다(Task 2).
+   *
+   * **호출 한도에 잡히지 않는다.** PUBG 문서(Rate Limits)에 「/matches 와 텔레메트리
+   * 요청은 API 키 한도에 포함되지 않는다」고 되어 있고, 2026-12-22 실측에서도
+   * 응답에 남은 한도 헤더가 없었다. 그래서 전역 예산을 거치지 않는다 —
+   * 끝난 판이 여러 개여도 한 번에 다 읽고, 닉네임 조회 예산을 뺏지 않는다.
    */
   async getMatch(
     platform: PubgPlatform,
@@ -363,7 +413,7 @@ export class PubgApiService {
     const url = `${API_BASE}/${SHARD_PATH[platform]}/matches/${encodeURIComponent(matchId)}`;
     const body = await this.request<PubgMatchResponse>(url, {
       allowNotFound: true,
-      background: true,
+      unmetered: true,
     });
     if (!body?.data) return null;
     return parseMatch(body);
@@ -371,7 +421,12 @@ export class PubgApiService {
 
   private async request<T>(
     url: string,
-    options: { allowNotFound?: boolean; background?: boolean } = {},
+    options: {
+      allowNotFound?: boolean;
+      background?: boolean;
+      /** 호출 한도에 잡히지 않는 경로(/matches) — 전역 예산을 쓰지 않는다 */
+      unmetered?: boolean;
+    } = {},
   ): Promise<T | null> {
     if (!this.apiKey) {
       throw new ServiceUnavailableException(
@@ -379,7 +434,9 @@ export class PubgApiService {
       );
     }
 
-    if (options.background) {
+    if (options.unmetered) {
+      // 예산을 쓰지 않는다
+    } else if (options.background) {
       const ok = await this.rateLimiter.acquireWaiting();
       if (!ok) {
         this.logger.warn(`PUBG 예산 대기 초과로 요청 포기: ${url}`);
