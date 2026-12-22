@@ -144,8 +144,23 @@ export function isSelectablePubgGameMode(mode: PubgGameMode): boolean {
 export function isValidPubgRoomSize(
   maxParticipants: number,
   mode: PubgGameMode,
+  killMatchWinRule?: string | null,
 ): boolean {
-  return MODE_DEFINITIONS[mode].roomSizes.includes(maxParticipants);
+  return pubgRoomSizes(mode, killMatchWinRule).includes(maxParticipants);
+}
+
+/**
+ * 고를 수 있는 정원.
+ *
+ * 벽킬내기(협동 킬내기)는 상대가 없어 한 스쿼드(4명)로도 연다 — 4~16명(1~4스쿼드).
+ */
+export function pubgRoomSizes(
+  mode: PubgGameMode,
+  killMatchWinRule?: string | null,
+): readonly number[] {
+  if (mode === "KILL_MATCH" && killMatchWinRule === "COOP")
+    return [4, 8, 12, 16];
+  return MODE_DEFINITIONS[mode].roomSizes;
 }
 
 /**
@@ -172,7 +187,6 @@ export function stripPubgTitlePrefix(title: string): string {
   return title.replace(pattern, "");
 }
 
-
 /** 팀 인원·팀 수를 정하는 데 필요한 방 정보 */
 export interface RoomTeamShape {
   /** 없으면 기본 게임으로 본다 — 게임 축이 생기기 전 데이터가 남아 있다. */
@@ -198,7 +212,8 @@ export function teamSizeForRoom(room: RoomTeamShape): number {
  */
 export function teamCountForRoom(room: RoomTeamShape): number {
   return Math.floor(
-    (room.maxParticipants ?? 0) / GAMES[room.gameTitle ?? DEFAULT_GAME].teamSize,
+    (room.maxParticipants ?? 0) /
+      GAMES[room.gameTitle ?? DEFAULT_GAME].teamSize,
   );
 }
 
@@ -239,10 +254,7 @@ export function isSplitSquadTeam(room: RoomTeamShape): boolean {
  */
 export function squadCountForRoom(room: RoomTeamShape): number {
   if (room.gameTitle !== "PUBG") return 1;
-  return Math.max(
-    1,
-    Math.ceil(teamSizeForRoom(room) / GAMES.PUBG.teamSize),
-  );
+  return Math.max(1, Math.ceil(teamSizeForRoom(room) / GAMES.PUBG.teamSize));
 }
 
 /**

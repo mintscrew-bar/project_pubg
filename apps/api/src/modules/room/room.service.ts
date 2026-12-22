@@ -37,8 +37,12 @@ import {
   isSelectablePubgGameMode,
   isValidPubgRoomSize,
   DEFAULT_PUBG_GAME_MODE,
+  KILL_MATCH_WIN_RULES,
 } from "@nexus/types";
-import type { GameTitle as GameTitleValue } from "@nexus/types";
+import type {
+  GameTitle as GameTitleValue,
+  KillMatchWinRule,
+} from "@nexus/types";
 import { roomDisplayName } from "../../common/utils/room-title.util";
 import { StreamerService } from "../streamer/streamer.service";
 import { RedisService } from "../redis/redis.service";
@@ -68,7 +72,7 @@ const MAX_SCHEDULE_DAYS_AHEAD = 14;
 
 export interface CreateRoomDto {
   killMatchDurationMinutes?: number;
-  killMatchWinRule?: "TARGET_OR_TIME" | "TIME" | "TARGET";
+  killMatchWinRule?: KillMatchWinRule;
   killMatchTargetPoints?: number;
   battleRoyaleRounds?: number;
   name: string;
@@ -1154,7 +1158,9 @@ export class RoomService {
           `${modeDef.label}는 지금 열 수 없는 경기 모드입니다.`,
         );
       }
-      if (!isValidPubgRoomSize(dto.maxParticipants, mode)) {
+      if (
+        !isValidPubgRoomSize(dto.maxParticipants, mode, dto.killMatchWinRule)
+      ) {
         throw new BadRequestException(
           `${modeDef.label} 정원은 ${modeDef.roomSizes.join(", ")}명 중에서 골라주세요.`,
         );
@@ -2677,10 +2683,20 @@ export class RoomService {
       }
     }
     if (updates.killMatchWinRule !== undefined) {
-      if (
-        !["TARGET_OR_TIME", "TIME", "TARGET"].includes(updates.killMatchWinRule)
-      )
+      if (!KILL_MATCH_WIN_RULES.includes(updates.killMatchWinRule))
         throw new BadRequestException("킬내기 승부 방식이 올바르지 않습니다.");
+      // 벽킬내기에서만 되는 정원(4명)으로 겨루는 방식으로 바꾸면 팀이 하나뿐이 된다
+      if (
+        room.pubgGameMode === "KILL_MATCH" &&
+        !isValidPubgRoomSize(
+          updates.maxParticipants ?? room.maxParticipants,
+          "KILL_MATCH",
+          updates.killMatchWinRule,
+        )
+      )
+        throw new BadRequestException(
+          "이 승부 방식은 2스쿼드(8명) 이상에서만 고를 수 있습니다. 정원을 먼저 늘려 주세요.",
+        );
       data.killMatchWinRule = updates.killMatchWinRule;
     }
 
@@ -2697,7 +2713,13 @@ export class RoomService {
         const mode = (room.pubgGameMode ??
           DEFAULT_PUBG_GAME_MODE) as PubgGameMode;
         const modeDef = getPubgGameMode(mode);
-        if (!isValidPubgRoomSize(updates.maxParticipants, mode)) {
+        if (
+          !isValidPubgRoomSize(
+            updates.maxParticipants,
+            mode,
+            updates.killMatchWinRule ?? room.killMatchWinRule,
+          )
+        ) {
           throw new BadRequestException(
             `${modeDef.label} 정원은 ${modeDef.roomSizes.join(", ")}명 중에서 골라주세요.`,
           );
@@ -3919,9 +3941,14 @@ export class RoomService {
           ),
         );
       }
+      // 벽킬내기(협동)는 상대가 없어 한 스쿼드로도 시작한다
+      const minTeams =
+        room.pubgGameMode === "KILL_MATCH" && room.killMatchWinRule === "COOP"
+          ? 1
+          : 2;
       if (
         new Set(room.participants.map((participant) => participant.teamId))
-          .size < 2
+          .size < minTeams
       ) {
         throw new BadRequestException(
           startBlocked("TEAMS", "최소 두 팀에 플레이어가 있어야 합니다."),

@@ -1,8 +1,11 @@
 import { Type } from "class-transformer";
+import { KeepRaw } from "../../../common/keep-raw.decorator";
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsInt,
+  IsObject,
   IsNumber,
   IsOptional,
   Max,
@@ -29,6 +32,22 @@ export class PointRuleDto {
   @Min(0)
   @Max(1000)
   killPoints: number;
+
+  /** 맵별 치킨 점수(PUBG mapName → 점수) — 벽킬내기 「사녹 +10」. 값 범위는 서비스의 isValidPointRule 이 본다 */
+  @IsOptional()
+  @IsObject()
+  chickenPointsByMap?: Record<string, number>;
+
+  /** 사람별 사망 감점(유저 ID → 점수) — 벽킬내기 밸런스 −3/−2/−1 */
+  @IsOptional()
+  @IsObject()
+  deathPointsByUser?: Record<string, number>;
+
+  /** 개인 생존 10명 안에서 죽으면 감점 없음 */
+  @KeepRaw()
+  @IsOptional()
+  @IsBoolean()
+  top10SurvivorNoDeathPenalty?: boolean;
 }
 
 export class CreateScrimDto {

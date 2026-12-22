@@ -65,7 +65,7 @@ describe("UpdateRoomDto", () => {
     ["이름이 비어 있음", { name: "" }],
     ["팀 모드가 열거값이 아님", { teamMode: "RANDOM" }],
     ["정원이 문자열 '10' (암묵 변환 방지)", { maxParticipants: "10" }],
-    ["정원 5", { maxParticipants: 5 }],
+    ["정원 3", { maxParticipants: 3 }],
     ["정원 101", { maxParticipants: 101 }],
     ["allowSpectators 가 문자열 'false'", { allowSpectators: "false" }],
     ["경매 포인트 범위 밖", { startingPoints: 50 }],

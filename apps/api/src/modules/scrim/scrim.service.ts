@@ -19,6 +19,9 @@ import {
   isValidPointRule,
   sortScrimLeaderboard,
   findTargetReach,
+  findCoopTargetReach,
+  killMatchIsCoop,
+  needsDetailedPoints,
   killMatchUsesTarget,
   KILL_MATCH_TARGET_ONLY_CAP_MINUTES,
   type PubgPointRule,
@@ -85,16 +88,22 @@ export function buildTeamPlayers(
     knocks: number;
     damage: number;
     died: boolean;
+    /** 탑텐 면제로 감점하지 않은 사망(벽킬내기). 없으면 감점 대상 */
+    deathExempt?: boolean;
   }[],
   users: { id: string; username: string; avatar: string | null }[],
   rule: PubgPointRule,
 ): { teamId: string; players: ScrimPlayerTotal[] }[] {
   const userById = new Map(users.map((user) => [user.id, user]));
-  const byTeam = new Map<string, Map<string, ScrimPlayerTotal>>();
+  const byTeam = new Map<
+    string,
+    Map<string, ScrimPlayerTotal & { deathPenalty: number }>
+  >();
   for (const result of results) {
     if (!result.teamId) continue;
     const team =
-      byTeam.get(result.teamId) ?? new Map<string, ScrimPlayerTotal>();
+      byTeam.get(result.teamId) ??
+      new Map<string, ScrimPlayerTotal & { deathPenalty: number }>();
     byTeam.set(result.teamId, team);
     const user = result.userId ? userById.get(result.userId) : undefined;
     const total = team.get(result.playerId) ?? {
@@ -110,6 +119,7 @@ export function buildTeamPlayers(
       damage: 0,
       deaths: 0,
       points: 0,
+      deathPenalty: 0,
     };
     total.rounds += 1;
     total.kills += result.kills;
@@ -117,17 +127,21 @@ export function buildTeamPlayers(
     total.knocks += result.knocks;
     total.damage += result.damage;
     if (result.died) total.deaths += 1;
+    // 감점은 사람별 값(벽킬내기 −3/−2/−1)이 있으면 그걸로, 탑텐 면제 사망은 0
+    if (result.died && !result.deathExempt)
+      total.deathPenalty +=
+        (result.userId ? rule.deathPointsByUser?.[result.userId] : undefined) ??
+        rule.deathPoints ??
+        0;
     team.set(result.playerId, total);
   }
   return [...byTeam.entries()].map(([teamId, players]) => ({
     teamId,
     players: [...players.values()]
-      .map((player) => ({
+      .map(({ deathPenalty, ...player }) => ({
         ...player,
         damage: Math.round(player.damage),
-        points:
-          player.kills * rule.killPoints +
-          player.deaths * (rule.deathPoints ?? 0),
+        points: player.kills * rule.killPoints + deathPenalty,
       }))
       .sort(
         (a, b) =>
@@ -194,7 +208,11 @@ export class ScrimService {
     if (room.scrim) {
       throw new BadRequestException("이미 스크림이 시작된 방입니다.");
     }
-    if (room.teams.length < 2) {
+    // 벽킬내기(협동)는 상대가 없어 한 스쿼드로도 연다
+    const coop =
+      room.pubgGameMode === "KILL_MATCH" &&
+      killMatchIsCoop(room.killMatchWinRule);
+    if (room.teams.length < (coop ? 1 : 2)) {
       throw new BadRequestException(
         "팀 편성을 먼저 끝내야 스크림을 시작할 수 있습니다.",
       );
@@ -215,7 +233,10 @@ export class ScrimService {
     // 킬내기와 배틀로얄은 점수 규칙이 아예 다르다(킬내기는 사망이 감점).
     const pointRule =
       dto.pointRule ??
-      defaultPointRuleForMode(room.pubgGameMode ?? "BATTLE_ROYALE");
+      defaultPointRuleForMode(
+        room.pubgGameMode ?? "BATTLE_ROYALE",
+        room.killMatchWinRule,
+      );
     if (!isValidPointRule(pointRule)) {
       throw new BadRequestException("포인트 규칙표가 올바르지 않습니다.");
     }
@@ -245,7 +266,10 @@ export class ScrimService {
           },
         },
       });
-      if (teams.length < 2 || teams.some((team) => team.members.length !== 4)) {
+      if (
+        teams.length < (coop ? 1 : 2) ||
+        teams.some((team) => team.members.length !== 4)
+      ) {
         throw new BadRequestException(
           "모든 팀을 4인 스쿼드로 편성한 뒤 시작해주세요.",
         );
@@ -352,6 +376,13 @@ export class ScrimService {
       select: { id: true, name: true, color: true },
       orderBy: { createdAt: "asc" },
     });
+    const room = await this.prisma.room.findUnique({
+      where: { id: roomId },
+      select: { killMatchWinRule: true, pubgGameMode: true },
+    });
+    const coop =
+      room?.pubgGameMode === "KILL_MATCH" &&
+      killMatchIsCoop(room.killMatchWinRule);
 
     const pointRule = this.readPointRule(scrim.pointRule);
     const playerResults = scrim.rounds.flatMap((round) => round.playerResults);
@@ -377,8 +408,10 @@ export class ScrimService {
       collectorState: undefined,
       pointRule: this.readPointRule(scrim.pointRule),
       leaderboard: this.buildLeaderboard(scrim, teams),
-      // 목표에 먼저 닿은 팀 (목표 규칙이고 누군가 닿았을 때만)
-      targetWinner: this.findTargetWinner(scrim),
+      // 목표에 먼저 닿은 팀 (목표 규칙이고 누군가 닿았을 때만).
+      // 벽킬내기는 팀끼리 겨루지 않으므로 이긴 팀이 없다 — 대신 아래 coop 이 성공/실패를 말한다.
+      targetWinner: coop ? null : this.findTargetWinner(scrim),
+      coop: coop ? this.coopState(scrim) : null,
       // 시작 전에는 누가 준비했는지가 화면의 전부다.
       ready:
         scrim.status === ScrimStatus.PENDING
@@ -1095,6 +1128,16 @@ export class ScrimService {
     if (!isValidPointRule(rule)) {
       throw new BadRequestException("포인트 규칙표가 올바르지 않습니다.");
     }
+    // 벽킬내기 점수(사람별 감점·탑텐 면제·맵별 치킨)는 판 전체 기록이 있어야 다시 계산된다.
+    // 저장된 팀 합계만으로 다시 매기면 틀린 점수가 되므로 진행 중 변경을 막는다.
+    if (
+      needsDetailedPoints(rule) ||
+      needsDetailedPoints(this.readPointRule(scrim.pointRule))
+    ) {
+      throw new BadRequestException(
+        "벽킬내기 점수표는 시작한 뒤에 바꿀 수 없습니다.",
+      );
+    }
 
     const results = await this.prisma.scrimTeamResult.findMany({
       where: { round: { scrimId: scrim.id } },
@@ -1209,6 +1252,49 @@ export class ScrimService {
       teamName:
         results.find((r) => r.teamId === first[0])?.teamName ?? "삭제된 팀",
       reachedAt: new Date(first[1]).toISOString(),
+    };
+  }
+
+  /**
+   * 벽킬내기 — 모든 스쿼드 합산과 성공/실패.
+   *
+   * 합계에는 수기 결과도 들어가지만(화면에 바로 보이게), 성공 판정은 PUBG 기록으로만 한다 —
+   * 수기 결과는 끝난 시각(finishedAt)이 없어 `findCoopTargetReach` 가 건너뛴다.
+   * 확정(COMPLETED) 때까지 목표에 못 닿았으면 실패(벌칙).
+   */
+  private coopState(scrim: {
+    status: ScrimStatus;
+    targetPoints?: number | null;
+    rounds: {
+      resultSource?: string | null;
+      results: {
+        teamId: string | null;
+        points: number;
+        kills: number;
+        deaths: number;
+        finishedAt?: Date | null;
+      }[];
+    }[];
+  }) {
+    const results = scrim.rounds.flatMap((round) => round.results);
+    const reachedAt = scrim.targetPoints
+      ? findCoopTargetReach(
+          results.map((r) => ({ ...r, finishedAt: r.finishedAt ?? null })),
+          scrim.targetPoints,
+        )
+      : null;
+    return {
+      totalPoints: results.reduce((sum, r) => sum + r.points, 0),
+      totalKills: results.reduce((sum, r) => sum + r.kills, 0),
+      totalDeaths: results.reduce((sum, r) => sum + r.deaths, 0),
+      targetPoints: scrim.targetPoints ?? null,
+      reachedAt: reachedAt !== null ? new Date(reachedAt).toISOString() : null,
+      outcome:
+        reachedAt !== null
+          ? ("SUCCESS" as const)
+          : scrim.status === ScrimStatus.COMPLETED
+            ? ("FAIL" as const)
+            : ("PENDING" as const),
     };
   }
 

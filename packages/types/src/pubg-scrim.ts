@@ -26,6 +26,22 @@ export interface PubgPointRule {
    * 사망을 세면 순위 점수와 같은 말을 두 번 하는 셈이 된다.
    */
   deathPoints?: number;
+  /**
+   * 맵별 치킨(1위) 점수. PUBG `mapName`(예: 사녹 `Savage_Main`) → 점수.
+   * 표에 있는 맵이면 `placementPoints[0]` 대신 이 값을 쓴다. 벽킬내기의 「사녹 +10, 나머지 +12」.
+   */
+  chickenPointsByMap?: Record<string, number>;
+  /**
+   * 사람별 사망 감점 (유저 ID → 점수, 음수). 없는 사람은 `deathPoints`.
+   * 벽킬내기의 밸런스 규칙 — 잘하는 사람일수록 죽으면 더 깎인다(−3/−2/−1).
+   */
+  deathPointsByUser?: Record<string, number>;
+  /**
+   * 개인 생존 10명 안에 든 뒤 죽으면 감점 없음(「탑텐 다이 시 −0」).
+   * 스쿼드 순위가 아니라 **개인**이 살아남은 인원 기준이다 — 죽은 순간 판에 살아 있던
+   * 사람(본인 포함)이 10명 이하였으면 감점하지 않는다.
+   */
+  top10SurvivorNoDeathPenalty?: boolean;
 }
 
 /**
@@ -56,6 +72,84 @@ export const KILL_MATCH_POINT_RULE: PubgPointRule = {
   killPoints: 1,
   deathPoints: -3,
 };
+
+/** PUBG 매치 `mapName` 중 사녹 */
+export const PUBG_SANHOK_MAP = "Savage_Main";
+
+/**
+ * 벽킬내기(협동 킬내기) 규칙.
+ *
+ * 상대 팀 없이 모든 스쿼드가 한편이 되어 점수를 합산하고, 제한시간 안에 목표에 닿으면 성공.
+ * 킬 +1, 사망 −1(사람별로 −2·−3 조정), 치킨 사녹 +10·나머지 +12,
+ * 개인 생존 10명 안에서 죽으면 감점 없음(2026-12-22 사용자 규칙).
+ */
+export const COOP_KILL_MATCH_POINT_RULE: PubgPointRule = {
+  placementPoints: [12],
+  killPoints: 1,
+  deathPoints: -1,
+  chickenPointsByMap: { [PUBG_SANHOK_MAP]: 10 },
+  top10SurvivorNoDeathPenalty: true,
+};
+
+/** 탑텐 감점 면제 기준 — 죽은 순간 살아 있던 사람 수(본인 포함) */
+export const TOP10_SURVIVOR_COUNT = 10;
+
+/**
+ * 한 판에서 한 팀이 얻는 포인트 — 사람별 감점·맵별 치킨·탑텐 면제까지 따지는 판.
+ *
+ * `calculateScrimPoints` 는 팀 사망 수에 한 값을 곱하지만, 벽킬내기는 누가 죽었는지와
+ * 언제 죽었는지가 점수를 바꾼다. 그래서 팀원 기록과 판 전체 생존 시간이 필요하다.
+ *
+ * @param everyoneSurvivedSec 그 판 **모든** 참가자의 생존 시간(초) — 탑텐 판정에 쓴다
+ * @returns 점수와 감점된 사망 수(화면의 D 칸·기록용)
+ */
+export function calculateDetailedMatchPoints(input: {
+  placement: number;
+  kills: number;
+  mapName: string;
+  players: { userId?: string | null; died: boolean; survivedSec: number }[];
+  everyoneSurvivedSec: number[];
+  rule: PubgPointRule;
+}): { points: number; penalizedDeaths: number } {
+  const { rule } = input;
+  const chicken =
+    input.placement === 1 &&
+    rule.chickenPointsByMap?.[input.mapName] !== undefined
+      ? rule.chickenPointsByMap[input.mapName]
+      : input.placement >= 1
+        ? (rule.placementPoints[input.placement - 1] ?? 0)
+        : 0;
+  let deathPoints = 0;
+  let penalizedDeaths = 0;
+  for (const player of input.players) {
+    if (!player.died) continue;
+    if (rule.top10SurvivorNoDeathPenalty) {
+      // 죽은 순간(생존 시간 = t) 살아 있던 사람 = 생존 시간이 t 이상인 사람(본인 포함)
+      const aliveAtDeath = input.everyoneSurvivedSec.filter(
+        (sec) => sec >= player.survivedSec,
+      ).length;
+      if (aliveAtDeath <= TOP10_SURVIVOR_COUNT) continue;
+    }
+    penalizedDeaths += 1;
+    deathPoints +=
+      (player.userId ? rule.deathPointsByUser?.[player.userId] : undefined) ??
+      rule.deathPoints ??
+      0;
+  }
+  return {
+    points: chicken + input.kills * rule.killPoints + deathPoints,
+    penalizedDeaths,
+  };
+}
+
+/** 이 규칙이 팀원 기록까지 봐야 하는지 — 아니면 예전 `calculateScrimPoints` 로 충분하다 */
+export function needsDetailedPoints(rule: PubgPointRule): boolean {
+  return (
+    !!rule.top10SurvivorNoDeathPenalty ||
+    !!rule.chickenPointsByMap ||
+    !!rule.deathPointsByUser
+  );
+}
 
 export interface PubgPointRulePreset {
   key: string;
@@ -126,7 +220,10 @@ export function calculateScrimPoints(
 /** 이 모드에 어울리는 기본 포인트 규칙 */
 export function defaultPointRuleForMode(
   mode: "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH",
+  winRule?: KillMatchWinRule,
 ): PubgPointRule {
+  if (mode === "KILL_MATCH" && winRule === "COOP")
+    return COOP_KILL_MATCH_POINT_RULE;
   return mode === "KILL_MATCH"
     ? KILL_MATCH_POINT_RULE
     : DEFAULT_PUBG_POINT_RULE;
@@ -159,12 +256,29 @@ export function isValidPointRule(rule: unknown): rule is PubgPointRule {
     return false;
   }
   // 사망 점수는 감점이라 음수를 허용한다. 없으면 0으로 본다.
-  if (candidate.deathPoints === undefined) return true;
-  return (
-    Number.isFinite(candidate.deathPoints) &&
-    candidate.deathPoints >= -1000 &&
-    candidate.deathPoints <= 1000
-  );
+  const score = (value: unknown) =>
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= -1000 &&
+    value <= 1000;
+  if (candidate.deathPoints !== undefined && !score(candidate.deathPoints))
+    return false;
+  // 맵별 치킨·사람별 감점 표 — 크기와 값 범위만 본다
+  const table = (value: unknown) =>
+    value === undefined ||
+    (!!value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Object.keys(value).length <= 200 &&
+      Object.values(value).every(score));
+  if (!table(candidate.chickenPointsByMap)) return false;
+  if (!table(candidate.deathPointsByUser)) return false;
+  if (
+    candidate.top10SurvivorNoDeathPenalty !== undefined &&
+    typeof candidate.top10SurvivorNoDeathPenalty !== "boolean"
+  )
+    return false;
+  return true;
 }
 
 export interface ScrimLeaderboardRow {
@@ -257,12 +371,13 @@ export function sortScrimLeaderboard(
  * - TIME: 제한시간이 끝났을 때 점수가 높은 팀
  * - TARGET: 목표 선착만. 수집을 끝없이 돌릴 수는 없어 6시간 상한을 둔다
  */
-export type KillMatchWinRule = "TARGET_OR_TIME" | "TIME" | "TARGET";
+export type KillMatchWinRule = "TARGET_OR_TIME" | "TIME" | "TARGET" | "COOP";
 
 export const KILL_MATCH_WIN_RULES: readonly KillMatchWinRule[] = [
   "TARGET_OR_TIME",
   "TIME",
   "TARGET",
+  "COOP",
 ] as const;
 
 export const KILL_MATCH_WIN_RULE_LABELS: Record<
@@ -283,7 +398,49 @@ export const KILL_MATCH_WIN_RULE_LABELS: Record<
     description:
       "목표 점수를 먼저 채운 팀이 이깁니다. 시간 제한은 없습니다(최대 6시간).",
   },
+  COOP: {
+    label: "벽킬내기 (협동)",
+    description:
+      "상대 팀 없이 모두 한편입니다. 모든 스쿼드 점수를 합쳐 제한시간 안에 목표를 채우면 성공, 못 채우면 실패(벌칙)입니다.",
+  },
 };
+
+/**
+ * 벽킬내기 안내 — 게임 안에서 지키는 규칙이라 자동 판정하지 않고 화면에 띄운다.
+ * (2026-12-22 사용자 규칙)
+ */
+export const COOP_KILL_MATCH_NOTES: readonly string[] = [
+  "핫플레이스에만 내려서 시작 (에란겔 밀베·학교, 사녹 부트캠프 등)",
+  "1판당 블루칩 1회 사용 가능",
+  "대도시룰 없음",
+  "부계정 가능 — 쓸 계정을 시작 전 대표 계정으로 등록",
+] as const;
+
+/** 협동(벽킬내기)인지 — 팀끼리 겨루지 않고 점수를 합친다 */
+export function killMatchIsCoop(rule: KillMatchWinRule | null | undefined) {
+  return rule === "COOP";
+}
+
+/**
+ * 벽킬내기 — 모든 팀 점수를 합쳐 목표에 처음 닿은 시각.
+ *
+ * 팀마다 따로 보는 `findTargetReach` 와 같은 방식(판이 끝난 시각 순으로 쌓기)이되
+ * 전원을 한 팀으로 본다. 못 닿았으면 null.
+ */
+export function findCoopTargetReach(
+  results: {
+    teamId: string | null;
+    points: number;
+    finishedAt: Date | string | null;
+  }[],
+  targetPoints: number,
+): number | null {
+  const reach = findTargetReach(
+    results.map((result) => ({ ...result, teamId: result.teamId && "ALL" })),
+    targetPoints,
+  );
+  return reach.get("ALL") ?? null;
+}
 
 export const KILL_MATCH_TARGET_MIN = 1;
 export const KILL_MATCH_TARGET_MAX = 300;

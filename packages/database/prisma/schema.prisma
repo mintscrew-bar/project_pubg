@@ -1861,6 +1861,8 @@ enum KillMatchWinRule {
   TIME
   /// 목표 점수를 먼저 채운 팀 승리 (제한시간 없음 — 수집 상한으로 6시간)
   TARGET
+  /// 벽킬내기(협동) — 상대 없이 모든 스쿼드 점수를 합쳐 제한시간 안에 목표 달성 시 성공
+  COOP
 }
 
 enum PubgGameMode {
@@ -2222,6 +2224,8 @@ model ScrimPlayerResult {
   damage      Float      @default(0)
   /// 이 판에서 죽었는지. 킬내기는 사망이 감점이다
   died        Boolean    @default(false)
+  /// 죽었지만 감점하지 않은 사망 — 벽킬내기 「개인 생존 10명 안에서 죽으면 −0」
+  deathExempt Boolean    @default(false)
   survivedSec Int        @default(0)
   createdAt   DateTime   @default(now())
   round       ScrimRound @relation(fields: [roundId], references: [id], onDelete: Cascade)

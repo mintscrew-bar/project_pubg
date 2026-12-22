@@ -2,7 +2,12 @@ import { Injectable, Logger } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import { Prisma, PubgPlatform } from "@nexus/database";
 import {
+  calculateDetailedMatchPoints,
+  needsDetailedPoints,
+  TOP10_SURVIVOR_COUNT,
   findTargetReach,
+  findCoopTargetReach,
+  killMatchIsCoop,
   calculateScrimPoints,
   defaultPointRuleForMode,
   isValidPointRule,
@@ -328,6 +333,7 @@ export class KillMatchCollectorService {
   ): Promise<"done" | "retry" | "empty" | "lost"> {
     const scrim = await this.prisma.scrim.findUnique({
       where: { id: scrimId },
+      include: { room: { select: { killMatchWinRule: true } } },
     });
     if (!scrim?.startsAt || !scrim.cutoffAt || !scrim.collectorState)
       return "empty";
@@ -373,6 +379,17 @@ export class KillMatchCollectorService {
         const rule = isValidPointRule(scrim.pointRule)
           ? scrim.pointRule
           : defaultPointRuleForMode("KILL_MATCH");
+        // 벽킬내기처럼 누가·언제 죽었는지가 점수를 바꾸는 규칙은 판 전체 생존 시간이 필요하다
+        const detailed = needsDetailedPoints(rule);
+        const everyoneSurvivedSec = detail.teams.flatMap((t) =>
+          (t.players ?? []).map((player) => player.survivedSec),
+        );
+        // 탑텐 면제 — 죽은 순간 판에 살아 있던 사람(본인 포함)이 10명 이하
+        const deathExempt = (player: { died: boolean; survivedSec: number }) =>
+          !!rule.top10SurvivorNoDeathPenalty &&
+          player.died &&
+          everyoneSurvivedSec.filter((sec) => sec >= player.survivedSec)
+            .length <= TOP10_SURVIVOR_COUNT;
         for (const teamId of new Set(state.roster.map((p) => p.teamId))) {
           const members = state.roster.filter((p) => p.teamId === teamId);
           // 수집 명단에서 봇을 빼서 네 명이 안 되는 팀 = 봇을 채운 시험 팀
@@ -413,16 +430,32 @@ export class KillMatchCollectorService {
               knocks: player.knocks,
               damage: player.damage,
               died: player.died,
+              deathExempt: deathExempt(player),
               survivedSec: player.survivedSec,
             });
           }
+          const userIdOf = (playerId: string) =>
+            members.find((p) => p.playerId === playerId)?.userId ?? null;
           rows.push({
             teamId,
             teamName: members[0].teamName,
             placement: team.placement,
             kills,
             deaths,
-            points: calculateScrimPoints(team.placement, kills, rule, deaths),
+            points: detailed
+              ? calculateDetailedMatchPoints({
+                  placement: team.placement,
+                  kills,
+                  mapName: detail.mapName,
+                  players: ours.map((player) => ({
+                    userId: userIdOf(player.playerId),
+                    died: player.died,
+                    survivedSec: player.survivedSec,
+                  })),
+                  everyoneSurvivedSec,
+                  rule,
+                }).points
+              : calculateScrimPoints(team.placement, kills, rule, deaths),
             // 이 팀이 판을 끝낸 시각 = 시작 + 가장 오래 산 팀원.
             // 목표 선착에서 「누가 먼저 닿았나」를 이 값으로 가른다.
             finishedAt: new Date(
@@ -506,8 +539,12 @@ export class KillMatchCollectorService {
                 where: { round: { scrimId: scrim.id } },
                 select: { teamId: true, points: true, finishedAt: true },
               });
-              const reach = findTargetReach(all, scrim.targetPoints);
-              const earliest = Math.min(...reach.values());
+              // 벽킬내기(협동)는 팀끼리 겨루지 않고 모든 팀 점수를 합쳐 목표에 닿는다
+              const earliest = killMatchIsCoop(scrim.room?.killMatchWinRule)
+                ? (findCoopTargetReach(all, scrim.targetPoints) ?? Infinity)
+                : Math.min(
+                    ...findTargetReach(all, scrim.targetPoints).values(),
+                  );
               if (Number.isFinite(earliest) && earliest < cutoffMs) {
                 await tx.scrim.update({
                   where: { id: scrim.id },

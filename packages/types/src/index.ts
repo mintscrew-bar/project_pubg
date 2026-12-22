@@ -282,6 +282,7 @@ export {
   allPubgGameModes,
   isSelectablePubgGameMode,
   isValidPubgRoomSize,
+  pubgRoomSizes,
   pubgRoomTitle,
   stripPubgTitlePrefix,
   teamSizeForRoom,
@@ -317,6 +318,14 @@ export {
   killMatchUsesTarget,
   killMatchUsesTime,
   findTargetReach,
+  COOP_KILL_MATCH_POINT_RULE,
+  COOP_KILL_MATCH_NOTES,
+  PUBG_SANHOK_MAP,
+  TOP10_SURVIVOR_COUNT,
+  calculateDetailedMatchPoints,
+  needsDetailedPoints,
+  killMatchIsCoop,
+  findCoopTargetReach,
 } from "./pubg-scrim";
 
 export type {

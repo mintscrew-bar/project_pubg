@@ -51,7 +51,8 @@ export class UpdateRoomDto {
   @IsOptional()
   @IsInt()
   // 실제 정원표 검증은 서비스가 게임·모드별로 한다. 여기서는 범위만 막는다.
-  @Min(6, { message: "최소 6명 이상이어야 합니다." })
+  // 가장 작은 방은 배그 벽킬내기 한 스쿼드(4명).
+  @Min(4, { message: "최소 4명 이상이어야 합니다." })
   @Max(100, { message: "정원이 너무 많습니다." })
   maxParticipants?: number;
 
