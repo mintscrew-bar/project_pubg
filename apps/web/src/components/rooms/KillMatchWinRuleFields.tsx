@@ -33,37 +33,80 @@ export function isValidKillMatchTarget(value: string): boolean {
   );
 }
 
-/** 킬·치킨 점수 칸 — 문자열 그대로. 비우면 승부 방식 기본값 */
+/**
+ * 킬·치킨 점수 칸 — 문자열 그대로(칸을 비우는 순간 0이 되지 않게).
+ * 방장이 만들 때 승부 방식 기본값이 숫자로 채워져 있고, 고쳐 쓰면 그 값이 저장된다.
+ */
 export type KillMatchScoreInputs = {
   kill: string;
   chicken: string;
   sanhok: string;
 };
 
-export const EMPTY_KILL_MATCH_SCORES: KillMatchScoreInputs = {
-  kill: "",
-  chicken: "",
-  sanhok: "",
-};
+/** 승부 방식 기본 점수를 칸에 넣을 글자로 */
+export function killMatchDefaultScoreInputs(
+  rule: KillMatchWinRule,
+): KillMatchScoreInputs {
+  const d = killMatchScoreDefaults(rule);
+  return {
+    kill: String(d.killPoints),
+    chicken: String(d.chickenPoints),
+    sanhok: String(d.sanhokChickenPoints),
+  };
+}
 
-/** 저장된 방 값(null = 기본값) → 입력 칸 */
+/** 목표 점수 기본값 — 벽킬내기는 모두 합산이라 크게(130), 겨루기는 20 */
+export function killMatchDefaultTarget(rule: KillMatchWinRule): string {
+  return rule === "COOP" ? "130" : "20";
+}
+
+/**
+ * 승부 방식을 바꿀 때 — 손대지 않은 칸(이전 방식 기본값 그대로)만 새 방식 기본값으로.
+ * 방장이 고쳐 쓴 값은 지킨다. 정원 4명을 골라 벽킬내기로 자동 전환될 때도 쓴다.
+ */
+export function swapKillMatchDefaults(
+  before: KillMatchWinRule,
+  after: KillMatchWinRule,
+  scores: KillMatchScoreInputs,
+  target: string,
+): { scores: KillMatchScoreInputs; target: string } {
+  const from = killMatchDefaultScoreInputs(before);
+  const to = killMatchDefaultScoreInputs(after);
+  const next = { ...scores };
+  for (const key of ["kill", "chicken", "sanhok"] as const) {
+    if (scores[key] === from[key]) next[key] = to[key];
+  }
+  return {
+    scores: next,
+    target:
+      target === killMatchDefaultTarget(before)
+        ? killMatchDefaultTarget(after)
+        : target,
+  };
+}
+
+/** 저장된 방 값 → 입력 칸. 비어 있던(null) 칸은 그 방 승부 방식의 기본값으로 채운다 */
 export function killMatchScoreInputsOf(room: {
+  killMatchWinRule?: KillMatchWinRule;
   killMatchKillPoints?: number | null;
   killMatchChickenPoints?: number | null;
   killMatchSanhokChickenPoints?: number | null;
 }): KillMatchScoreInputs {
-  const text = (value?: number | null) =>
-    value === null || value === undefined ? "" : String(value);
+  const d = killMatchDefaultScoreInputs(
+    room.killMatchWinRule ?? "TARGET_OR_TIME",
+  );
+  const text = (value: number | null | undefined, fallback: string) =>
+    value === null || value === undefined ? fallback : String(value);
   return {
-    kill: text(room.killMatchKillPoints),
-    chicken: text(room.killMatchChickenPoints),
-    sanhok: text(room.killMatchSanhokChickenPoints),
+    kill: text(room.killMatchKillPoints, d.kill),
+    chicken: text(room.killMatchChickenPoints, d.chicken),
+    sanhok: text(room.killMatchSanhokChickenPoints, d.sanhok),
   };
 }
 
-/** 칸 하나가 저장 가능한지 — 비었거나 0~100 정수 */
+/** 칸 하나가 저장 가능한지 — 0~100 정수 (빈 칸은 안 된다) */
 function isValidScore(value: string): boolean {
-  if (value.trim() === "") return true;
+  if (value.trim() === "") return false;
   const n = Number(value);
   return Number.isInteger(n) && n >= 0 && n <= KILL_MATCH_SCORE_MAX;
 }
@@ -76,13 +119,12 @@ export function isValidKillMatchScores(scores: KillMatchScoreInputs): boolean {
   );
 }
 
-/** 입력 칸 → 서버로 보낼 값. 빈 칸은 null(기본값) */
+/** 입력 칸 → 서버로 보낼 값 */
 export function killMatchScorePayload(scores: KillMatchScoreInputs) {
-  const num = (value: string) => (value.trim() === "" ? null : Number(value));
   return {
-    killMatchKillPoints: num(scores.kill),
-    killMatchChickenPoints: num(scores.chicken),
-    killMatchSanhokChickenPoints: num(scores.sanhok),
+    killMatchKillPoints: Number(scores.kill),
+    killMatchChickenPoints: Number(scores.chicken),
+    killMatchSanhokChickenPoints: Number(scores.sanhok),
   };
 }
 
@@ -103,29 +145,21 @@ export function KillMatchWinRuleFields({
   onScoresChange: (scores: KillMatchScoreInputs) => void;
 }) {
   const targetValid = isValidKillMatchTarget(target);
-  const defaults = killMatchScoreDefaults(rule);
-  // 칸이 비었으면 기본값을 보여 준다(설명 문구용)
-  const shown = {
-    kill: scores.kill.trim() === "" ? defaults.killPoints : Number(scores.kill),
-    chicken:
-      scores.chicken.trim() === ""
-        ? defaults.chickenPoints
-        : Number(scores.chicken),
-    sanhok:
-      scores.sanhok.trim() === ""
-        ? defaults.sanhokChickenPoints
-        : Number(scores.sanhok),
-  };
+  const shown = scores;
   const scoresValid = isValidKillMatchScores(scores);
   const scoreFields = [
-    { key: "kill", label: "킬", placeholder: defaults.killPoints },
-    { key: "chicken", label: "치킨", placeholder: defaults.chickenPoints },
-    {
-      key: "sanhok",
-      label: "사녹 치킨",
-      placeholder: defaults.sanhokChickenPoints,
-    },
+    { key: "kill", label: "킬" },
+    { key: "chicken", label: "치킨" },
+    { key: "sanhok", label: "사녹 치킨" },
   ] as const;
+
+  const changeRule = (next: KillMatchWinRule) => {
+    if (next === rule) return;
+    const swapped = swapKillMatchDefaults(rule, next, scores, target);
+    onScoresChange(swapped.scores);
+    onTargetChange(swapped.target);
+    onRuleChange(next);
+  };
   return (
     <div className="space-y-3">
       <div>
@@ -139,7 +173,7 @@ export function KillMatchWinRuleFields({
               <button
                 key={value}
                 type="button"
-                onClick={() => onRuleChange(value)}
+                onClick={() => changeRule(value)}
                 aria-pressed={selected}
                 className={cn(
                   "rounded-lg border-2 px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
@@ -174,7 +208,6 @@ export function KillMatchWinRuleFields({
                 inputMode="numeric"
                 min={0}
                 max={KILL_MATCH_SCORE_MAX}
-                placeholder={String(field.placeholder)}
                 aria-label={`${field.label} 점수`}
                 value={scores[field.key]}
                 onChange={(event) =>
@@ -187,7 +220,7 @@ export function KillMatchWinRuleFields({
         </div>
         {scoresValid ? (
           <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
-            비워 두면 기본값. 치킨은 사녹 말고 나머지 맵 점수입니다. 사망은{" "}
+            치킨은 사녹 말고 나머지 맵 점수입니다. 사망은{" "}
             {rule === "COOP"
               ? "시작 화면에서 사람마다 정합니다."
               : "−3점입니다."}

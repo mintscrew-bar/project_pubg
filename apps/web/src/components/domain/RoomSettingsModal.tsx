@@ -51,6 +51,7 @@ import {
   isValidKillMatchScores,
   killMatchScoreInputsOf,
   killMatchScorePayload,
+  swapKillMatchDefaults,
 } from "@/components/rooms/KillMatchWinRuleFields";
 
 type TeamCaptainSelection = "RANDOM" | "TIER" | "MANUAL" | "VOLUNTEER";
@@ -264,7 +265,7 @@ function RoomSettingsModalInner({
   const [killMatchTargetPoints, setKillMatchTargetPoints] = useState(
     String(room.killMatchTargetPoints ?? 20),
   );
-  // 킬·치킨·사녹 치킨 점수 — 비우면 승부 방식 기본값
+  // 킬·치킨·사녹 치킨 점수 — 저장값(없으면 승부 방식 기본값)으로 채운다
   const [killMatchScores, setKillMatchScores] = useState(() =>
     killMatchScoreInputsOf(room),
   );
@@ -348,7 +349,18 @@ function RoomSettingsModalInner({
   const handleParticipantChange = (value: number) => {
     setMaxParticipants(value);
     // 한 스쿼드 방은 상대가 없으니 벽킬내기만 된다
-    if (isKillMatchRoom && value === 4) setKillMatchWinRule("COOP");
+    if (isKillMatchRoom && value === 4 && killMatchWinRule !== "COOP") {
+      // 벽킬내기로 바뀌면 손대지 않은 점수·목표 칸도 벽킬내기 기본값으로
+      const swapped = swapKillMatchDefaults(
+        killMatchWinRule,
+        "COOP",
+        killMatchScores,
+        killMatchTargetPoints,
+      );
+      setKillMatchScores(swapped.scores);
+      setKillMatchTargetPoints(swapped.target);
+      setKillMatchWinRule("COOP");
+    }
     setSeriesPreset(
       normalizeSeriesPreset(
         seriesPreset,

@@ -49,7 +49,8 @@ import {
   isValidKillMatchTarget,
   isValidKillMatchScores,
   killMatchScorePayload,
-  EMPTY_KILL_MATCH_SCORES,
+  swapKillMatchDefaults,
+  killMatchDefaultScoreInputs,
   type KillMatchScoreInputs,
 } from "./KillMatchWinRuleFields";
 import { cn } from "@/lib/utils";
@@ -199,9 +200,9 @@ export function RoomCreationForm({
   const [killMatchWinRule, setKillMatchWinRule] =
     useState<KillMatchWinRule>("TARGET_OR_TIME");
   const [killMatchTargetPoints, setKillMatchTargetPoints] = useState("20");
-  // 킬·치킨·사녹 치킨 점수 — 비우면 승부 방식 기본값
+  // 킬·치킨·사녹 치킨 점수 — 승부 방식 기본값으로 채워 두고 방장이 고친다
   const [killMatchScores, setKillMatchScores] = useState<KillMatchScoreInputs>(
-    EMPTY_KILL_MATCH_SCORES,
+    () => killMatchDefaultScoreInputs("TARGET_OR_TIME"),
   );
   /**
    * 총 경기 수는 **문자열로** 들고 있는다.
@@ -322,6 +323,17 @@ export function RoomCreationForm({
     // 한 스쿼드 방은 상대가 없으니 벽킬내기만 된다. 팀장이 둘 있어야 하는
     // 경매·스네이크 드래프트도 못 쓴다.
     if (pubgGameMode === "KILL_MATCH" && value === 4) {
+      if (killMatchWinRule !== "COOP") {
+        // 벽킬내기로 바뀌면 손대지 않은 점수·목표 칸도 벽킬내기 기본값으로
+        const swapped = swapKillMatchDefaults(
+          killMatchWinRule,
+          "COOP",
+          killMatchScores,
+          killMatchTargetPoints,
+        );
+        setKillMatchScores(swapped.scores);
+        setKillMatchTargetPoints(swapped.target);
+      }
       setKillMatchWinRule("COOP");
       if (teamMode === "AUCTION" || teamMode === "SNAKE_DRAFT")
         setTeamMode("AUTO_BALANCE");
