@@ -213,7 +213,12 @@ export function RoomCreationForm({
     gameTitle !== "PUBG"
       ? roomSizeOptions(gameTitle)
       : pubgGameMode === "KILL_MATCH"
-        ? killMatchSizeOptions()
+        ? // 4명(한 스쿼드)은 벽킬내기 전용 — 고르면 승부 방식이 벽킬내기로 맞춰진다
+          killMatchSizeOptions("COOP").map((option) =>
+            option.value === 4
+              ? { ...option, description: "1스쿼드 · 벽킬내기 전용" }
+              : option,
+          )
         : roomSizeOptions(gameTitle).filter((option) =>
             isValidPubgRoomSize(option.value, pubgGameMode),
           );
@@ -306,6 +311,13 @@ export function RoomCreationForm({
   // 이전 선택이 새 팀 수에서 유효하지 않으면 단판으로 되돌린다.
   const handleParticipantChange = (value: number) => {
     setMaxParticipants(value);
+    // 한 스쿼드 방은 상대가 없으니 벽킬내기만 된다. 팀장이 둘 있어야 하는
+    // 경매·스네이크 드래프트도 못 쓴다.
+    if (pubgGameMode === "KILL_MATCH" && value === 4) {
+      setKillMatchWinRule("COOP");
+      if (teamMode === "AUCTION" || teamMode === "SNAKE_DRAFT")
+        setTeamMode("AUTO_BALANCE");
+    }
     const nextTeams = playerOptions.find((o) => o.value === value)?.teams ?? 0;
     setSeriesPreset(normalizeSeriesPreset(seriesPreset, nextTeams));
   };
@@ -686,6 +698,12 @@ export function RoomCreationForm({
                   gameTitle === "PUBG"
                     ? getPubgGameMode(pubgGameMode).teamModes.includes(
                         mode.value as never,
+                      ) &&
+                      // 한 스쿼드(4명)는 팀장이 하나라 경매·드래프트를 못 한다
+                      !(
+                        maxParticipants === 4 &&
+                        (mode.value === "AUCTION" ||
+                          mode.value === "SNAKE_DRAFT")
                       )
                     : game.teamModes.includes(mode.value),
                 ).map((mode) => {
@@ -818,7 +836,12 @@ export function RoomCreationForm({
                     <div className="sm:col-span-2">
                       <KillMatchWinRuleFields
                         rule={killMatchWinRule}
-                        onRuleChange={setKillMatchWinRule}
+                        onRuleChange={(rule) => {
+                          setKillMatchWinRule(rule);
+                          // 겨루는 방식은 두 스쿼드부터 — 4명 방이면 8명으로 늘린다
+                          if (rule !== "COOP" && maxParticipants === 4)
+                            handleParticipantChange(8);
+                        }}
                         target={killMatchTargetPoints}
                         onTargetChange={setKillMatchTargetPoints}
                       />

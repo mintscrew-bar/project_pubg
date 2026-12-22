@@ -69,6 +69,19 @@ export type KillMatchScrim = {
   teamPlayers?: { teamId: string; players: KillMatchPlayer[] }[];
   /** 제한시간 뒤 — 자동 확정 시각과 「마지막 판 끝남」 누른 팀 */
   finish?: { finishedTeamIds: string[]; finalizeAt: string } | null;
+  /** 벽킬내기(협동) — 모든 스쿼드 합산과 성공/실패. 겨루는 킬내기면 null */
+  coop?: KillMatchCoop | null;
+};
+
+export type KillMatchCoop = {
+  totalPoints: number;
+  totalKills: number;
+  totalDeaths: number;
+  targetPoints: number | null;
+  /** PUBG 기록으로 합산 목표에 닿은 시각 */
+  reachedAt: string | null;
+  /** 성공 · 실패(벌칙) · 진행 중 */
+  outcome: "SUCCESS" | "FAIL" | "PENDING";
 };
 
 export type KillMatchRoomTeam = {
@@ -345,15 +358,23 @@ export function KillMatchBoard({
 
       {/* 지금 장만 그린다 — 안 보이는 장까지 높이를 차지하지 않게 */}
       <div className="mt-3" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        {tab === 0 && (
-          <StatusSlide
-            scrim={scrim}
-            views={views}
-            now={now}
-            winRule={winRule}
-            collectorEnabled={collectorEnabled}
-          />
-        )}
+        {tab === 0 &&
+          (scrim.coop ? (
+            <CoopStatusSlide
+              scrim={scrim}
+              coop={scrim.coop}
+              views={views}
+              now={now}
+            />
+          ) : (
+            <StatusSlide
+              scrim={scrim}
+              views={views}
+              now={now}
+              winRule={winRule}
+              collectorEnabled={collectorEnabled}
+            />
+          ))}
         {tab === 1 && (
           <MembersSlide scrim={scrim} views={views} teams={teams} />
         )}
@@ -430,6 +451,186 @@ function Slide({
 // ────────────────────────────────────────────────────────────────────────
 // 1. 현황
 // ────────────────────────────────────────────────────────────────────────
+
+/**
+ * 벽킬내기 현황 — 상대가 없으니 순위 대신 「모두 합쳐 목표까지 얼마」를 크게.
+ *
+ * 맨 위는 합산 점수/목표와 남은 시간, 아래는 스쿼드별로 얼마나 보탰는지.
+ * 성공 판정은 PUBG 기록으로만 한다(수기는 합계에만 먼저 보인다).
+ */
+function CoopStatusSlide({
+  scrim,
+  coop,
+  views,
+  now,
+}: {
+  scrim: KillMatchScrim;
+  coop: KillMatchCoop;
+  views: TeamView[];
+  now: number;
+}) {
+  const target = coop.targetPoints;
+  const cutoffMs = scrim.cutoffAt ? Date.parse(scrim.cutoffAt) : null;
+  const done = scrim.status === "COMPLETED";
+  const running = !done && cutoffMs !== null && now < cutoffMs;
+  const left = target !== null ? target - coop.totalPoints : null;
+  const fill =
+    target && target > 0
+      ? Math.max(0, Math.min(100, (coop.totalPoints / target) * 100))
+      : 0;
+  const provisional = views.some((view) => view.hasProvisional);
+  const headline =
+    coop.outcome === "SUCCESS"
+      ? "목표 달성 · 성공"
+      : coop.outcome === "FAIL"
+        ? "목표 실패 · 벌칙"
+        : left !== null && left <= 0
+          ? "목표 넘음 · PUBG 확인 대기"
+          : left !== null
+            ? `목표까지 ${left}점`
+            : "합산 점수";
+
+  return (
+    <Slide
+      title={target ? `벽킬내기 · 목표 ${target}점` : "벽킬내기"}
+      note="모든 스쿼드 점수를 합칩니다 · 개인 생존 10명 안 사망은 감점 없음"
+    >
+      <div
+        className={`m-keep-border mb-4 rounded-lg border p-4 sm:p-5 ${
+          coop.outcome === "FAIL"
+            ? "border-accent-danger/40 bg-accent-danger/[0.08]"
+            : "border-accent-primary/30 bg-accent-primary/[0.07]"
+        }`}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p
+              className={`text-xs font-extrabold ${
+                coop.outcome === "FAIL"
+                  ? "text-accent-danger"
+                  : "text-accent-primary"
+              }`}
+            >
+              {headline}
+            </p>
+            <p className="mt-1 whitespace-nowrap font-black tabular-nums text-text-primary">
+              <span className="text-4xl sm:text-5xl">{coop.totalPoints}</span>
+              {target !== null && (
+                <span className="ml-1 text-xl text-text-tertiary">
+                  / {target}점
+                </span>
+              )}
+            </p>
+            <p className="mt-1 break-keep text-xs text-text-secondary sm:text-sm">
+              {coop.totalKills}킬 · {coop.totalDeaths}사망
+              {coop.reachedAt &&
+                ` · ${clockTime(coop.reachedAt)}에 끝난 매치에서 목표 돌파`}
+              {provisional && " · 수기 점수 포함(PUBG 확인 전)"}
+            </p>
+          </div>
+          <div className="flex flex-none items-baseline gap-3 rounded-md bg-black/30 px-4 py-2.5 sm:block sm:text-right">
+            {done ? (
+              <>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  상태
+                </p>
+                <p className="text-2xl font-black text-text-primary">
+                  집계 확정
+                </p>
+              </>
+            ) : running ? (
+              <>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  남은 시간
+                </p>
+                <p className="text-3xl font-black tabular-nums text-text-primary sm:text-4xl">
+                  {formatRemaining(cutoffMs! - now)}
+                </p>
+                <p className="text-xs text-text-tertiary">
+                  {clockTime(scrim.cutoffAt!)} 전에 시작한 매치까지
+                </p>
+              </>
+            ) : scrim.finish ? (
+              <>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  최종 집계 · 자동 확정까지
+                </p>
+                <p className="text-3xl font-black tabular-nums text-text-primary sm:text-4xl">
+                  {formatRemaining(
+                    Math.max(0, Date.parse(scrim.finish.finalizeAt) - now),
+                  )}
+                </p>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  {clockTime(scrim.finish.finalizeAt)} 확정
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  마감
+                </p>
+                <p className="text-2xl font-black text-text-primary sm:text-3xl">
+                  {scrim.cutoffAt ? clockTime(scrim.cutoffAt) : "-"}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+        {target !== null && (
+          <div
+            className="mt-4 h-3 overflow-hidden rounded-full bg-black/30"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={target}
+            aria-valuenow={Math.max(0, coop.totalPoints)}
+          >
+            <div
+              className={`h-full rounded-full ${
+                coop.outcome === "FAIL"
+                  ? "bg-accent-danger"
+                  : "bg-accent-primary"
+              }`}
+              style={{ width: `${fill}%` }}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* 스쿼드별 기여 */}
+      <div className="space-y-2">
+        {views.map((view) => (
+          <div
+            key={view.key}
+            className="flex items-center gap-3 rounded-lg bg-bg-tertiary/40 px-3 py-2.5"
+          >
+            <TeamChip view={view} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-text-primary">
+                {view.name}
+              </p>
+              <p className="whitespace-nowrap text-xs text-text-tertiary">
+                {view.matches.length}매치 · {view.row.totalKills}킬 ·{" "}
+                {view.row.totalDeaths}사망
+                {view.hasProvisional ? " · 수기" : ""}
+              </p>
+            </div>
+            <p className="shrink-0 whitespace-nowrap text-lg font-black tabular-nums text-text-primary">
+              {view.row.totalPoints > 0 ? "+" : ""}
+              {view.row.totalPoints}
+              <span className="ml-0.5 text-xs text-text-tertiary">점</span>
+            </p>
+          </div>
+        ))}
+        {scrim.rounds.length === 0 && (
+          <p className="px-1 pt-2 break-keep text-xs text-text-secondary">
+            4명이 같은 스쿼드로 플레이한 매치를 1분마다 자동으로 가져옵니다.
+            PUBG 반영에 10~15분 걸립니다.
+          </p>
+        )}
+      </div>
+    </Slide>
+  );
+}
 
 function StatusSlide({
   scrim,

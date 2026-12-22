@@ -49,7 +49,7 @@ export function KillMatchWinRuleFields({
         <span className="mb-2 block text-sm font-semibold text-text-primary">
           승부 방식
         </span>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {KILL_MATCH_WIN_RULES.map((value) => {
             const selected = rule === value;
             return (
@@ -93,8 +93,9 @@ export function KillMatchWinRuleFields({
           />
           {targetValid ? (
             <span className="mt-1 block break-keep text-xs leading-5 text-text-tertiary">
-              판이 끝날 때마다 누적 점수(킬 +1 · 사망 −3 · 치킨 +8)를 보고, 먼저
-              이 점수를 넘긴 팀이 이깁니다.
+              {rule === "COOP"
+                ? "판이 끝날 때마다 모든 스쿼드 점수(킬 +1 · 사망 −1 · 치킨 사녹 +10, 나머지 +12)를 합쳐, 제한시간 안에 이 점수를 넘기면 성공입니다."
+                : "판이 끝날 때마다 누적 점수(킬 +1 · 사망 −3 · 치킨 +8)를 보고, 먼저 이 점수를 넘긴 팀이 이깁니다."}
             </span>
           ) : (
             <span className="mt-1 block text-xs leading-5 text-accent-danger">

@@ -1,4 +1,9 @@
-import { GAMES, getPubgGameMode, type GameTitle } from "@nexus/types";
+import {
+  GAMES,
+  getPubgGameMode,
+  pubgRoomSizes,
+  type GameTitle,
+} from "@nexus/types";
 
 /** 방 정원 선택지 한 칸 */
 export interface RoomSizeOption {
@@ -85,14 +90,20 @@ function generatedOptions(game: GameTitle): RoomSizeOption[] {
  *
  * 4인 스쿼드 단위로 팀 수를 늘린다.
  */
-export function killMatchSizeOptions(): RoomSizeOption[] {
-  return getPubgGameMode("KILL_MATCH").roomSizes.map((value) => {
+export function killMatchSizeOptions(
+  winRule?: string | null,
+): RoomSizeOption[] {
+  // 벽킬내기(협동)는 상대가 없어 한 스쿼드(4명)부터 연다
+  const coop = winRule === "COOP";
+  return pubgRoomSizes("KILL_MATCH", winRule).map((value) => {
     return {
       value,
       label: `${value}명`,
-      description: `${value / 4}팀 · 4인 스쿼드`,
+      description: `${value / 4}${coop ? "스쿼드" : "팀"} · 4인 스쿼드`,
       teams: value / 4,
-      format: "시간제 · 킬 · 사망 · 치킨 누적",
+      format: coop
+        ? "모두 한편 · 합산 점수로 목표 달성"
+        : "시간제 · 킬 · 사망 · 치킨 누적",
       supportsDE: false,
     };
   });

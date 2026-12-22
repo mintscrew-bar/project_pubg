@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import {
   PUBG_POINT_RULE_PRESETS,
+  COOP_KILL_MATCH_POINT_RULE,
+  COOP_KILL_MATCH_NOTES,
   calculateScrimPoints,
   defaultPointRuleForMode,
   defaultPresetKeyForMode,
@@ -170,11 +172,13 @@ export default function ScrimPage() {
   const winRule = room?.killMatchWinRule ?? "TARGET_OR_TIME";
   // 「목표 20점 선착 · 제한 60분」처럼 한 줄로
   const winRuleText =
-    winRule === "TIME"
-      ? `진행시간 ${room?.killMatchDurationMinutes ?? 60}분 · 끝났을 때 점수가 높은 팀 승리`
-      : winRule === "TARGET"
-        ? `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 시간 제한 없음(최대 6시간)`
-        : `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 제한 ${room?.killMatchDurationMinutes ?? 60}분(그때까지 못 채우면 점수로)`;
+    winRule === "COOP"
+      ? `벽킬내기 · 모든 스쿼드 합산 ${room?.killMatchTargetPoints ?? 20}점 · 제한 ${room?.killMatchDurationMinutes ?? 60}분 안에 채우면 성공, 못 채우면 벌칙`
+      : winRule === "TIME"
+        ? `진행시간 ${room?.killMatchDurationMinutes ?? 60}분 · 끝났을 때 점수가 높은 팀 승리`
+        : winRule === "TARGET"
+          ? `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 시간 제한 없음(최대 6시간)`
+          : `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 제한 ${room?.killMatchDurationMinutes ?? 60}분(그때까지 못 채우면 점수로)`;
 
   const roomStatus = (roomQuery.data as { status?: string } | undefined)
     ?.status;
@@ -457,6 +461,15 @@ export default function ScrimPage() {
         // 기본으로 띄우면 사망 감점이 빠진 채 시작된다.
         mode={room?.pubgGameMode ?? "BATTLE_ROYALE"}
         killMatchRuleText={winRuleText}
+        coop={isKillMatch && winRule === "COOP"}
+        players={(room?.participants ?? [])
+          .filter((p) => p.role !== "SPECTATOR")
+          .map((p) => ({
+            userId: p.userId,
+            username: p.username,
+            teamId: p.teamId ?? null,
+          }))}
+        teams={room?.teams ?? []}
         configuredRounds={room?.battleRoyaleRounds ?? 3}
         onCreate={handleCreate}
         // 진행 중에는 로비로 갈 일이 없다 — 방장만 길게 눌러 종료로 대기실에 돌아간다
@@ -537,21 +550,30 @@ export default function ScrimPage() {
 
   // 킬내기 머리글 한 줄: 승부 방식 · 점수 규칙 · 집계 방식
   const killPts = (value: number) => (value > 0 ? `+${value}` : `${value}`);
-  const killMatchRuleLine = [
-    winRule === "TIME"
-      ? `진행시간 ${room?.killMatchDurationMinutes ?? 60}분 · 끝났을 때 점수 높은 팀 승리`
-      : winRule === "TARGET"
-        ? `목표 ${scrim.targetPoints ?? room?.killMatchTargetPoints ?? 20}점 선착 · 시간 제한 없음`
-        : `목표 ${scrim.targetPoints ?? room?.killMatchTargetPoints ?? 20}점 선착 · 제한 ${room?.killMatchDurationMinutes ?? 60}분`,
-    `킬 ${killPts(scrim.pointRule.killPoints)}`,
-    (scrim.pointRule.deathPoints ?? 0) !== 0
-      ? `사망 ${killPts(scrim.pointRule.deathPoints ?? 0)}`
-      : null,
-    `치킨 ${killPts(scrim.pointRule.placementPoints[0] ?? 0)}`,
-    "1분마다 전적 자동 집계",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const coopRule = winRule === "COOP";
+  const killMatchRuleLine = coopRule
+    ? [
+        `벽킬내기 · 모두 합쳐 목표 ${scrim.targetPoints ?? room?.killMatchTargetPoints ?? 20}점 · 제한 ${room?.killMatchDurationMinutes ?? 60}분`,
+        "킬 +1",
+        "치킨 사녹 +10 · 나머지 +12",
+        "사망 사람별 감점 · 생존 10명 안 사망 −0",
+        "1분마다 전적 자동 집계",
+      ].join(" · ")
+    : [
+        winRule === "TIME"
+          ? `진행시간 ${room?.killMatchDurationMinutes ?? 60}분 · 끝났을 때 점수 높은 팀 승리`
+          : winRule === "TARGET"
+            ? `목표 ${scrim.targetPoints ?? room?.killMatchTargetPoints ?? 20}점 선착 · 시간 제한 없음`
+            : `목표 ${scrim.targetPoints ?? room?.killMatchTargetPoints ?? 20}점 선착 · 제한 ${room?.killMatchDurationMinutes ?? 60}분`,
+        `킬 ${killPts(scrim.pointRule.killPoints)}`,
+        (scrim.pointRule.deathPoints ?? 0) !== 0
+          ? `사망 ${killPts(scrim.pointRule.deathPoints ?? 0)}`
+          : null,
+        `치킨 ${killPts(scrim.pointRule.placementPoints[0] ?? 0)}`,
+        "1분마다 전적 자동 집계",
+      ]
+        .filter(Boolean)
+        .join(" · ");
 
   return (
     <div
@@ -1244,6 +1266,9 @@ function ScrimFlowStepper({
 function ScrimSetup({
   configuredRounds,
   killMatchRuleText,
+  coop,
+  players,
+  teams,
   isHost,
   busy,
   mode,
@@ -1255,6 +1280,10 @@ function ScrimSetup({
   configuredRounds: number;
   /** 킬내기 승부 방식 한 줄 (방 설정에서) */
   killMatchRuleText: string;
+  /** 벽킬내기(협동) — 점수표 대신 사람별 사망 감점을 고른다 */
+  coop: boolean;
+  players: { userId: string; username: string; teamId: string | null }[];
+  teams: { id: string; name: string }[];
   isHost: boolean;
   busy: boolean;
   mode: "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH";
@@ -1264,10 +1293,13 @@ function ScrimSetup({
   endLabel: string;
 }) {
   const [preset, setPreset] = useState(() => defaultPresetKeyForMode(mode));
+  // 벽킬내기 사람별 사망 감점(유저 ID → −1/−2/−3). 기본 −1 은 표에 넣지 않는다
+  const [deathByUser, setDeathByUser] = useState<Record<string, number>>({});
   const totalRounds = configuredRounds;
-  const rule =
-    PUBG_POINT_RULE_PRESETS.find((p) => p.key === preset)?.rule ??
-    defaultPointRuleForMode(mode);
+  const rule: PubgPointRule = coop
+    ? { ...COOP_KILL_MATCH_POINT_RULE, deathPointsByUser: deathByUser }
+    : (PUBG_POINT_RULE_PRESETS.find((p) => p.key === preset)?.rule ??
+      defaultPointRuleForMode(mode));
 
   if (!isHost) {
     return (
@@ -1312,34 +1344,43 @@ function ScrimSetup({
               )}
             </label>
 
-            <div>
-              <p className="text-sm text-text-secondary">포인트 규칙</p>
-              <div className="mt-2 space-y-2">
-                {PUBG_POINT_RULE_PRESETS.filter((option) =>
-                  mode === "KILL_MATCH"
-                    ? option.key.startsWith("kill-match")
-                    : !option.key.startsWith("kill-match"),
-                ).map((option) => (
-                  <button
-                    key={option.key}
-                    type="button"
-                    onClick={() => setPreset(option.key)}
-                    className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                      preset === option.key
-                        ? "border-accent-primary bg-accent-primary/10"
-                        : "border-bg-tertiary hover:border-bg-elevated"
-                    }`}
-                  >
-                    <div className="font-semibold text-text-primary">
-                      {option.label}
-                    </div>
-                    <div className="mt-0.5 text-xs text-text-tertiary">
-                      {option.description}
-                    </div>
-                  </button>
-                ))}
+            {coop ? (
+              <CoopRuleSetup
+                players={players}
+                teams={teams}
+                deathByUser={deathByUser}
+                onChange={setDeathByUser}
+              />
+            ) : (
+              <div>
+                <p className="text-sm text-text-secondary">포인트 규칙</p>
+                <div className="mt-2 space-y-2">
+                  {PUBG_POINT_RULE_PRESETS.filter((option) =>
+                    mode === "KILL_MATCH"
+                      ? option.key.startsWith("kill-match")
+                      : !option.key.startsWith("kill-match"),
+                  ).map((option) => (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setPreset(option.key)}
+                      className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                        preset === option.key
+                          ? "border-accent-primary bg-accent-primary/10"
+                          : "border-bg-tertiary hover:border-bg-elevated"
+                      }`}
+                    >
+                      <div className="font-semibold text-text-primary">
+                        {option.label}
+                      </div>
+                      <div className="mt-0.5 text-xs text-text-tertiary">
+                        {option.description}
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <HoldToEndButton
@@ -1358,6 +1399,102 @@ function ScrimSetup({
             </div>
           </CardContent>
         </Card>
+      </div>
+    </div>
+  );
+}
+
+/** 벽킬내기 사망 감점 선택지 */
+const COOP_DEATH_CHOICES = [-1, -2, -3] as const;
+
+/**
+ * 벽킬내기 시작 전 — 점수 규칙 안내와 사람별 사망 감점.
+ *
+ * 잘하는 사람일수록 죽으면 더 깎는 밸런스 규칙(예: −3/−2/−1)이라 방장이 사람마다 고른다.
+ * 고르지 않은 사람은 −1. 시작한 뒤에는 바꿀 수 없다(서버가 막는다).
+ */
+function CoopRuleSetup({
+  players,
+  teams,
+  deathByUser,
+  onChange,
+}: {
+  players: { userId: string; username: string; teamId: string | null }[];
+  teams: { id: string; name: string }[];
+  deathByUser: Record<string, number>;
+  onChange: (next: Record<string, number>) => void;
+}) {
+  const teamName = (id: string | null) =>
+    teams.find((team) => team.id === id)?.name ?? "팀 없음";
+  // 스쿼드별로 묶어 보여 준다
+  const sorted = [...players].sort(
+    (a, b) =>
+      teamName(a.teamId).localeCompare(teamName(b.teamId), "ko") ||
+      a.username.localeCompare(b.username, "ko"),
+  );
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-sm font-semibold text-text-primary">벽킬내기 점수</p>
+        <p className="mt-1 break-keep text-sm leading-6 text-text-secondary">
+          킬 +1 · 치킨 사녹 +10, 나머지 맵 +12 · 사망은 아래에서 고른 만큼 감점.
+          개인 생존 10명 안에서 죽으면 감점하지 않습니다. 모든 스쿼드 점수를
+          합칩니다.
+        </p>
+        <ul className="mt-2 space-y-1 text-sm text-text-secondary">
+          {COOP_KILL_MATCH_NOTES.map((note) => (
+            <li key={note} className="break-keep">
+              · {note}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <p className="text-sm font-semibold text-text-primary">
+          사람별 사망 감점
+        </p>
+        <div className="mt-2 divide-y divide-bg-tertiary rounded-xl bg-bg-tertiary/40">
+          {sorted.map((player) => {
+            const value = deathByUser[player.userId] ?? -1;
+            return (
+              <div
+                key={player.userId}
+                className="flex items-center gap-3 px-3 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-text-primary">
+                    {player.username}
+                  </p>
+                  <p className="truncate text-xs text-text-tertiary">
+                    {teamName(player.teamId)}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  {COOP_DEATH_CHOICES.map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      aria-pressed={value === choice}
+                      onClick={() => {
+                        const next = { ...deathByUser };
+                        if (choice === -1) delete next[player.userId];
+                        else next[player.userId] = choice;
+                        onChange(next);
+                      }}
+                      className={`h-8 w-11 rounded-md text-sm font-bold tabular-nums transition-colors ${
+                        value === choice
+                          ? "bg-accent-primary text-bg-primary"
+                          : "bg-bg-tertiary text-text-secondary hover:bg-bg-elevated"
+                      }`}
+                    >
+                      {choice}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -1641,6 +1641,10 @@ export const scrimApi = {
         placementPoints: number[];
         killPoints: number;
         deathPoints?: number;
+        /** 벽킬내기 — 맵별 치킨·사람별 사망 감점·탑텐 면제 */
+        chickenPointsByMap?: Record<string, number>;
+        deathPointsByUser?: Record<string, number>;
+        top10SurvivorNoDeathPenalty?: boolean;
       };
     },
   ) => {
