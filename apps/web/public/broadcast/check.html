@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>SQUADUP 오버레이 점검</title>
+    <!--
+      방송 프로그램(프릭샷·OBS·PRISM 등) 브라우저 소스가 우리 오버레이를 띄울 수 있는지 점검한다.
+
+      일부러 Next.js 를 거치지 않는 단독 HTML 이다. 오버레이는 최신 브라우저(크롬 111 이상)
+      기준으로 만들어지는데, 프로그램 안의 브라우저가 그보다 낡으면 Next.js 스크립트가 아예
+      돌지 않아 「왜 안 나오는지」조차 볼 수 없다. 그래서 이 파일의 스크립트는 오래된 문법(ES5)만
+      쓴다 — var, function, 문자열 이어 붙이기. 화살표 함수·템플릿 문자열을 넣지 않는다.
+
+      주소: /broadcast/check.html (브라우저 소스 1920×1080 권장)
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        /* 투명 배경 점검 — 방송 화면이 비쳐 보이면 정상 */
+        background: transparent;
+        font-family:
+          "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        color: #f5f5f5;
+      }
+      /* 1920×1080 한 화면에 점검표(왼쪽)와 HUD 예시(오른쪽)가 함께 들어오게 나란히 둔다.
+         오래된 엔진도 읽도록 flex·grid 대신 float 를 쓴다. */
+      .wrap {
+        float: left;
+        width: 760px;
+        margin: 40px 20px 40px 40px;
+        padding: 28px 32px;
+        background: rgba(12, 12, 14, 0.88);
+        border-radius: 16px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 30px;
+      }
+      .sub {
+        margin: 0 0 20px;
+        color: #a3a3a3;
+        font-size: 18px;
+      }
+      .verdict {
+        padding: 16px 20px;
+        border-radius: 12px;
+        font-size: 26px;
+        font-weight: 700;
+        margin-bottom: 18px;
+      }
+      .ok {
+        background: rgba(34, 197, 94, 0.18);
+        color: #86efac;
+      }
+      .warn {
+        background: rgba(250, 204, 21, 0.18);
+        color: #fde047;
+      }
+      .bad {
+        background: rgba(239, 68, 68, 0.2);
+        color: #fca5a5;
+      }
+      table {
+        border-collapse: collapse;
+        font-size: 18px;
+        width: 100%;
+      }
+      td {
+        padding: 6px 10px 6px 0;
+        vertical-align: top;
+      }
+      td.k {
+        color: #a3a3a3;
+        white-space: nowrap;
+        width: 220px;
+      }
+      .ua {
+        font-size: 14px;
+        color: #8a8a8a;
+        word-break: break-all;
+      }
+      .anim {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #facc15;
+        vertical-align: middle;
+        animation: blink 1s ease-in-out infinite alternate;
+      }
+      @keyframes blink {
+        from {
+          opacity: 1;
+        }
+        to {
+          opacity: 0.15;
+        }
+      }
+      .frame {
+        float: left;
+        margin-top: 40px;
+        width: 960px;
+      }
+      .frame p {
+        margin: 0 0 8px;
+        font-size: 18px;
+        color: #d4d4d4;
+        background: rgba(12, 12, 14, 0.88);
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 8px;
+      }
+      /* 오버레이는 1920×1080 기준이라 그 크기로 띄우고 절반으로 줄여 보여 준다 */
+      .stage {
+        width: 960px;
+        height: 540px;
+        overflow: hidden;
+        border-radius: 12px;
+      }
+      iframe {
+        display: block;
+        width: 1920px;
+        height: 1080px;
+        border: 0;
+        -webkit-transform: scale(0.5);
+        transform: scale(0.5);
+        -webkit-transform-origin: 0 0;
+        transform-origin: 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>SQUADUP 오버레이 점검</h1>
+      <p class="sub">
+        이 글 뒤로 방송 화면이 비쳐 보이면 투명 배경도 정상입니다.
+      </p>
+      <div id="verdict" class="verdict bad">
+        스크립트가 돌지 않습니다 — 이 브라우저에서는 오버레이를 쓸 수 없습니다.
+      </div>
+      <table id="rows"></table>
+      <p class="ua" id="ua"></p>
+    </div>
+    <div class="frame">
+      <p>
+        아래 킬내기 HUD 예시(절반 크기)가 보이면 실제 오버레이도 나옵니다.<br />
+        비어 있거나 깨지면 캡처해서 보내 주세요.
+      </p>
+      <div class="stage">
+        <iframe
+          src="/broadcast/sample?scene=killHud"
+          title="킬내기 HUD 예시"
+        ></iframe>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var ua = navigator.userAgent || "";
+        var m = ua.match(/Chrom(?:e|ium)\/(\d+)/);
+        var chrome = m ? parseInt(m[1], 10) : 0;
+
+        /** 문법 지원 — 오래된 엔진이 파싱조차 못 하는 문법은 Function 으로 감싸 본다 */
+        function syntax(code) {
+          try {
+            new Function(code);
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+        function css(prop, value) {
+          try {
+            return !!(window.CSS && CSS.supports && CSS.supports(prop, value));
+          } catch (e) {
+            return false;
+          }
+        }
+
+        // 오버레이가 실제로 쓰는 것들. 하나라도 빠지면 화면 일부 또는 전체가 안 나온다
+        var checks = [
+          ["화살표 함수·클래스", syntax("var f = () => 1; class A {}")],
+          ["옵셔널 체이닝 ?.", syntax("var a = null; a?.b")],
+          ["널 병합 ??=", syntax("var a; a ??= 1")],
+          [
+            "Array.prototype.at",
+            typeof Array.prototype.at === "function",
+          ],
+          ["structuredClone", typeof window.structuredClone === "function"],
+          ["웹소켓", typeof window.WebSocket === "function"],
+          ["CSS 변수", css("--x", "1")],
+          ["flex gap", css("gap", "1px")],
+          ["inset", css("inset", "0")],
+          ["aspect-ratio", css("aspect-ratio", "16 / 9")],
+          [
+            "배경 흐림(backdrop-filter)",
+            css("backdrop-filter", "blur(4px)") ||
+              css("-webkit-backdrop-filter", "blur(4px)"),
+          ],
+        ];
+
+        var missing = [];
+        var rows = "";
+        rows +=
+          '<tr><td class="k">크롬 엔진 버전</td><td>' +
+          (chrome ? chrome : "알 수 없음") +
+          " (권장 111 이상)</td></tr>";
+        rows +=
+          '<tr><td class="k">애니메이션</td><td><span class="anim"></span> 깜빡이면 정상</td></tr>';
+        for (var i = 0; i < checks.length; i++) {
+          if (!checks[i][1]) missing.push(checks[i][0]);
+          rows +=
+            '<tr><td class="k">' +
+            checks[i][0] +
+            "</td><td>" +
+            (checks[i][1] ? "지원" : "<b style=\"color:#fca5a5\">미지원</b>") +
+            "</td></tr>";
+        }
+        document.getElementById("rows").innerHTML = rows;
+        document.getElementById("ua").textContent = ua;
+
+        var v = document.getElementById("verdict");
+        if (!missing.length && chrome >= 111) {
+          v.className = "verdict ok";
+          v.textContent = "문제없습니다 — 오버레이를 그대로 쓸 수 있습니다.";
+        } else if (!missing.length) {
+          v.className = "verdict warn";
+          v.textContent =
+            "기능은 다 지원하지만 엔진 버전을 확인하지 못했습니다 — 아래 예시가 움직이는지 봐 주세요.";
+        } else {
+          v.className = "verdict bad";
+          v.textContent =
+            "이 브라우저에서는 오버레이 일부가 안 나올 수 있습니다 — 미지원: " +
+            missing.join(", ");
+        }
+      })();
+    </script>
+  </body>
+</html>
