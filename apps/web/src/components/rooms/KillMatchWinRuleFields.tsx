@@ -162,37 +162,42 @@ export function KillMatchWinRuleFields({
   };
   return (
     <div className="space-y-3">
-      <div>
-        <span className="mb-2 block text-sm font-semibold text-text-primary">
-          승부 방식
-        </span>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {KILL_MATCH_WIN_RULES.map((value) => {
-            const selected = rule === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => changeRule(value)}
-                aria-pressed={selected}
-                className={cn(
-                  "rounded-lg border-2 px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
-                  selected
-                    ? "border-accent-primary bg-accent-primary/10"
-                    : "border-bg-tertiary bg-bg-tertiary/50 hover:border-bg-elevated",
-                )}
-              >
-                <span className="block break-keep text-sm font-semibold text-text-primary">
-                  {KILL_MATCH_WIN_RULE_LABELS[value].label}
-                </span>
-              </button>
-            );
-          })}
+      {/* 벽킬내기는 경기 모드로 따로 고른다 — 여기서는 겨루는 방식만 고른다 */}
+      {rule !== "COOP" && (
+        <div>
+          <span className="mb-2 block text-sm font-semibold text-text-primary">
+            승부 방식
+          </span>
+          <div className="grid grid-cols-3 gap-2">
+            {KILL_MATCH_WIN_RULES.filter((value) => value !== "COOP").map(
+              (value) => {
+                const selected = rule === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => changeRule(value)}
+                    aria-pressed={selected}
+                    className={cn(
+                      "rounded-lg border-2 px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
+                      selected
+                        ? "border-accent-primary bg-accent-primary/10"
+                        : "border-bg-tertiary bg-bg-tertiary/50 hover:border-bg-elevated",
+                    )}
+                  >
+                    <span className="block break-keep text-sm font-semibold text-text-primary">
+                      {KILL_MATCH_WIN_RULE_LABELS[value].label}
+                    </span>
+                  </button>
+                );
+              },
+            )}
+          </div>
+          <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
+            {KILL_MATCH_WIN_RULE_LABELS[rule].description}
+          </p>
         </div>
-        <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
-          {KILL_MATCH_WIN_RULE_LABELS[rule].description}
-        </p>
-      </div>
+      )}
       <div>
         <span className="mb-2 block text-sm font-semibold text-text-primary">
           점수

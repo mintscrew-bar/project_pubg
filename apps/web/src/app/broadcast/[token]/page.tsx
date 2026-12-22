@@ -501,7 +501,7 @@ export default function BroadcastPage() {
   const killMatchTitle =
     snapshot.settings?.title ||
     snapshot.room?.name ||
-    pubgModeLabel(killMatch?.mode);
+    pubgModeLabel(killMatch?.mode, killMatch?.rule?.winRule);
   const killMatchNode = killMatch ? (
     killMatchView === "auction" && token && roomId ? (
       <PubgAuctionScene
@@ -724,7 +724,10 @@ export default function BroadcastPage() {
                           ? "경매"
                           : killMatchView === "draft"
                             ? "스네이크 드래프트"
-                            : pubgModeLabel(killMatch?.mode),
+                            : pubgModeLabel(
+                                killMatch?.mode,
+                                killMatch?.rule?.winRule,
+                              ),
                 eyebrow: "SQUADUP · PUBG",
                 tone: "phase" as const,
               }

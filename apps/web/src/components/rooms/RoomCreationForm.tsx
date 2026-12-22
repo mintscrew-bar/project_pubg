@@ -36,6 +36,7 @@ import {
   getPubgGameMode,
   isValidPubgRoomSize,
   pubgGameModes,
+  pubgRoomSizes,
   type PubgGameMode,
   type PubgPlatform,
   type SeriesPreset,
@@ -180,6 +181,9 @@ function OptionToggle({
   );
 }
 
+/** 경기 모드 카드 — 배그 모드 + 벽킬내기(킬내기 방의 COOP 승부 방식) */
+type ModeCardKey = PubgGameMode | "COOP";
+
 export function RoomCreationForm({
   gameTitle = "PUBG",
   initialTeamMode,
@@ -217,17 +221,56 @@ export function RoomCreationForm({
   const [pubgGameMode, setPubgGameMode] = useState<PubgGameMode>(
     DEFAULT_PUBG_GAME_MODE,
   );
+  /**
+   * 경기 모드 카드 — 벽킬내기는 저장으로는 「킬내기 + 승부 방식 COOP」지만
+   * 고르는 화면에서는 따로 된 모드로 보여 준다(2026-12-22 사용자 결정).
+   */
+  const modeCards = pubgGameModes().flatMap(
+    (
+      mode,
+    ): {
+      key: ModeCardKey;
+      label: string;
+      description: string;
+      roomSizes: readonly number[];
+    }[] =>
+      mode.mode === "KILL_MATCH"
+        ? [
+            {
+              key: "KILL_MATCH",
+              label: mode.label,
+              description: mode.description,
+              roomSizes: pubgRoomSizes("KILL_MATCH", "TARGET_OR_TIME"),
+            },
+            {
+              key: "COOP",
+              label: "벽킬내기",
+              description:
+                "상대 팀 없이 모두 한편입니다. 모든 스쿼드 점수를 합쳐 제한시간 안에 목표를 채우면 성공, 못 채우면 벌칙입니다.",
+              roomSizes: pubgRoomSizes("KILL_MATCH", "COOP"),
+            },
+          ]
+        : [
+            {
+              key: mode.mode,
+              label: mode.label,
+              description: mode.description,
+              roomSizes: mode.roomSizes,
+            },
+          ],
+  );
+  const selectedModeCard: ModeCardKey =
+    pubgGameMode === "KILL_MATCH" && killMatchWinRule === "COOP"
+      ? "COOP"
+      : pubgGameMode;
+
   // 모드마다 참가 정원 선택지는 다르지만 배그 팀 인원은 항상 4명이다.
   const playerOptions =
     gameTitle !== "PUBG"
       ? roomSizeOptions(gameTitle)
       : pubgGameMode === "KILL_MATCH"
-        ? // 4명(한 스쿼드)은 벽킬내기 전용 — 고르면 승부 방식이 벽킬내기로 맞춰진다
-          killMatchSizeOptions("COOP").map((option) =>
-            option.value === 4
-              ? { ...option, description: "1스쿼드 · 벽킬내기 전용" }
-              : option,
-          )
+        ? // 킬내기 8·12·16명, 벽킬내기 4·8·12·16명
+          killMatchSizeOptions(killMatchWinRule)
         : roomSizeOptions(gameTitle).filter((option) =>
             isValidPubgRoomSize(option.value, pubgGameMode),
           );
@@ -322,19 +365,8 @@ export function RoomCreationForm({
     setMaxParticipants(value);
     // 한 스쿼드 방은 상대가 없으니 벽킬내기만 된다. 팀장이 둘 있어야 하는
     // 경매·스네이크 드래프트도 못 쓴다.
-    if (pubgGameMode === "KILL_MATCH" && value === 4) {
-      if (killMatchWinRule !== "COOP") {
-        // 벽킬내기로 바뀌면 손대지 않은 점수·목표 칸도 벽킬내기 기본값으로
-        const swapped = swapKillMatchDefaults(
-          killMatchWinRule,
-          "COOP",
-          killMatchScores,
-          killMatchTargetPoints,
-        );
-        setKillMatchScores(swapped.scores);
-        setKillMatchTargetPoints(swapped.target);
-      }
-      setKillMatchWinRule("COOP");
+    // 한 스쿼드(4명, 벽킬내기)는 팀장이 하나라 경매·스네이크 드래프트를 못 쓴다
+    if (value === 4) {
       if (teamMode === "AUCTION" || teamMode === "SNAKE_DRAFT")
         setTeamMode("AUTO_BALANCE");
     }
@@ -363,9 +395,29 @@ export function RoomCreationForm({
    * (킬내기는 8명 고정, 배틀로얄은 16명부터).
    * 이전 정원이 새 모드에서 유효하지 않으면 그 모드의 첫 정원으로 옮긴다.
    */
-  const handlePubgModeChange = (mode: PubgGameMode) => {
+  const handlePubgModeChange = (card: ModeCardKey) => {
+    // 벽킬내기 카드 = 킬내기 방 + 승부 방식 COOP. 저장은 킬내기로 하고 화면에서만 나눈다
+    const mode: PubgGameMode = card === "COOP" ? "KILL_MATCH" : card;
+    const nextRule: KillMatchWinRule =
+      card === "COOP"
+        ? "COOP"
+        : killMatchWinRule === "COOP"
+          ? "TARGET_OR_TIME"
+          : killMatchWinRule;
+    if (nextRule !== killMatchWinRule) {
+      // 손대지 않은 점수·목표 칸은 새 방식 기본값으로
+      const swapped = swapKillMatchDefaults(
+        killMatchWinRule,
+        nextRule,
+        killMatchScores,
+        killMatchTargetPoints,
+      );
+      setKillMatchScores(swapped.scores);
+      setKillMatchTargetPoints(swapped.target);
+      setKillMatchWinRule(nextRule);
+    }
     setPubgGameMode(mode);
-    const sizes = getPubgGameMode(mode).roomSizes;
+    const sizes = pubgRoomSizes(mode, nextRule);
     if (!sizes.includes(maxParticipants)) {
       handleParticipantChange(sizes[0] ?? 16);
     }
@@ -642,14 +694,14 @@ export function RoomCreationForm({
                   통째로 달라지므로 설명을 함께 보여야 한다(드롭다운은 열기 전까지 안 보인다).
                 */}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {pubgGameModes().map((mode) => (
+                  {modeCards.map((mode) => (
                     <button
-                      key={mode.mode}
+                      key={mode.key}
                       type="button"
-                      onClick={() => handlePubgModeChange(mode.mode)}
-                      aria-pressed={pubgGameMode === mode.mode}
+                      onClick={() => handlePubgModeChange(mode.key)}
+                      aria-pressed={selectedModeCard === mode.key}
                       className={cn(
-                        pickClass(pubgGameMode === mode.mode),
+                        pickClass(selectedModeCard === mode.key),
                         "px-3 py-2.5",
                       )}
                     >
@@ -865,12 +917,7 @@ export function RoomCreationForm({
                     <div className="sm:col-span-2">
                       <KillMatchWinRuleFields
                         rule={killMatchWinRule}
-                        onRuleChange={(rule) => {
-                          setKillMatchWinRule(rule);
-                          // 겨루는 방식은 두 스쿼드부터 — 4명 방이면 8명으로 늘린다
-                          if (rule !== "COOP" && maxParticipants === 4)
-                            handleParticipantChange(8);
-                        }}
+                        onRuleChange={setKillMatchWinRule}
                         target={killMatchTargetPoints}
                         onTargetChange={setKillMatchTargetPoints}
                         scores={killMatchScores}
@@ -885,7 +932,8 @@ export function RoomCreationForm({
                           htmlFor="killMatchDurationMinutes"
                           className={fieldLabel}
                         >
-                          킬내기 진행시간
+                          {killMatchWinRule === "COOP" ? "벽킬내기" : "킬내기"}{" "}
+                          진행시간
                         </label>
                         <select
                           id="killMatchDurationMinutes"

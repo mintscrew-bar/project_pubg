@@ -164,17 +164,14 @@ function RoomSettingsModalInner({
   const playerOptions = useMemo(() => {
     if (gameTitle !== "PUBG") return roomSizeOptions(gameTitle);
     const mode = pubgGameMode ?? DEFAULT_PUBG_GAME_MODE;
-    // 4명(한 스쿼드)은 벽킬내기 전용 — 고르면 승부 방식이 벽킬내기로 맞춰진다
+    // 킬내기 8·12·16명, 벽킬내기 4·8·12·16명 (벽킬내기는 방을 만들 때 모드로 정해진다)
+    // 벽킬내기 ↔ 킬내기는 설정 창에서 바꿀 수 없으니 방의 승부 방식을 그대로 쓴다
     if (mode === "KILL_MATCH")
-      return killMatchSizeOptions("COOP").map((option) =>
-        option.value === 4
-          ? { ...option, description: "1스쿼드 · 벽킬내기 전용" }
-          : option,
-      );
+      return killMatchSizeOptions(room.killMatchWinRule ?? undefined);
     return roomSizeOptions(gameTitle).filter((option) =>
       isValidPubgRoomSize(option.value, mode),
     );
-  }, [gameTitle, pubgGameMode]);
+  }, [gameTitle, pubgGameMode, room.killMatchWinRule]);
   // 매 렌더 새 객체가 되면 effect deps 에 못 넣는다. 값 두 개로 들고 다닌다.
   const teamShape = useMemo(
     () => ({ gameTitle, pubgGameMode }),
@@ -349,18 +346,6 @@ function RoomSettingsModalInner({
   const handleParticipantChange = (value: number) => {
     setMaxParticipants(value);
     // 한 스쿼드 방은 상대가 없으니 벽킬내기만 된다
-    if (isKillMatchRoom && value === 4 && killMatchWinRule !== "COOP") {
-      // 벽킬내기로 바뀌면 손대지 않은 점수·목표 칸도 벽킬내기 기본값으로
-      const swapped = swapKillMatchDefaults(
-        killMatchWinRule,
-        "COOP",
-        killMatchScores,
-        killMatchTargetPoints,
-      );
-      setKillMatchScores(swapped.scores);
-      setKillMatchTargetPoints(swapped.target);
-      setKillMatchWinRule("COOP");
-    }
     setSeriesPreset(
       normalizeSeriesPreset(
         seriesPreset,
@@ -556,12 +541,7 @@ function RoomSettingsModalInner({
           {gameTitle === "PUBG" && isKillMatchRoom && (
             <KillMatchWinRuleFields
               rule={killMatchWinRule}
-              onRuleChange={(rule) => {
-                setKillMatchWinRule(rule);
-                // 겨루는 방식은 두 스쿼드부터 — 4명 방이면 8명으로 늘린다
-                if (rule !== "COOP" && maxParticipants === 4)
-                  handleParticipantChange(8);
-              }}
+              onRuleChange={setKillMatchWinRule}
               target={killMatchTargetPoints}
               onTargetChange={setKillMatchTargetPoints}
               scores={killMatchScores}

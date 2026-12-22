@@ -47,6 +47,8 @@ interface Room {
   gameTitle?: "LOL" | "PUBG";
   pubgPlatform?: "STEAM" | "KAKAO" | null;
   pubgGameMode?: "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH" | null;
+  /** 킬내기 승부 방식 — COOP 이면 「벽킬내기」로 보여 준다 */
+  killMatchWinRule?: string | null;
 }
 
 interface RoomCardProps {
@@ -160,7 +162,9 @@ export const RoomCard: React.FC<RoomCardProps> = ({
                 )}
                 {room.gameTitle === "PUBG" && room.pubgGameMode && (
                   <span className="flex-shrink-0 rounded-full bg-bg-elevated px-2 py-0.5 text-[10px] font-bold text-text-primary">
-                    {getPubgGameMode(room.pubgGameMode).label}
+                    {room.killMatchWinRule === "COOP"
+                      ? "벽킬내기"
+                      : getPubgGameMode(room.pubgGameMode).label}
                   </span>
                 )}
                 {room.isPrivate && (
@@ -201,7 +205,9 @@ export const RoomCard: React.FC<RoomCardProps> = ({
             {room.gameTitle === "PUBG" && room.pubgGameMode ? (
               <>
                 <p className="truncate text-xs font-semibold text-text-primary">
-                  {getPubgGameMode(room.pubgGameMode).label}
+                  {room.killMatchWinRule === "COOP"
+                    ? "벽킬내기"
+                    : getPubgGameMode(room.pubgGameMode).label}
                 </p>
                 <p className="mt-1 truncate text-[10px] text-text-tertiary">
                   {getModeLabel(room.teamMode)}

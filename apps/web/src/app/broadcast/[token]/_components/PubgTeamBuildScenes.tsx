@@ -94,7 +94,7 @@ function Header({
     <div className="flex items-end justify-between gap-10">
       <div className="min-w-0">
         <p className="text-lg font-extrabold" style={{ color: YELLOW }}>
-          {pubgModeLabel(km.mode)} · {phase}
+          {pubgModeLabel(km.mode, km.rule?.winRule)} · {phase}
         </p>
         <h1 className="mt-1 truncate text-[44px] font-black leading-tight">
           {title}

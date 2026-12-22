@@ -102,7 +102,9 @@ export type KillMatchHudLook = {
 type KillMatchView = "lobby" | "auction" | "draft" | "hud" | "board" | "result";
 
 /** 모드 이름 — 화면 머리글에 쓴다 */
-export function pubgModeLabel(mode: PubgMode | undefined) {
+/** 모드 이름 — 벽킬내기는 킬내기 방의 승부 방식이지만 화면에서는 따로 부른다 */
+export function pubgModeLabel(mode: PubgMode | undefined, winRule?: string) {
+  if (winRule === "COOP" && mode !== "BATTLE_ROYALE") return "벽킬내기";
   return mode === "BATTLE_ROYALE"
     ? "배틀로얄"
     : mode === "FREE_MATCH"
@@ -419,7 +421,9 @@ export function KillMatchHud({
           className="flex h-full items-center px-3.5 font-black text-[#0B0B0B]"
           style={{ background: YELLOW }}
         >
-          {target !== null ? `목표 ${target}` : pubgModeLabel(km.mode)}
+          {target !== null
+            ? `목표 ${target}`
+            : pubgModeLabel(km.mode, km.rule?.winRule)}
         </div>
         {km.mode === "BATTLE_ROYALE" ? (
           <div className="flex-1 px-3.5 text-[15px] font-bold text-[#D0D0D0]">
@@ -787,7 +791,7 @@ export function KillMatchBoardScene({
         <div className="flex items-end justify-between">
           <div>
             <p className="text-xl font-extrabold" style={{ color: YELLOW }}>
-              {pubgModeLabel(km.mode)} ·{" "}
+              {pubgModeLabel(km.mode, km.rule?.winRule)} ·{" "}
               {scrim?.status === "IN_PROGRESS"
                 ? "현황"
                 : scrim?.status === "COMPLETED"
@@ -1128,7 +1132,7 @@ export function KillMatchResultScene({
           >
             {coop
               ? "벽킬내기 최종 결과"
-              : `${pubgModeLabel(km.mode)} 최종 우승`}
+              : `${pubgModeLabel(km.mode, km.rule?.winRule)} 최종 우승`}
           </p>
           {coop ? (
             // 벽킬내기 — 이긴 팀이 없다. 모두 합친 점수로 성공/실패만 말한다
@@ -1503,7 +1507,7 @@ export function PubgLobbyScene({
         <div className="flex items-end justify-between gap-10">
           <div className="min-w-0">
             <p className="text-xl font-extrabold" style={{ color: YELLOW }}>
-              {pubgModeLabel(km.mode)} · {phase.label}
+              {pubgModeLabel(km.mode, km.rule?.winRule)} · {phase.label}
             </p>
             <h1 className="mt-1 truncate text-[60px] font-black leading-tight">
               {title}
