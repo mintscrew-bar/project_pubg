@@ -82,6 +82,10 @@ export interface Room {
   killMatchDurationMinutes?: number;
   killMatchWinRule?: "TARGET_OR_TIME" | "TIME" | "TARGET" | "COOP";
   killMatchTargetPoints?: number;
+  /** 킬내기 킬·치킨·사녹 치킨 점수 — null 이면 승부 방식 기본값 */
+  killMatchKillPoints?: number | null;
+  killMatchChickenPoints?: number | null;
+  killMatchSanhokChickenPoints?: number | null;
   battleRoyaleRounds?: number;
   /** 방이 속한 게임. 로비 링크·팀 인원·표시 항목이 여기서 갈린다. */
   gameTitle?: "LOL" | "PUBG";
@@ -124,6 +128,10 @@ export interface RoomSettingsDto {
   killMatchDurationMinutes?: number;
   killMatchWinRule?: "TARGET_OR_TIME" | "TIME" | "TARGET" | "COOP";
   killMatchTargetPoints?: number;
+  /** 킬내기 킬·치킨·사녹 치킨 점수 — null 이면 승부 방식 기본값 */
+  killMatchKillPoints?: number | null;
+  killMatchChickenPoints?: number | null;
+  killMatchSanhokChickenPoints?: number | null;
   battleRoyaleRounds?: number;
 }
 

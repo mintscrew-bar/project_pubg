@@ -95,6 +95,24 @@ export class UpdateRoomDto {
   @Min(1)
   @Max(300)
   killMatchTargetPoints?: number;
+  /** 킬내기 킬 점수 — 비우면 승부 방식 기본값 */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  killMatchKillPoints?: number | null;
+  /** 킬내기 치킨 점수(사녹 말고 나머지 맵) */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  killMatchChickenPoints?: number | null;
+  /** 킬내기 사녹 치킨 점수 */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  killMatchSanhokChickenPoints?: number | null;
 
   @KeepRaw()
   @IsOptional()

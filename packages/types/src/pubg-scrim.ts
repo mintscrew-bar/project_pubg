@@ -218,6 +218,52 @@ export function calculateScrimPoints(
 
 /** 규칙표가 쓸 만한 모양인지. 사용자가 직접 고칠 수 있어 서버에서 한 번 더 본다. */
 /** 이 모드에 어울리는 기본 포인트 규칙 */
+/** 방 만들 때 고르는 킬내기 점수 — 비워 두면(null) 승부 방식 기본값 */
+export interface KillMatchScoreSettings {
+  killPoints?: number | null;
+  /** 사녹 말고 나머지 맵 치킨 점수 */
+  chickenPoints?: number | null;
+  sanhokChickenPoints?: number | null;
+}
+
+/** 킬내기 점수 기본값 — 겨루기는 치킨 +8(사녹 +5), 벽킬내기는 +12(사녹 +10) */
+export function killMatchScoreDefaults(winRule?: KillMatchWinRule | null) {
+  return winRule === "COOP"
+    ? { killPoints: 1, chickenPoints: 12, sanhokChickenPoints: 10 }
+    : { killPoints: 1, chickenPoints: 8, sanhokChickenPoints: 5 };
+}
+
+/** 킬·치킨 점수 하나의 허용 범위 (방 설정 검증용) */
+export const KILL_MATCH_SCORE_MAX = 100;
+
+/**
+ * 방에 적힌 킬·치킨 점수로 킬내기 점수표를 만든다.
+ *
+ * 사망 감점은 승부 방식 기본(겨루기 −3, 벽킬내기는 사람별)을 그대로 쓴다.
+ * 사녹 치킨이 나머지 맵과 다르면 맵별 치킨표를 붙인다 — 그러면 판 기록을 맵까지
+ * 보고 계산하므로(needsDetailedPoints) 시작한 뒤 점수표를 바꿀 수 없다.
+ */
+export function killMatchPointRule(
+  winRule: KillMatchWinRule | null | undefined,
+  settings: KillMatchScoreSettings = {},
+): PubgPointRule {
+  const defaults = killMatchScoreDefaults(winRule);
+  const kill = settings.killPoints ?? defaults.killPoints;
+  const chicken = settings.chickenPoints ?? defaults.chickenPoints;
+  const sanhok = settings.sanhokChickenPoints ?? defaults.sanhokChickenPoints;
+  const base =
+    winRule === "COOP" ? COOP_KILL_MATCH_POINT_RULE : KILL_MATCH_POINT_RULE;
+  const rule: PubgPointRule = {
+    ...base,
+    placementPoints: [chicken],
+    killPoints: kill,
+  };
+  delete rule.chickenPointsByMap;
+  if (sanhok !== chicken)
+    rule.chickenPointsByMap = { [PUBG_SANHOK_MAP]: sanhok };
+  return rule;
+}
+
 export function defaultPointRuleForMode(
   mode: "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH",
   winRule?: KillMatchWinRule,

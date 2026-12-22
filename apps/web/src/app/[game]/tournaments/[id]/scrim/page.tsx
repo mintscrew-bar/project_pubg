@@ -17,8 +17,9 @@ import {
 } from "lucide-react";
 import {
   PUBG_POINT_RULE_PRESETS,
-  COOP_KILL_MATCH_POINT_RULE,
   COOP_KILL_MATCH_NOTES,
+  PUBG_SANHOK_MAP,
+  killMatchPointRule,
   calculateScrimPoints,
   defaultPointRuleForMode,
   defaultPresetKeyForMode,
@@ -462,6 +463,15 @@ export default function ScrimPage() {
         mode={room?.pubgGameMode ?? "BATTLE_ROYALE"}
         killMatchRuleText={winRuleText}
         coop={isKillMatch && winRule === "COOP"}
+        killMatchRule={
+          isKillMatch
+            ? killMatchPointRule(winRule, {
+                killPoints: room?.killMatchKillPoints,
+                chickenPoints: room?.killMatchChickenPoints,
+                sanhokChickenPoints: room?.killMatchSanhokChickenPoints,
+              })
+            : null
+        }
         players={(room?.participants ?? [])
           .filter((p) => p.role !== "SPECTATOR")
           .map((p) => ({
@@ -554,9 +564,7 @@ export default function ScrimPage() {
   const killMatchRuleLine = coopRule
     ? [
         `벽킬내기 · 모두 합쳐 목표 ${scrim.targetPoints ?? room?.killMatchTargetPoints ?? 20}점 · 제한 ${room?.killMatchDurationMinutes ?? 60}분`,
-        "킬 +1",
-        "치킨 사녹 +10 · 나머지 +12",
-        "사망 사람별 감점 · 생존 10명 안 사망 −0",
+        ...pointRuleChips(scrim.pointRule),
         "1분마다 전적 자동 집계",
       ].join(" · ")
     : [
@@ -570,6 +578,9 @@ export default function ScrimPage() {
           ? `사망 ${killPts(scrim.pointRule.deathPoints ?? 0)}`
           : null,
         `치킨 ${killPts(scrim.pointRule.placementPoints[0] ?? 0)}`,
+        scrim.pointRule.chickenPointsByMap?.[PUBG_SANHOK_MAP] !== undefined
+          ? `사녹 치킨 ${killPts(scrim.pointRule.chickenPointsByMap[PUBG_SANHOK_MAP])}`
+          : null,
         "1분마다 전적 자동 집계",
       ]
         .filter(Boolean)
@@ -1267,6 +1278,7 @@ function ScrimSetup({
   configuredRounds,
   killMatchRuleText,
   coop,
+  killMatchRule,
   players,
   teams,
   isHost,
@@ -1282,6 +1294,8 @@ function ScrimSetup({
   killMatchRuleText: string;
   /** 벽킬내기(협동) — 점수표 대신 사람별 사망 감점을 고른다 */
   coop: boolean;
+  /** 킬내기 — 방에서 정한 킬·치킨 점수로 만든 점수표. 킬내기가 아니면 null */
+  killMatchRule: PubgPointRule | null;
   players: { userId: string; username: string; teamId: string | null }[];
   teams: { id: string; name: string }[];
   isHost: boolean;
@@ -1294,10 +1308,14 @@ function ScrimSetup({
 }) {
   const [preset, setPreset] = useState(() => defaultPresetKeyForMode(mode));
   // 벽킬내기 사람별 사망 감점(유저 ID → −1/−2/−3). 기본 −1 은 표에 넣지 않는다
-  const [deathByUser, setDeathByUser] = useState<Record<string, number>>({});
+  // 사람별로 적은 데스 감점(글자 그대로). 비워 두면 기본 1점
+  const [deathByUser, setDeathByUser] = useState<Record<string, string>>({});
   const totalRounds = configuredRounds;
-  const rule: PubgPointRule = coop
-    ? { ...COOP_KILL_MATCH_POINT_RULE, deathPointsByUser: deathByUser }
+  // 킬내기 점수는 방 설정이 기준(서버도 방 값으로 다시 만든다). 벽킬내기만 사람별 감점을 더한다
+  const rule: PubgPointRule = killMatchRule
+    ? coop
+      ? { ...killMatchRule, deathPointsByUser: parseDeathInputs(deathByUser) }
+      : killMatchRule
     : (PUBG_POINT_RULE_PRESETS.find((p) => p.key === preset)?.rule ??
       defaultPointRuleForMode(mode));
 
@@ -1315,7 +1333,8 @@ function ScrimSetup({
 
   return (
     <div className="flex-grow px-5 py-10">
-      <div className="mx-auto max-w-2xl space-y-6">
+      {/* 벽킬내기는 스쿼드별 칸을 옆으로 늘어놓아 한 화면에 들어오게 넓힌다 */}
+      <div className={`mx-auto space-y-6 ${coop ? "max-w-5xl" : "max-w-2xl"}`}>
         <ScrimFlowStepper mode={mode} currentStep={0} />
         <header>
           <h1 className="text-2xl font-bold text-text-primary">스크림 설정</h1>
@@ -1328,29 +1347,51 @@ function ScrimSetup({
 
         <Card>
           <CardContent className="space-y-5 pt-5">
-            <label className="block text-sm text-text-secondary">
-              {mode === "KILL_MATCH"
-                ? `${killMatchRuleText} · 경기 수 제한 없음`
-                : "라운드 수"}
-              {mode !== "KILL_MATCH" && (
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={totalRounds}
-                  readOnly
-                  className="mt-2 w-full input"
-                />
-              )}
-            </label>
+            {/* 벽킬내기는 아래 칩에 규칙을 모아 보여 준다 */}
+            {!coop && (
+              <label className="block text-sm text-text-secondary">
+                {mode === "KILL_MATCH"
+                  ? `${killMatchRuleText} · 경기 수 제한 없음`
+                  : "라운드 수"}
+                {mode !== "KILL_MATCH" && (
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={totalRounds}
+                    readOnly
+                    className="mt-2 w-full input"
+                  />
+                )}
+              </label>
+            )}
 
             {coop ? (
               <CoopRuleSetup
+                ruleText={killMatchRuleText}
+                rule={rule}
                 players={players}
                 teams={teams}
                 deathByUser={deathByUser}
                 onChange={setDeathByUser}
               />
+            ) : killMatchRule ? (
+              <div>
+                <p className="text-sm text-text-secondary">포인트 규칙</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {pointRuleChips(killMatchRule).map((chip) => (
+                    <span
+                      key={chip}
+                      className="rounded-md bg-bg-tertiary px-2 py-1 text-xs text-text-secondary"
+                    >
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-xs text-text-tertiary">
+                  점수는 방 설정에서 바꿉니다.
+                </p>
+              </div>
             ) : (
               <div>
                 <p className="text-sm text-text-secondary">포인트 규칙</p>
@@ -1404,96 +1445,147 @@ function ScrimSetup({
   );
 }
 
-/** 벽킬내기 사망 감점 선택지 */
-const COOP_DEATH_CHOICES = [-1, -2, -3] as const;
+/**
+ * 사람별 데스 감점 입력(글자)을 점수표로 바꾼다.
+ * 「3」이든 「-3」이든 3점 감점으로 본다. 비었거나 숫자가 아니면 기본(1점)이라 뺀다.
+ */
+function parseDeathInputs(inputs: Record<string, string>) {
+  const out: Record<string, number> = {};
+  for (const [userId, raw] of Object.entries(inputs)) {
+    const value = Number.parseInt(raw.trim(), 10);
+    if (!Number.isFinite(value)) continue;
+    out[userId] = -Math.min(99, Math.abs(value));
+  }
+  return out;
+}
+
+/** 점수표를 짧은 칩 글자로 — 「킬 +1」「치킨 +12 · 사녹 +10」「사망 −3」 */
+function pointRuleChips(rule: PubgPointRule): string[] {
+  const sanhok = rule.chickenPointsByMap?.[PUBG_SANHOK_MAP];
+  const chicken = rule.placementPoints[0] ?? 0;
+  return [
+    `킬 +${rule.killPoints}`,
+    sanhok !== undefined
+      ? `치킨 +${chicken} · 사녹 +${sanhok}`
+      : `치킨 +${chicken}`,
+    rule.deathPointsByUser
+      ? "사망 사람별 감점"
+      : `사망 ${rule.deathPoints ?? 0}`,
+    ...(rule.top10SurvivorNoDeathPenalty
+      ? ["개인 생존 10명 안 사망은 감점 없음"]
+      : []),
+  ];
+}
 
 /**
- * 벽킬내기 시작 전 — 점수 규칙 안내와 사람별 사망 감점.
+ * 벽킬내기 시작 전 — 규칙 요약과 사람별 데스 감점.
  *
- * 잘하는 사람일수록 죽으면 더 깎는 밸런스 규칙(예: −3/−2/−1)이라 방장이 사람마다 고른다.
- * 고르지 않은 사람은 −1. 시작한 뒤에는 바꿀 수 없다(서버가 막는다).
+ * 잘하는 사람일수록 죽으면 더 깎는 밸런스 규칙이라 방장이 사람마다 숫자로 적는다.
+ * 비워 두면 1점. 스쿼드별 칸을 옆으로 늘어놓아(PC 3칸) 스크롤 없이 한 화면에 보이게 했다.
+ * 시작한 뒤에는 바꿀 수 없다(서버가 막는다).
  */
 function CoopRuleSetup({
+  ruleText,
+  rule,
   players,
   teams,
   deathByUser,
   onChange,
 }: {
+  ruleText: string;
+  rule: PubgPointRule;
   players: { userId: string; username: string; teamId: string | null }[];
   teams: { id: string; name: string }[];
-  deathByUser: Record<string, number>;
-  onChange: (next: Record<string, number>) => void;
+  deathByUser: Record<string, string>;
+  onChange: (next: Record<string, string>) => void;
 }) {
-  const teamName = (id: string | null) =>
-    teams.find((team) => team.id === id)?.name ?? "팀 없음";
-  // 스쿼드별로 묶어 보여 준다
-  const sorted = [...players].sort(
-    (a, b) =>
-      teamName(a.teamId).localeCompare(teamName(b.teamId), "ko") ||
-      a.username.localeCompare(b.username, "ko"),
-  );
+  // 방의 팀 순서대로 묶는다. 팀이 없는 사람은 맨 뒤 「팀 없음」 칸
+  const groups = [
+    ...teams.map((team) => ({
+      key: team.id,
+      name: team.name,
+      players: players.filter((player) => player.teamId === team.id),
+    })),
+    {
+      key: "none",
+      name: "팀 없음",
+      players: players.filter(
+        (player) =>
+          !player.teamId || !teams.some((team) => team.id === player.teamId),
+      ),
+    },
+  ].filter((group) => group.players.length > 0);
+
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-sm font-semibold text-text-primary">벽킬내기 점수</p>
-        <p className="mt-1 break-keep text-sm leading-6 text-text-secondary">
-          킬 +1 · 치킨 사녹 +10, 나머지 맵 +12 · 사망은 아래에서 고른 만큼 감점.
-          개인 생존 10명 안에서 죽으면 감점하지 않습니다. 모든 스쿼드 점수를
-          합칩니다.
+        <p className="break-keep text-sm font-semibold text-text-primary">
+          {ruleText}
         </p>
-        <ul className="mt-2 space-y-1 text-sm text-text-secondary">
-          {COOP_KILL_MATCH_NOTES.map((note) => (
-            <li key={note} className="break-keep">
-              · {note}
-            </li>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {[
+            ...pointRuleChips(rule),
+            "모든 스쿼드 합산",
+            ...COOP_KILL_MATCH_NOTES,
+          ].map((chip) => (
+            <span
+              key={chip}
+              className="rounded-md bg-bg-tertiary px-2 py-1 text-xs text-text-secondary"
+            >
+              {chip}
+            </span>
           ))}
-        </ul>
+        </div>
       </div>
       <div>
         <p className="text-sm font-semibold text-text-primary">
-          사람별 사망 감점
+          데스 감점{" "}
+          <span className="font-normal text-text-tertiary">
+            · 죽으면 깎을 점수 · 비우면 1점
+          </span>
         </p>
-        <div className="mt-2 divide-y divide-bg-tertiary rounded-xl bg-bg-tertiary/40">
-          {sorted.map((player) => {
-            const value = deathByUser[player.userId] ?? -1;
-            return (
-              <div
-                key={player.userId}
-                className="flex items-center gap-3 px-3 py-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-text-primary">
-                    {player.username}
-                  </p>
-                  <p className="truncate text-xs text-text-tertiary">
-                    {teamName(player.teamId)}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  {COOP_DEATH_CHOICES.map((choice) => (
-                    <button
-                      key={choice}
-                      type="button"
-                      aria-pressed={value === choice}
-                      onClick={() => {
-                        const next = { ...deathByUser };
-                        if (choice === -1) delete next[player.userId];
-                        else next[player.userId] = choice;
-                        onChange(next);
-                      }}
-                      className={`h-8 w-11 rounded-md text-sm font-bold tabular-nums transition-colors ${
-                        value === choice
-                          ? "bg-accent-primary text-bg-primary"
-                          : "bg-bg-tertiary text-text-secondary hover:bg-bg-elevated"
-                      }`}
-                    >
-                      {choice}
-                    </button>
-                  ))}
-                </div>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {groups.map((group) => (
+            <div
+              key={group.key}
+              className="m-keep-border rounded-lg border border-bg-tertiary p-2.5"
+            >
+              <p className="mb-1.5 truncate text-xs font-bold text-text-tertiary">
+                {group.name}
+              </p>
+              <div className="space-y-1">
+                {group.players.map((player) => (
+                  <label
+                    key={player.userId}
+                    className="flex items-center gap-2"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm text-text-primary">
+                      {player.username}
+                    </span>
+                    <span className="text-sm font-bold text-text-tertiary">
+                      −
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={99}
+                      placeholder="1"
+                      aria-label={`${player.username} 데스 감점`}
+                      value={deathByUser[player.userId] ?? ""}
+                      onChange={(event) =>
+                        onChange({
+                          ...deathByUser,
+                          [player.userId]: event.target.value,
+                        })
+                      }
+                      className="h-8 w-14 rounded-md bg-bg-tertiary px-2 text-center text-sm font-bold tabular-nums text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-accent-primary"
+                    />
+                  </label>
+                ))}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </div>
     </div>

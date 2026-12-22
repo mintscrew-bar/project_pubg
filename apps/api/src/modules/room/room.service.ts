@@ -74,6 +74,9 @@ export interface CreateRoomDto {
   killMatchDurationMinutes?: number;
   killMatchWinRule?: KillMatchWinRule;
   killMatchTargetPoints?: number;
+  killMatchKillPoints?: number | null;
+  killMatchChickenPoints?: number | null;
+  killMatchSanhokChickenPoints?: number | null;
   battleRoyaleRounds?: number;
   name: string;
   password?: string;
@@ -330,6 +333,9 @@ export class RoomService {
         killMatchDurationMinutes: room.killMatchDurationMinutes,
         killMatchWinRule: room.killMatchWinRule,
         killMatchTargetPoints: room.killMatchTargetPoints,
+        killMatchKillPoints: room.killMatchKillPoints,
+        killMatchChickenPoints: room.killMatchChickenPoints,
+        killMatchSanhokChickenPoints: room.killMatchSanhokChickenPoints,
         startedAt: room.startedAt,
         completedAt: room.completedAt ?? new Date(),
       },
@@ -1257,6 +1263,10 @@ export class RoomService {
             killMatchDurationMinutes: dto.killMatchDurationMinutes ?? 60,
             killMatchWinRule: dto.killMatchWinRule ?? "TARGET_OR_TIME",
             killMatchTargetPoints: dto.killMatchTargetPoints ?? 20,
+            killMatchKillPoints: dto.killMatchKillPoints ?? null,
+            killMatchChickenPoints: dto.killMatchChickenPoints ?? null,
+            killMatchSanhokChickenPoints:
+              dto.killMatchSanhokChickenPoints ?? null,
             battleRoyaleRounds: dto.battleRoyaleRounds ?? 3,
 
             // Draft settings
@@ -2679,6 +2689,21 @@ export class RoomService {
           throw new BadRequestException(
             "진행시간·경기 수·목표 점수가 올바르지 않습니다.",
           );
+        data[field] = value;
+      }
+    }
+    // 킬내기 킬·치킨 점수 — 0~100 정수
+    for (const field of [
+      "killMatchKillPoints",
+      "killMatchChickenPoints",
+      "killMatchSanhokChickenPoints",
+    ] as const) {
+      const value = updates[field];
+      // null = 칸을 비움 → 승부 방식 기본값으로 되돌린다
+      if (value === null) data[field] = null;
+      else if (value !== undefined) {
+        if (!Number.isInteger(value) || value < 0 || value > 100)
+          throw new BadRequestException("킬·치킨 점수가 올바르지 않습니다.");
         data[field] = value;
       }
     }

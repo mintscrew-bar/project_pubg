@@ -526,6 +526,10 @@ model Room {
   killMatchWinRule         KillMatchWinRule @default(TARGET_OR_TIME)
   /// 목표 점수 — 먼저 채운 팀이 이긴다 (시간제만이면 쓰지 않는다)
   killMatchTargetPoints    Int     @default(20)
+  /// 킬내기 점수 — 비어 있으면 승부 방식 기본값(겨루기 킬1·치킨8·사녹5, 벽킬내기 킬1·치킨12·사녹10)
+  killMatchKillPoints          Int?
+  killMatchChickenPoints       Int?
+  killMatchSanhokChickenPoints Int?
   battleRoyaleRounds       Int     @default(3)
   /// 이 방의 모집 공지를 연동된 다른 서버에도 보낼지.
   /// 비공개 방은 이 값과 무관하게 원 서버에만 공지한다.

@@ -48,6 +48,24 @@ export class CreateRoomDto {
   @Min(1)
   @Max(300)
   killMatchTargetPoints?: number;
+  /** 킬내기 킬 점수 — 비우면 승부 방식 기본값 */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  killMatchKillPoints?: number;
+  /** 킬내기 치킨 점수(사녹 말고 나머지 맵) */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  killMatchChickenPoints?: number;
+  /** 킬내기 사녹 치킨 점수 */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  killMatchSanhokChickenPoints?: number;
   /** 방 이름은 플레인 텍스트만 허용 (모든 HTML 태그 제거) */
   @Transform(({ value }) => stripAllHtml(value))
   @IsString()

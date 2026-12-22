@@ -16,6 +16,7 @@ import {
   DEFAULT_PUBG_POINT_RULE,
   calculateScrimPoints,
   defaultPointRuleForMode,
+  killMatchPointRule,
   isValidPointRule,
   sortScrimLeaderboard,
   findTargetReach,
@@ -231,12 +232,25 @@ export class ScrimService {
     }
 
     // 킬내기와 배틀로얄은 점수 규칙이 아예 다르다(킬내기는 사망이 감점).
-    const pointRule =
-      dto.pointRule ??
-      defaultPointRuleForMode(
-        room.pubgGameMode ?? "BATTLE_ROYALE",
-        room.killMatchWinRule,
-      );
+    // 킬내기는 방에서 고른 킬·치킨 점수가 기준이다. 벽킬내기의 사람별 감점만
+    // 시작 화면에서 받는다.
+    const pointRule: PubgPointRule =
+      room.pubgGameMode === "KILL_MATCH"
+        ? {
+            ...killMatchPointRule(room.killMatchWinRule, {
+              killPoints: room.killMatchKillPoints,
+              chickenPoints: room.killMatchChickenPoints,
+              sanhokChickenPoints: room.killMatchSanhokChickenPoints,
+            }),
+            ...(coop && dto.pointRule?.deathPointsByUser
+              ? { deathPointsByUser: dto.pointRule.deathPointsByUser }
+              : {}),
+          }
+        : (dto.pointRule ??
+          defaultPointRuleForMode(
+            room.pubgGameMode ?? "BATTLE_ROYALE",
+            room.killMatchWinRule,
+          ));
     if (!isValidPointRule(pointRule)) {
       throw new BadRequestException("포인트 규칙표가 올바르지 않습니다.");
     }
@@ -1135,7 +1149,7 @@ export class ScrimService {
       needsDetailedPoints(this.readPointRule(scrim.pointRule))
     ) {
       throw new BadRequestException(
-        "벽킬내기 점수표는 시작한 뒤에 바꿀 수 없습니다.",
+        "맵별 치킨이나 사람별 감점이 있는 점수표는 시작한 뒤에 바꿀 수 없습니다.",
       );
     }
 

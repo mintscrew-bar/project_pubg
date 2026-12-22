@@ -326,6 +326,9 @@ export {
   needsDetailedPoints,
   killMatchIsCoop,
   findCoopTargetReach,
+  killMatchScoreDefaults,
+  killMatchPointRule,
+  KILL_MATCH_SCORE_MAX,
 } from "./pubg-scrim";
 
 export type {
@@ -333,6 +336,7 @@ export type {
   PubgPointRulePreset,
   ScrimLeaderboardRow,
   KillMatchWinRule,
+  KillMatchScoreSettings,
 } from "./pubg-scrim";
 
 export {

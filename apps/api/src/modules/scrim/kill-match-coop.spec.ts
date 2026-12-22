@@ -5,6 +5,7 @@ import {
   findCoopTargetReach,
   isValidPointRule,
   isValidPubgRoomSize,
+  killMatchPointRule,
   PUBG_SANHOK_MAP,
 } from "@nexus/types";
 import { KillMatchCollectorService } from "./kill-match-collector.service";
@@ -250,5 +251,40 @@ describe("벽킬내기 자동 집계", () => {
       where: { id: "s" },
       data: { cutoffAt: new Date("2026-12-22T10:30:00Z") },
     });
+  });
+});
+
+/** 방에서 고른 킬·치킨 점수로 점수표 만들기 — 2026-12-22 사용자 요청 */
+describe("킬내기 점수표 (방 설정)", () => {
+  it("비워 두면 승부 방식 기본값을 쓴다", () => {
+    expect(killMatchPointRule("COOP")).toEqual(COOP_KILL_MATCH_POINT_RULE);
+    expect(killMatchPointRule("TARGET_OR_TIME")).toEqual({
+      placementPoints: [8],
+      killPoints: 1,
+      deathPoints: -3,
+      chickenPointsByMap: { [PUBG_SANHOK_MAP]: 5 },
+    });
+  });
+
+  it("고른 킬·치킨·사녹 치킨 점수가 들어간다", () => {
+    const rule = killMatchPointRule("COOP", {
+      killPoints: 2,
+      chickenPoints: 15,
+      sanhokChickenPoints: 9,
+    });
+    expect(rule.killPoints).toBe(2);
+    expect(rule.placementPoints).toEqual([15]);
+    expect(rule.chickenPointsByMap).toEqual({ [PUBG_SANHOK_MAP]: 9 });
+    expect(rule.top10SurvivorNoDeathPenalty).toBe(true);
+    expect(isValidPointRule(rule)).toBe(true);
+  });
+
+  it("사녹 치킨이 나머지와 같으면 맵별 표를 붙이지 않는다", () => {
+    const rule = killMatchPointRule("TIME", {
+      chickenPoints: 6,
+      sanhokChickenPoints: 6,
+    });
+    expect(rule.chickenPointsByMap).toBeUndefined();
+    expect(rule.placementPoints).toEqual([6]);
   });
 });

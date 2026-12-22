@@ -47,6 +47,10 @@ import { killMatchUsesTime, type KillMatchWinRule } from "@nexus/types";
 import {
   KillMatchWinRuleFields,
   isValidKillMatchTarget,
+  isValidKillMatchScores,
+  killMatchScorePayload,
+  EMPTY_KILL_MATCH_SCORES,
+  type KillMatchScoreInputs,
 } from "./KillMatchWinRuleFields";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -195,6 +199,10 @@ export function RoomCreationForm({
   const [killMatchWinRule, setKillMatchWinRule] =
     useState<KillMatchWinRule>("TARGET_OR_TIME");
   const [killMatchTargetPoints, setKillMatchTargetPoints] = useState("20");
+  // 킬·치킨·사녹 치킨 점수 — 비우면 승부 방식 기본값
+  const [killMatchScores, setKillMatchScores] = useState<KillMatchScoreInputs>(
+    EMPTY_KILL_MATCH_SCORES,
+  );
   /**
    * 총 경기 수는 **문자열로** 들고 있는다.
    *
@@ -335,6 +343,8 @@ export function RoomCreationForm({
     pubgGameMode === "KILL_MATCH" &&
     killMatchWinRule !== "TIME";
   const targetValid = isValidKillMatchTarget(killMatchTargetPoints);
+  const needsScores = gameTitle === "PUBG" && pubgGameMode === "KILL_MATCH";
+  const scoresValid = isValidKillMatchScores(killMatchScores);
 
   /**
    * 경기 모드가 바뀌면 정원 선택지가 통째로 달라진다
@@ -364,7 +374,8 @@ export function RoomCreationForm({
       : step === 2
         ? passwordReady &&
           (!needsRounds || roundsValid) &&
-          (!needsTarget || targetValid)
+          (!needsTarget || targetValid) &&
+          (!needsScores || scoresValid)
         : true;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -386,6 +397,11 @@ export function RoomCreationForm({
     // 빈 칸을 그대로 둘 수 있게 했으므로 제출에서도 막는다.
     if (needsTarget && !targetValid) {
       setErrorMessage("목표 점수는 1~300 사이의 정수로 입력해주세요");
+      setStep(LAST_STEP);
+      return;
+    }
+    if (needsScores && !scoresValid) {
+      setErrorMessage("킬·치킨 점수는 0~100 사이의 정수로 입력해주세요");
       setStep(LAST_STEP);
       return;
     }
@@ -431,6 +447,7 @@ export function RoomCreationForm({
       killMatchDurationMinutes,
       killMatchWinRule,
       killMatchTargetPoints: Number(killMatchTargetPoints),
+      ...(needsScores ? killMatchScorePayload(killMatchScores) : {}),
       battleRoyaleRounds: parsedRounds,
       // Auction settings
       startingPoints,
@@ -844,6 +861,8 @@ export function RoomCreationForm({
                         }}
                         target={killMatchTargetPoints}
                         onTargetChange={setKillMatchTargetPoints}
+                        scores={killMatchScores}
+                        onScoresChange={setKillMatchScores}
                       />
                     </div>
                   )}

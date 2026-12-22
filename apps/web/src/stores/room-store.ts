@@ -53,6 +53,10 @@ interface RoomCreationData {
   killMatchDurationMinutes?: number;
   killMatchWinRule?: "TARGET_OR_TIME" | "TIME" | "TARGET" | "COOP";
   killMatchTargetPoints?: number;
+  /** 킬내기 킬·치킨·사녹 치킨 점수 — null 이면 승부 방식 기본값 */
+  killMatchKillPoints?: number | null;
+  killMatchChickenPoints?: number | null;
+  killMatchSanhokChickenPoints?: number | null;
   gameTitle?: "LOL" | "PUBG";
   /** 배그 방에서만 — 스팀(스배) / 카카오(카배) */
   pubgPlatform?: "STEAM" | "KAKAO";
