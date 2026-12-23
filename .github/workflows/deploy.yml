@@ -23,6 +23,11 @@ jobs:
       && github.event.workflow_run.event == 'push'
       && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: self-hosted
+    # 배포는 한 번에 하나씩, 들어온 순서대로. 겹치면 앞 커밋이 나중에 덮어써 한 단계 옛 버전에 머문다.
+    # 도는 중인 배포는 끊지 않는다(롤아웃 도중 취소되면 컨테이너가 반쯤 바뀐 채 남는다).
+    concurrency:
+      group: deploy-pubg
+      cancel-in-progress: false
     # 이미지 pull 이 대부분을 차지한다. GHCR 이 느린 날엔 api+web 를 받는 데만 15분이 걸렸다(2026-10-23,
     # 그때 제한이 15분이라 롤아웃 전에 취소됐다). pull 단계에 따로 25분 제한을 두고 전체는 40분으로 잡는다.
     timeout-minutes: 40
@@ -347,18 +352,25 @@ jobs:
             | curl -fsS -X POST -H "Content-Type: application/json" -d @- "$WEBHOOK" \
             || echo "알림 전송 실패(비치명)"
 
-      # 강화된 정리. 배포 성공/실패와 무관하게 항상 실행.
-      # - image -a: 컨테이너가 안 쓰는 모든 image (옛 SHA 포함). 실행 중 컨테이너 image 는 자동 보호.
-      # - builder prune: BuildKit 빌드 캐시. 운영 서버에선 빌드 안 하지만 잔재/오염 방지 안전망.
-      # - container prune: 종료된 컨테이너 흔적.
-      - name: 미사용 리소스 정리
-        if: always()
+      # 정리 — 배그 것만, 배포가 성공했을 때만.
+      # 이 PC 의 도커는 NEXUS 운영과 같이 쓴다. 전에는 `docker image prune -a` 와
+      # `docker container prune` 을 그대로 돌려, NEXUS 의 직전 이미지(롤백용)와
+      # 멈춰 있는 NEXUS 컨테이너까지 지웠다. 그래서:
+      # - 이미지: 이 저장소 GHCR 이미지 중 지금 뜬 컨테이너가 쓰지 않는 것만 지운다.
+      #   (쓰는 이미지는 `docker rmi` 가 거절하므로 남는다.)
+      # - 컨테이너: compose 프로젝트 라벨이 pubg 인 종료된 것만.
+      # - 실패한 배포에서는 돌리지 않는다 — 직전 정상 이미지가 남아야 되돌릴 수 있다.
+      # - 빌드 캐시(builder prune)는 호스트 공용이라 건드리지 않는다.
+      - name: 미사용 리소스 정리 (배그 것만)
+        if: success()
         run: |
           echo "=== 정리 전 ==="
           docker system df
-          docker image prune -a -f
-          docker builder prune -a -f || true
-          docker container prune -f
+          docker container prune -f --filter "label=com.docker.compose.project=pubg"
+          docker images --format '{{.Repository}}:{{.Tag}}' \
+            | grep -E '^ghcr\.io/mintscrew-bar/project_pubg/' \
+            | grep -v ":${IMAGE_TAG}$" \
+            | xargs -r -n1 docker rmi 2>/dev/null || true
           echo "=== 정리 후 ==="
           docker system df
           df -h /

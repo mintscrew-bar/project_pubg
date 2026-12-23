@@ -774,7 +774,23 @@ export class RoomGateway
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody(wsPayload({ roomId: f.id() })) data: { roomId: string },
   ) {
+    // coreStartSucceeded: 팀 구성 단계(경매·드래프트·자동 밸런스·자유 팀 확정)의
+    // 초기화까지 끝났는지. true 가 된 뒤의 실패(알림 전송 등)는 되돌리지 않는다.
     let coreStartSucceeded = false;
+    // startClaimed: **이 호출이** roomService.startGame 으로 방을 WAITING → DRAFT 로
+    // 바꾸는 데 성공했는지. 실패 시 되돌리기(rollbackToWaiting·인메모리 상태 정리)는
+    // 이 값이 true 일 때만 한다.
+    //
+    // 예전에는 catch 가 "방이 WAITING 이 아니면 되돌린다"만 봤다. startGame 은 방장이
+    // 아니면 ForbiddenException, 이미 시작했으면 BadRequestException 을 던지는데,
+    // 그 예외도 같은 catch 로 떨어져서 — 방장이 아닌 아무 회원이 start-game 을
+    // 보내거나 방장이 진행 중에 한 번 더 누르기만 해도 진행 중인 방의 팀·픽·입찰이
+    // 지워지고 대기실로 돌아갔다 (2026-12 보안 점검 H3).
+    let startClaimed = false;
+    // lockAcquired: 이 호출이 startingRooms 잠금을 걸었는지. finally 는 자기가 건
+    // 잠금만 푼다. 「이미 시작 처리 중」으로 돌려보낸 요청이 남의 잠금을 풀면
+    // 그 틈에 세 번째 요청이 동시 시작 방지를 뚫고 들어온다.
+    let lockAcquired = false;
     try {
       if (!client.userId) {
         return { error: "로그인이 필요합니다. 다시 로그인해주세요." };
@@ -790,12 +806,18 @@ export class RoomGateway
         return { error: "이미 시작 처리 중입니다. 잠시만 기다려주세요." };
       }
       this.startingRooms.add(data.roomId);
+      lockAcquired = true;
 
       // 서비스 레이어의 호스트/레디/최소인원 검증을 반드시 거치도록 통합
       const startResult = await this.roomService.startGame(
         client.userId,
         data.roomId,
       );
+      // 여기까지 왔다면 방장 확인·시작 조건을 모두 통과했고, startGame 안의
+      // updateMany(WHERE status=WAITING) 가 이 호출 몫으로 방을 DRAFT 로 바꿨다.
+      // 이 줄 위에서 던져진 예외(권한 없음·이미 시작됨·준비 안 됨·인원 부족 등)는
+      // 방 상태를 건드리지 않았으므로 되돌릴 것도 없다.
+      startClaimed = true;
 
       // Get room to check teamMode (latest)
       const room = await this.roomService.getRoomById(data.roomId);
@@ -942,31 +964,35 @@ export class RoomGateway
         teamMode: startResult.teamMode,
       };
     } catch (error: any) {
-      // Best-effort rollback: if auction/draft start failed mid-way,
-      // the room status may have been changed to DRAFT already.
-      // Roll it back to WAITING so the host can retry.
-      try {
-        const currentRoom = await this.roomService.getRoomById(data.roomId);
-        if (
-          !coreStartSucceeded &&
-          currentRoom &&
-          currentRoom.status !== RoomStatus.WAITING
-        ) {
-          await this.roomService.rollbackToWaiting(data.roomId);
-          console.warn(
-            `[Room] Rolled back room ${data.roomId} to WAITING after startGame failure: ${error.message}`,
+      // 되돌리기는 "이 호출이 방을 DRAFT 로 바꿨는데(startClaimed) 그 뒤 경매·
+      // 드래프트·팀 확정 초기화가 중간에 실패한(!coreStartSucceeded)" 경우에만 한다.
+      // 방장이 다시 시도할 수 있게 WAITING 으로 돌려놓는 best-effort 처리다.
+      //
+      // startGame 자체가 거절한 요청(방장 아님·이미 시작됨·시작 조건 미충족)이나
+      // 그보다 앞에서 실패한 요청은 방 상태를 바꾸지 않았으므로 절대 되돌리지 않는다.
+      // 그런 요청이 되돌리기를 타면 남이 진행 중인 방을 지우게 된다 (H3).
+      if (startClaimed && !coreStartSucceeded) {
+        try {
+          const currentRoom = await this.roomService.getRoomById(data.roomId);
+          if (currentRoom && currentRoom.status !== RoomStatus.WAITING) {
+            await this.roomService.rollbackToWaiting(data.roomId);
+            console.warn(
+              `[Room] Rolled back room ${data.roomId} to WAITING after startGame failure: ${error.message}`,
+            );
+          }
+        } catch (rollbackError: any) {
+          console.error(
+            `[Room] Rollback to WAITING failed for room ${data.roomId}:`,
+            rollbackError?.message ?? rollbackError,
           );
         }
-      } catch (rollbackError: any) {
-        console.error(
-          `[Room] Rollback to WAITING failed for room ${data.roomId}:`,
-          rollbackError?.message ?? rollbackError,
-        );
-      }
 
-      // 시작 실패 시 in-memory draft/auction state 정리
-      this.snakeDraftService.clearDraftState(data.roomId);
-      this.auctionService.clearAuctionState(data.roomId);
+        // 시작 실패 시 in-memory draft/auction state 정리.
+        // 이것도 같은 조건 안에 둔다 — 밖에 두면 방장이 아닌 사람의 요청이
+        // 진행 중인 드래프트·경매의 메모리 상태(현재 차례·입찰·타이머)를 날린다.
+        this.snakeDraftService.clearDraftState(data.roomId);
+        this.auctionService.clearAuctionState(data.roomId);
+      }
 
       const errorResponse =
         typeof error?.getResponse === "function" ? error.getResponse() : null;
@@ -1011,7 +1037,10 @@ export class RoomGateway
         ...(startBlocked ?? {}),
       };
     } finally {
-      this.startingRooms.delete(data.roomId);
+      // 자기가 건 잠금만 푼다(위 lockAcquired 설명 참고).
+      if (lockAcquired) {
+        this.startingRooms.delete(data.roomId);
+      }
     }
   }
 

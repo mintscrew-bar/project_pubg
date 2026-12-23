@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,6 +10,7 @@ import {
 import { Prisma, PubgPlatform, PubgTierSource } from "@nexus/database";
 import type { PubgSeasonStats } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
+import { RedisService } from "../redis/redis.service";
 import { RegisterPubgAccountDto, UpdatePubgScoreDto } from "./dto";
 import { PubgApiService, type PubgPlayerLookup } from "./pubg-api.service";
 import { calculateNexusScore, calculateNexusTier } from "./pubg-score.util";
@@ -22,6 +25,43 @@ import { PubgHistoryService } from "./pubg-history.service";
 /** 매치가 없어 샤드를 못 정한 계정을 다시 탐색하기까지 두는 간격. */
 const SHARD_RECHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * 공식 랭크 갱신(rank-sync)을 같은 계정에 다시 허용하기까지의 간격.
+ *
+ * 누를 때마다 PUBG API 를 1~3콜 쓴다(시즌 통계 1 + 랭크 1, 캐시가 비면 시즌 목록 1).
+ * 앱 전체 예산이 분당 9콜이라 한 사람이 버튼을 두드리면 진행 중인 킬내기 방의
+ * 전적 수집이 밀린다. 공식 랭크는 몇 판을 해야 바뀌는 값이라 10분이면 충분하다.
+ */
+export const RANK_SYNC_COOLDOWN_MS = 10 * 60 * 1000;
+
+/**
+ * 갱신이 실패한 뒤 다시 시도할 수 있기까지의 간격(초).
+ *
+ * 실패했더라도 그 전에 시즌 통계 1콜은 이미 나갔을 수 있다. 바로 다시 누르게 두면
+ * 「실패 → 재시도」 반복으로 예산이 샌다. 다만 10분을 다 채우게 하면 일시 장애에
+ * 사용자가 너무 오래 묶이므로 짧게 둔다.
+ */
+export const RANK_SYNC_FAILURE_RETRY_SEC = 60;
+
+/** 쿨다운 키에 적는 「직전 시도가 실패했다」 표시 */
+const RANK_SYNC_FAILED = "failed";
+
+/** 계정별 rank-sync 쿨다운 키 */
+const rankSyncKey = (accountId: string) =>
+  `pubg:rank-sync:cooldown:${accountId}`;
+
+/** 계정별 시즌 통계 뒤 갱신 시도 표시 키 */
+const seasonStatsAttemptKey = (accountId: string) =>
+  `pubg:season-stats:attempt:${accountId}`;
+
+/**
+ * 플랫폼(샤드)을 몰라 공식 랭크를 물을 수 없는 경우.
+ *
+ * PUBG 를 부르지 않고 끝난 실패라 쿨다운을 남기지 않는다 — 그 구분을 위해
+ * 일반 `BadRequestException` 과 타입을 갈라 둔다. 밖으로는 400 으로 나간다.
+ */
+class PlatformUnknownError extends Error {}
+
 @Injectable()
 export class PubgService {
   private readonly logger = new Logger(PubgService.name);
@@ -30,6 +70,8 @@ export class PubgService {
     private readonly prisma: PrismaService,
     private readonly pubgApi: PubgApiService,
     private readonly history: PubgHistoryService,
+    // RedisModule 이 전역(@Global)이라 모듈 imports 를 따로 고치지 않아도 주입된다.
+    private readonly redis: RedisService,
   ) {}
 
   async getAccounts(userId: string) {
@@ -361,9 +403,72 @@ export class PubgService {
    * 공식 랭크는 NEXUS 편성 등급과 **다른 값이다.** 편성 등급을 대체하지 않고,
    * 화면에서도 라벨을 갈라 적는다. 랭크가 없는 계정(배치 미완)은 null 로 둔다 —
    * "브론즈"로 떨어뜨리면 없는 정보를 지어내는 셈이다.
+   *
+   * ## 계정별 쿨다운 (10분)
+   *
+   * 같은 계정은 `RANK_SYNC_COOLDOWN_MS` 에 한 번만 실제로 PUBG 를 부른다.
+   * 쿨다운 중에는 **오류를 내지 않고 저장된 값을 그대로 돌려준다** — 화면은
+   * 성공 응답 뒤 목록을 다시 읽을 뿐이라 사용자가 보는 결과는 「바뀐 게 없다」로
+   * 같고, 정상적인 재클릭에 빨간 오류 문구가 뜨는 편이 더 놀랍다.
+   *
+   * 기준은 둘이다.
+   * 1. DB `lastSyncedAt` — 성공한 갱신. Redis 가 비워져도 남는다.
+   * 2. Redis 쿨다운 키(SET NX) — 진행 중이거나 실패한 시도. 동시에 두 번 눌러도
+   *    한 번만 통과하고, 실패가 이어질 때도 예산이 새지 않는다.
+   *
+   * 직전 시도가 **실패**했을 때만은 429 로 알린다. 그때 조용히 성공처럼 돌려주면
+   * 방금 본 오류가 해결된 것으로 읽힌다.
    */
   async refreshRankSnapshot(userId: string, accountId: string) {
     const account = await this.findOwned(userId, accountId);
+
+    // (1) 최근에 성공한 갱신이 있으면 PUBG 를 부르지 않는다.
+    const sinceSync = Date.now() - (account.lastSyncedAt?.getTime() ?? 0);
+    if (sinceSync >= 0 && sinceSync < RANK_SYNC_COOLDOWN_MS) return account;
+
+    // (2) 시도 자체를 원자적으로 한 번만 통과시킨다(SET NX PX).
+    const key = rankSyncKey(accountId);
+    const token = await this.redis.acquireLock(key, RANK_SYNC_COOLDOWN_MS);
+    if (!token) {
+      if ((await this.redis.get(key)) === RANK_SYNC_FAILED) {
+        const remainSec = Math.max(
+          1,
+          Math.ceil((await this.redis.pttl(key)) / 1000),
+        );
+        throw new HttpException(
+          `조금 전 공식 랭크 갱신에 실패했어요. ${remainSec}초 뒤에 다시 눌러 주세요.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      // 다른 요청이 갱신 중이거나 방금 끝났다 — 저장된 값을 그대로 돌려준다.
+      return account;
+    }
+
+    try {
+      return await this.syncRankSnapshot(account);
+    } catch (error) {
+      if (error instanceof PlatformUnknownError) {
+        // PUBG 를 부르지 않고 끝난 실패다(플랫폼 미확인). 쿨다운을 걸면 안내 문구 대신
+        // 「조금 전 실패」가 떠서 무엇을 해야 하는지 가려진다. 표시를 지운다.
+        await this.redis.del(key).catch(() => undefined);
+        throw new BadRequestException(error.message);
+      }
+      // 그 밖의 실패(예산 초과·PUBG 장애)는 짧은 재시도 간격만 남긴다.
+      await this.redis
+        .set(key, RANK_SYNC_FAILED, RANK_SYNC_FAILURE_RETRY_SEC)
+        .catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /** 쿨다운을 통과한 뒤의 실제 갱신. PUBG API 를 부른다. */
+  private async syncRankSnapshot(account: {
+    id: string;
+    playerId: string;
+    playerName: string;
+    lastMatchShard: PubgPlatform | null;
+  }) {
+    const accountId = account.id;
 
     // 같은 버튼으로 시즌 통계(평균 딜량·KDA·생존 시간)도 함께 새로 받는다.
     // 랭크와 별개 정보라 실패해도 랭크 갱신은 계속한다.
@@ -379,7 +484,7 @@ export class PubgService {
     const shard =
       account.lastMatchShard ?? (await this.refreshShardIfUnknown(accountId));
     if (!shard) {
-      throw new BadRequestException(
+      throw new PlatformUnknownError(
         "플레이 플랫폼이 확인되지 않아 공식 랭크를 가져올 수 없습니다. 커스텀이 아닌 경기를 한 판 치른 뒤 다시 시도해주세요.",
       );
     }
@@ -431,9 +536,13 @@ export class PubgService {
 
   /** 시즌 통계를 다시 받을 때까지의 간격 */
   private static readonly SEASON_STATS_STALE_MS = 12 * 60 * 60 * 1000;
-  /** 한 계정을 다시 시도하기까지의 간격 — 실패가 이어져도 예산을 계속 쓰지 않게 한다 */
+  /**
+   * 한 계정을 다시 시도하기까지의 간격 — 실패가 이어져도 예산을 계속 쓰지 않게 한다.
+   *
+   * 시도 표시는 Redis 에 둔다(SET NX PX). 예전에는 프로세스 메모리 Map 이라
+   * 재시작하면 전부 잊었고, 인스턴스가 여럿이면 인스턴스마다 따로 한 번씩 나갔다.
+   */
   private static readonly SEASON_STATS_RETRY_MS = 10 * 60 * 1000;
-  private seasonStatsAttempts = new Map<string, number>();
 
   /**
    * 대표 계정의 시즌 통계 스냅샷. 호버 프로필·프로필·전적이 읽는다.
@@ -458,21 +567,12 @@ export class PubgService {
 
     const now = Date.now();
     const syncedAt = account.seasonStatsSyncedAt?.getTime() ?? 0;
-    const lastAttempt = this.seasonStatsAttempts.get(account.id) ?? 0;
     if (
       account.lastMatchShard &&
-      now - syncedAt > PubgService.SEASON_STATS_STALE_MS &&
-      now - lastAttempt > PubgService.SEASON_STATS_RETRY_MS
+      now - syncedAt > PubgService.SEASON_STATS_STALE_MS
     ) {
-      this.seasonStatsAttempts.set(account.id, now);
-      void this.refreshSeasonStats(account.id, { background: true }).catch(
-        (error: unknown) =>
-          this.logger.warn(
-            `시즌 통계 뒤 갱신 실패(${account.playerName}): ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          ),
-      );
+      // 응답을 붙잡지 않는다 — 시도 표시 확인(Redis)까지 뒤로 넘긴다.
+      void this.refreshSeasonStatsInBackground(account.id, account.playerName);
     }
 
     return {
@@ -482,6 +582,35 @@ export class PubgService {
       stats: (account.seasonStats as PubgSeasonStats | null) ?? null,
       syncedAt: account.seasonStatsSyncedAt,
     };
+  }
+
+  /**
+   * 묵은 시즌 통계를 뒤에서 새로 받는다. 절대 던지지 않는다(호출부가 기다리지 않는다).
+   *
+   * 계정마다 `SEASON_STATS_RETRY_MS` 에 한 번만 시도한다. 표시를 SET NX 로 잡으므로
+   * 같은 계정의 전적을 여러 사람이 동시에 열어도, 서버가 여러 대여도 한 번만 나간다.
+   * 예산 등급은 `passive`(창당 1콜) — 전적 화면을 훑는 것만으로 회원 조회 몫이나
+   * 킬내기 수집 몫이 줄지 않는다.
+   */
+  private async refreshSeasonStatsInBackground(
+    accountId: string,
+    playerName: string,
+  ): Promise<void> {
+    try {
+      const token = await this.redis.acquireLock(
+        seasonStatsAttemptKey(accountId),
+        PubgService.SEASON_STATS_RETRY_MS,
+      );
+      // 최근에 이미 시도했다(성공이든 실패든). 간격이 지날 때까지 다시 부르지 않는다.
+      if (!token) return;
+      await this.refreshSeasonStats(accountId, { background: true });
+    } catch (error) {
+      this.logger.warn(
+        `시즌 통계 뒤 갱신 실패(${playerName}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   /**

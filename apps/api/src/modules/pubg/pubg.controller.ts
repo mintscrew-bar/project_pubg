@@ -27,6 +27,24 @@ import { PubgHistoryService } from "./pubg-history.service";
 import { PubgRankingService } from "./pubg-ranking.service";
 import { PubgSearchService } from "./pubg-search.service";
 
+/**
+ * PUBG API 를 부르는 회원 경로에 거는 사용자별 제한(분당 횟수).
+ *
+ * 전역 가드(`AuthAwareThrottlerGuard`)가 로그인한 사용자를 `user:<id>` 로 세므로
+ * 경로마다·사람마다 따로 센다. 기본값(분당 100회)으로는 한 사람이 PUBG 전역 예산
+ * (분당 9콜)을 몇 초 만에 비울 수 있다.
+ *
+ * 이 제한은 「한 사람」만 막는다. 여러 사람이 함께 두드리는 경우는
+ * `PubgRateLimiterService` 의 회원 몫 상한(창당 4콜)이 막는다.
+ */
+const PUBG_LOOKUP_THROTTLE = { default: { limit: 5, ttl: 60_000 } };
+/** 등록은 조회(최대 2콜) + 랭크·시즌 통계(최대 3콜)라 한 번이 무겁다. */
+const PUBG_REGISTER_THROTTLE = { default: { limit: 3, ttl: 60_000 } };
+/** 랭크 갱신은 계정별 10분 쿨다운이 따로 있다. 이건 계정을 바꿔 가며 누르는 걸 막는다. */
+const PUBG_RANK_SYNC_THROTTLE = { default: { limit: 5, ttl: 60_000 } };
+/** 자동 산정은 PUBG 를 부르지 않지만 전적 50건을 읽어 다시 계산한다. */
+const PUBG_RECOMPUTE_THROTTLE = { default: { limit: 5, ttl: 60_000 } };
+
 @Controller("pubg")
 @UseGuards(JwtAuthGuard)
 export class PubgController {
@@ -48,12 +66,15 @@ export class PubgController {
    */
   @Post("accounts/lookup")
   @HttpCode(HttpStatus.OK)
+  // 닉네임별 캐시라 매번 다른 없는 닉네임을 넣으면 요청마다 2콜(steam·kakao)이 나간다.
+  @Throttle(PUBG_LOOKUP_THROTTLE)
   lookupPlayer(@Body() dto: LookupPubgPlayerDto) {
     return this.pubgService.lookupPlayer(dto.playerName);
   }
 
   @Post("accounts")
   @HttpCode(HttpStatus.CREATED)
+  @Throttle(PUBG_REGISTER_THROTTLE)
   registerAccount(
     @CurrentUser("sub") userId: string,
     @Body() dto: RegisterPubgAccountDto,
@@ -131,8 +152,14 @@ export class PubgController {
     return { ...history, season };
   }
 
-  /** 공식 PUBG 랭크 스냅샷 갱신. NEXUS 편성 등급과 다른 값이다. */
+  /**
+   * 공식 PUBG 랭크 스냅샷 갱신. NEXUS 편성 등급과 다른 값이다.
+   *
+   * 같은 계정은 10분에 한 번만 실제로 PUBG 를 부른다. 그 사이에 누르면 저장된 값을
+   * 그대로 돌려준다(`PubgService.refreshRankSnapshot`).
+   */
   @Post("accounts/:id/rank-sync")
+  @Throttle(PUBG_RANK_SYNC_THROTTLE)
   syncRank(@CurrentUser("sub") userId: string, @Param("id") accountId: string) {
     return this.pubgService.refreshRankSnapshot(userId, accountId);
   }
@@ -144,6 +171,7 @@ export class PubgController {
    * 사람이 판단한 값을 기계가 조용히 지우면 왜 바뀌었는지 아무도 모른다.
    */
   @Post("accounts/:id/recompute-balance")
+  @Throttle(PUBG_RECOMPUTE_THROTTLE)
   async recomputeBalance(
     @CurrentUser("sub") userId: string,
     @Param("id") accountId: string,

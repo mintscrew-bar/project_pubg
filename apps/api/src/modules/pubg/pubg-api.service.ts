@@ -9,7 +9,10 @@ import { ConfigService } from "@nestjs/config";
 import { PubgPlatform } from "@nexus/database";
 import type { PubgSeasonStats } from "@nexus/types";
 import { RedisService } from "../redis/redis.service";
-import { PubgRateLimiterService } from "./pubg-rate-limiter.service";
+import {
+  PubgRateLimiterService,
+  type PubgBudgetTier,
+} from "./pubg-rate-limiter.service";
 
 const API_BASE = "https://api.pubg.com/shards";
 
@@ -40,6 +43,13 @@ const PLAYER_MISS_CACHE_TTL_SEC = 10 * 60;
 const SEASON_CACHE_TTL_SEC = 12 * 60 * 60;
 /** 랭크 스냅샷 캐시. 랭크는 자주 바뀌지 않고, 프로필을 열 때마다 조회할 수 없다. */
 const RANKED_CACHE_TTL_SEC = 60 * 60;
+/**
+ * 뒤 갱신(`passive` 등급)이 예산을 기다리는 상한.
+ *
+ * 몫이 창당 1콜뿐이라 길게 기다려도 대부분 못 얻는다. 짧게 끊고 다음에
+ * 화면을 열 때 다시 시도하게 둔다.
+ */
+const PASSIVE_MAX_WAIT_MS = 10_000;
 
 /** 공식 PUBG 랭크 한 줄. NEXUS 편성 등급과는 다른 값이다. */
 export interface PubgRankedSnapshot {
@@ -109,8 +119,10 @@ export class PubgApiService {
 
     const cacheKey = `pubg:player:${trimmed.toLowerCase()}`;
     const cached = await this.redis.get(cacheKey);
-    if (cached) {
-      // 못 찾음도 캐시한다. 빈 문자열이 그 표시다.
+    // 못 찾음도 캐시한다. 빈 문자열이 그 표시다.
+    // `if (cached)` 로 보면 빈 문자열이 거짓이라 못 찾음 캐시가 한 번도 맞지 않는다 —
+    // 없는 닉네임을 같은 이름으로 다시 넣을 때마다 2콜(steam·kakao)씩 나갔다.
+    if (cached !== null && cached !== undefined) {
       return cached === "" ? null : (JSON.parse(cached) as PubgPlayerLookup);
     }
 
@@ -181,6 +193,8 @@ export class PubgApiService {
    * 닉네임 조회(`lookupPlayer`)와 달리 계정 ID 를 이미 알고 있을 때 쓴다.
    * 라운드 결과를 찾을 때마다 닉네임으로 다시 훑으면 샤드 탐색까지 딸려와
    * 예산을 두 배로 쓴다.
+   *
+   * 스크림 결과 수집용이라 예산 등급은 `game` 이다(회원 몫 상한에 걸리지 않는다).
    */
   async getPlayerMatchIds(
     platform: PubgPlatform,
@@ -190,7 +204,7 @@ export class PubgApiService {
     const url = `${API_BASE}/${SHARD_PATH[platform]}/players/${encodeURIComponent(playerId)}`;
     const body = await this.request<{
       data?: { relationships?: { matches?: { data?: { id: string }[] } } };
-    }>(url, { allowNotFound: true, background });
+    }>(url, { allowNotFound: true, background, tier: "game" });
     if (!body?.data)
       throw new ServiceUnavailableException(
         "참가자의 경기 목록을 받지 못했습니다.",
@@ -206,6 +220,11 @@ export class PubgApiService {
    * 예전 방식(팀 수만큼 콜)보다 훨씬 적다. 2026-12-22 실측: 10명 묶음도 1콜.
    *
    * 찾지 못한 계정은 결과에서 빠진다(빈 목록으로 넣지 않는다).
+   *
+   * 킬내기 수집기와 킬내기 시작 사전 조회만 쓴다. 그래서 `background` 값과
+   * 무관하게 예산 등급은 항상 `game` 이다 — `background` 는 「얼마나 기다릴지」만
+   * 정한다(false 면 2초 뒤 429, true 면 최대 90초 대기). 회원이 조회 버튼을
+   * 두드려 회원 몫을 다 써도 이 조회는 남은 몫으로 통과한다.
    *
    * @returns 계정 ID → 최근 매치 ID 목록
    */
@@ -226,7 +245,7 @@ export class PubgApiService {
           id: string;
           relationships?: { matches?: { data?: { id: string }[] } };
         }[];
-      }>(url, { allowNotFound: true, background });
+      }>(url, { allowNotFound: true, background, tier: "game" });
       if (!body?.data)
         throw new ServiceUnavailableException(
           "참가자의 경기 목록을 받지 못했습니다.",
@@ -255,7 +274,8 @@ export class PubgApiService {
 
     const cacheKey = `pubg:ranked:${SHARD_PATH[platform]}:${playerId}`;
     const cached = await this.redis.get(cacheKey);
-    if (cached) {
+    // 빈 문자열(랭크 없음)도 캐시 적중이다 — 거짓으로 보고 지나치면 매번 1콜을 쓴다.
+    if (cached !== null && cached !== undefined) {
       return cached === "" ? null : (JSON.parse(cached) as PubgRankedSnapshot);
     }
 
@@ -336,7 +356,13 @@ export class PubgApiService {
           gameModeStats?: Record<string, Record<string, number> | undefined>;
         };
       };
-    }>(url, { allowNotFound: true, background: options.background });
+    }>(url, {
+      allowNotFound: true,
+      background: options.background,
+      // 뒤에서 채우는 갱신은 가장 작은 몫(`passive`)만 쓴다. 전적 화면을 여러 명
+      // 훑는 것만으로 회원 조회 몫이나 수집기 몫이 줄면 안 된다.
+      tier: options.background ? "passive" : "member",
+    });
     if (!body?.data) return undefined;
 
     const total: PubgSeasonStats = {
@@ -384,6 +410,9 @@ export class PubgApiService {
   ): Promise<string | null> {
     const cacheKey = `pubg:season:${SHARD_PATH[platform]}`;
     const cached = await this.redis.get(cacheKey);
+    // 여기서는 빈 문자열(현재 시즌 못 찾음)을 일부러 적중으로 보지 않는다.
+    // 한 번의 이상 응답이 12시간 동안 「시즌 없음」으로 굳으면 그 사이 랭크 갱신이
+    // 저장된 공식 랭크를 null 로 덮는다. 못 찾았을 때는 다음 호출에서 다시 묻는다.
     if (cached) return cached || null;
 
     const body = await this.request<{
@@ -424,6 +453,13 @@ export class PubgApiService {
     options: {
       allowNotFound?: boolean;
       background?: boolean;
+      /**
+       * 예산 등급(`PubgRateLimiterService` 머리말 참고).
+       *
+       * 적지 않으면 `member` — 회원 몫 상한이 걸리는 안전한 쪽이 기본이다.
+       * 킬내기·스크림 진행에 필요한 조회만 `game` 을 명시한다.
+       */
+      tier?: PubgBudgetTier;
       /** 호출 한도에 잡히지 않는 경로(/matches) — 전역 예산을 쓰지 않는다 */
       unmetered?: boolean;
     } = {},
@@ -434,16 +470,23 @@ export class PubgApiService {
       );
     }
 
+    const tier: PubgBudgetTier = options.tier ?? "member";
     if (options.unmetered) {
       // 예산을 쓰지 않는다
     } else if (options.background) {
-      const ok = await this.rateLimiter.acquireWaiting();
+      const ok = await this.rateLimiter.acquireWaiting(
+        // 뒤 갱신(`passive`)은 오래 붙잡지 않는다. 몫이 창당 1콜이라 90초씩
+        // 기다리는 대기자가 쌓이면 Redis 만 두드리고, 어차피 다음에 화면을 열 때
+        // 다시 시도한다. 수집기(`game`)는 예전대로 90초까지 기다린다.
+        tier === "passive" ? PASSIVE_MAX_WAIT_MS : undefined,
+        tier,
+      );
       if (!ok) {
         this.logger.warn(`PUBG 예산 대기 초과로 요청 포기: ${url}`);
         return null;
       }
     } else {
-      await this.rateLimiter.acquireInteractive();
+      await this.rateLimiter.acquireInteractive(undefined, tier);
     }
 
     let res: Response;

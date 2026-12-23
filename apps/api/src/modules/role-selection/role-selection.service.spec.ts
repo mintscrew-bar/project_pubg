@@ -259,3 +259,155 @@ describe("RoleSelectionGateway.advanceAfterTeams — 게임별 다음 단계", (
     expect(gateway.completeRoleSelection).toHaveBeenCalledWith("room-1");
   });
 });
+
+describe("역할 선택 응답에 계정 비밀 정보가 실리지 않는다 (보안 점검 H1)", () => {
+  /**
+   * 예전에는 팀원을 `user: true` 로 읽은 방을 그대로 `role-selection-completed`
+   * 로 방송했다. User 의 모든 칼럼(이메일·비밀번호 해시·방송 토큰 해시·정지 사유)이
+   * 방 전체에 나갔고, 배그 방도 팀 확정 때 같은 경로를 타서 방이 시작될 때마다 샜다.
+   */
+  const PUBLIC_USER = { id: true, username: true, avatar: true };
+
+  /** 조회 인자 어디에도 `user: true` 가 없는지 본다 */
+  const expectNoFullUser = (calls: unknown[][]) => {
+    for (const [args] of calls) {
+      expect(JSON.stringify(args)).not.toContain('"user":true');
+    }
+  };
+
+  it("편성 확정은 팀원 User 를 공개 칼럼만 읽고, 방 비밀번호 해시를 빼고 돌려준다", async () => {
+    const roomRow = {
+      id: "room-1",
+      hostId: "host-1",
+      password: "$2b$10$room-password-hash",
+      teams: [{ id: "team-1", members: [] }],
+    };
+    const prisma = {
+      room: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({ gameTitle: "PUBG", pubgGameMode: null })
+          .mockResolvedValue(roomRow),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const service = new RoleSelectionService(prisma as any, {} as any);
+
+    const result = await service.completeRoleSelection("room-1");
+
+    expect(result).not.toHaveProperty("password");
+    expect(result).toMatchObject({ id: "room-1", hostId: "host-1" });
+    expectNoFullUser(prisma.room.findUnique.mock.calls);
+    // 확정 뒤 재조회(세 번째 호출)가 돌려주는 방이 밖으로 나간다.
+    expect(
+      prisma.room.findUnique.mock.calls[2][0].include.teams.include.members
+        .include.user,
+    ).toEqual({ select: PUBLIC_USER });
+  });
+
+  it("역할 선택 시작도 공개 칼럼만 읽고 방 비밀번호 해시를 뺀다", async () => {
+    const prisma = {
+      room: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: "room-1",
+          gameTitle: "LOL",
+          status: RoomStatus.DRAFT_COMPLETED,
+          password: "$2b$10$room-password-hash",
+          teams: [],
+        }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const service = new RoleSelectionService(prisma as any, {} as any);
+
+    const result = await service.startRoleSelection("room-1");
+
+    expect(result.room).not.toHaveProperty("password");
+    expectNoFullUser(prisma.room.findUnique.mock.calls);
+  });
+
+  it("역할 선택 결과의 member.user 는 공개 칼럼만 읽는다", async () => {
+    const prisma: any = {
+      room: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: "room-1",
+          teamMode: TeamMode.SNAKE_DRAFT,
+          status: RoomStatus.ROLE_SELECTION,
+          teams: [
+            {
+              id: "team-1",
+              members: [
+                { id: "member-1", userId: "user-1", assignedRole: null },
+              ],
+            },
+          ],
+        }),
+      },
+      teamMember: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: "member-1",
+          userId: "user-1",
+          assignedRole: "MID",
+          user: { id: "user-1", username: "미드", avatar: null },
+        }),
+      },
+    };
+    prisma.$transaction = jest.fn(async (callback: (tx: any) => unknown) =>
+      callback(prisma),
+    );
+    const service = new RoleSelectionService(prisma as any, {} as any);
+
+    const result = await service.selectRole("user-1", "room-1", "MID" as any);
+
+    expect(result.member.id).toBe("member-1");
+    expect(prisma.teamMember.findUnique).toHaveBeenCalledWith({
+      where: { id: "member-1" },
+      include: { user: { select: PUBLIC_USER } },
+    });
+    expectNoFullUser(prisma.room.findUnique.mock.calls);
+  });
+
+  it("role-selection-completed 는 방 데이터 없이 roomId 만 방송한다", async () => {
+    const emit = jest.fn();
+    const gateway = Object.create(RoleSelectionGateway.prototype);
+    Object.assign(gateway, {
+      server: { to: jest.fn(() => ({ emit })) },
+      completingRooms: new Set<string>(),
+      roomTimers: new Map(),
+      roomResolveTimers: new Map(),
+      prisma: {
+        room: {
+          findUnique: jest.fn().mockResolvedValue({
+            gameTitle: "PUBG",
+            pubgGameMode: "FREE_MATCH",
+            teamMode: TeamMode.MANUAL_TEAM,
+          }),
+        },
+      },
+      roleSelectionService: {
+        autoAssignRemainingRoles: jest.fn().mockResolvedValue(undefined),
+        // 서비스가 무엇을 돌려주든 방송에는 실리지 않아야 한다.
+        completeRoleSelection: jest.fn().mockResolvedValue({
+          id: "room-1",
+          teams: [
+            {
+              members: [{ user: { id: "user-1", email: "leak@example.com" } }],
+            },
+          ],
+        }),
+      },
+      matchService: { getRoomMatches: jest.fn().mockResolvedValue([]) },
+      matchGateway: { emitBracketGenerated: jest.fn() },
+    });
+
+    await gateway.completeRoleSelection("room-1");
+
+    const completed = emit.mock.calls.filter(
+      ([event]) => event === "role-selection-completed",
+    );
+    expect(completed).toEqual([
+      ["role-selection-completed", { roomId: "room-1" }],
+    ]);
+  });
+});

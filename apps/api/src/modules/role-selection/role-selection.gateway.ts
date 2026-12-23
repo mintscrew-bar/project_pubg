@@ -260,6 +260,7 @@ export class RoleSelectionGateway
         await this.completeRoleSelection(data.roomId);
       }
 
+      // member.user 는 서비스가 id·이름·아바타만 골라 읽는다(H1).
       return { success: true, member: result.member };
     } catch (error: any) {
       return { error: error.message };
@@ -439,8 +440,12 @@ export class RoleSelectionGateway
       });
 
       // Notify all clients
+      // 방 데이터는 싣지 않고 roomId 만 보낸다. 받는 쪽(역할 선택 화면·방송
+      // 오버레이)은 이 이벤트를 "끝났다 / 다시 조회하라" 신호로만 쓰고 내용은
+      // 읽지 않는다. 예전에는 팀원 User 행 전체(이메일·비밀번호 해시 등)가 든
+      // room 을 통째로 방송했다 (2026-12 보안 점검 H1).
       this.server.to(`room:${roomId}`).emit("role-selection-completed", {
-        room,
+        roomId,
       });
 
       // Emit bracket-generated so bracket page clients receive the data

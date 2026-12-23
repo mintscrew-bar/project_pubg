@@ -53,6 +53,39 @@ const ROLE_SELECTION_TTL_SECONDS = 2 * 60 * 60;
  */
 const RESTORE_MIN_REMAINING_MS = 15_000;
 
+/**
+ * 팀원의 User 에서 밖으로 내보내도 되는 칼럼.
+ *
+ * 예전에는 `user: true` 로 읽은 방을 그대로 소켓(`role-selection-completed`,
+ * `select-role` 응답)과 REST 응답에 실었다. `user: true` 는 User 의 모든 칼럼이라
+ * 이메일(평문·암호문·조회 해시), 비밀번호 해시, 방송 토큰 해시, 정지 사유까지
+ * 방 전체에 방송됐다. 배그 방도 팀 확정 때 completeRoleSelection 을 타므로
+ * 방이 시작될 때마다 나갔다 (2026-12 보안 점검 H1).
+ *
+ * 이 파일에서 User 를 읽을 때는 `true` 를 쓰지 말고 필요한 칼럼만 고른다.
+ * 화면이 쓰는 것은 id·이름·아바타뿐이다.
+ */
+const PUBLIC_USER_SELECT = {
+  id: true,
+  username: true,
+  avatar: true,
+} satisfies Prisma.UserSelect;
+
+/**
+ * 방 행에서 비밀번호 해시를 뺀다.
+ *
+ * `include` 로 읽은 Room 에는 스칼라 칼럼이 전부 들어 있고 그 안에 방 비밀번호
+ * 해시(`password`)가 있다. 이 모듈이 돌려주는 방은 소켓·REST 로 그대로 나가므로
+ * 반환 직전에 반드시 이 함수를 거친다. 화면은 이 값을 읽지 않는다.
+ */
+function withoutRoomPassword<T extends { password?: unknown }>(
+  room: T,
+): Omit<T, "password"> {
+  // 밑줄로 시작하는 이름은 "일부러 안 쓴다"는 표시다(eslint varsIgnorePattern).
+  const { password: _password, ...rest } = room;
+  return rest;
+}
+
 @Injectable()
 export class RoleSelectionService implements OnModuleInit {
   private readonly logger = new Logger(RoleSelectionService.name);
@@ -214,8 +247,9 @@ export class RoleSelectionService implements OnModuleInit {
         teams: {
           include: {
             members: {
+              // User 전체가 아니라 공개 칼럼만 (PUBLIC_USER_SELECT 설명 참고)
               include: {
-                user: true,
+                user: { select: PUBLIC_USER_SELECT },
               },
             },
           },
@@ -260,7 +294,8 @@ export class RoleSelectionService implements OnModuleInit {
     this.persist(roomId);
 
     return {
-      room,
+      // REST(POST /role-selection/:roomId/start) 응답으로 그대로 나간다.
+      room: withoutRoomPassword(room),
       state,
       timeRemaining: ROLE_SELECTION_TIME_MS,
     };
@@ -298,13 +333,11 @@ export class RoleSelectionService implements OnModuleInit {
       const room = await tx.room.findUnique({
         where: { id: roomId },
         include: {
+          // 누가 어느 팀인지만 확인한다. 이 방은 반환하지 않으므로
+          // User 는 읽을 필요가 없다.
           teams: {
             include: {
-              members: {
-                include: {
-                  user: true,
-                },
-              },
+              members: true,
             },
           },
         },
@@ -371,7 +404,8 @@ export class RoleSelectionService implements OnModuleInit {
       // updateMany는 include를 지원하지 않으므로 업데이트 후 재조회
       const updatedMember = await tx.teamMember.findUnique({
         where: { id: userTeamMember.id },
-        include: { user: true },
+        // 이 member 는 select-role 응답(소켓 ack·REST)으로 나간다. 공개 칼럼만.
+        include: { user: { select: PUBLIC_USER_SELECT } },
       });
 
       if (!updatedMember) {
@@ -610,8 +644,9 @@ export class RoleSelectionService implements OnModuleInit {
         teams: {
           include: {
             members: {
+              // User 전체가 아니라 공개 칼럼만 (PUBLIC_USER_SELECT 설명 참고)
               include: {
-                user: true,
+                user: { select: PUBLIC_USER_SELECT },
               },
             },
           },
@@ -664,8 +699,9 @@ export class RoleSelectionService implements OnModuleInit {
         teams: {
           include: {
             members: {
+              // User 전체가 아니라 공개 칼럼만 (PUBLIC_USER_SELECT 설명 참고)
               include: {
-                user: true,
+                user: { select: PUBLIC_USER_SELECT },
               },
             },
           },
@@ -680,7 +716,8 @@ export class RoleSelectionService implements OnModuleInit {
     // Clean up state
     this.forget(roomId);
 
-    return updatedRoom;
+    // REST(POST /role-selection/:roomId/complete) 응답으로 그대로 나간다.
+    return withoutRoomPassword(updatedRoom);
   }
 
   // ========================================
@@ -857,7 +894,10 @@ export class RoleSelectionService implements OnModuleInit {
     const timeRemaining = this.getTimeRemaining(roomId);
 
     return {
-      room,
+      // join-room 응답·role-selection-started·GET /role-selection/:roomId 로
+      // 나가는 방이다. User 는 위에서 이미 골라 읽지만 Room 스칼라에는
+      // 비밀번호 해시가 섞여 있어 여기서 뺀다.
+      room: withoutRoomPassword(room),
       state,
       timerEndAt: state?.timerEnd ?? null,
       timeRemaining,
