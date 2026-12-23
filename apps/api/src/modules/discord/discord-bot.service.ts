@@ -54,6 +54,7 @@ import {
   buildRoomDissolvedPanel,
   buildRoomProgressPanel,
   type PanelPayload,
+  type RoomProgressCoop,
   type RoomProgressScrim,
   type RoomProgressSnapshot,
   type RoomProgressStatus,
@@ -63,6 +64,7 @@ import {
   DEFAULT_PUBG_GAME_MODE,
   GAMES,
   PUBG_PLATFORM_LABELS,
+  findCoopTargetReach,
   getPubgGameMode,
   pubgGameModes,
   teamSizeForRoom,
@@ -1290,10 +1292,12 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
                   { name: "[롤] 20명 (4팀)", value: 20 },
                   { name: "[롤] 30명 (6팀)", value: 30 },
                   { name: "[롤] 40명 (8팀)", value: 40 },
-                  { name: "[배그 킬내기] 6명 (3대3)", value: 6 },
-                  { name: "[배그 킬내기] 8명 (4대4)", value: 8 },
-                  { name: "[배그 킬내기] 14명 (7대7 깐부)", value: 14 },
-                  { name: "[배그 킬내기] 16명 (8대8 깐부)", value: 16 },
+                  // 킬내기 정원표는 pubgRoomSizes("KILL_MATCH") = 8·12·16 (4인 스쿼드 2~4팀).
+                  // 옛 6·14명은 서버가 거절한다. 벽킬내기(4명~)는 이 명령으로 못 연다 —
+                  // 승부 방식 옵션이 없어 항상 겨루기로 만들어진다.
+                  { name: "[배그 킬내기] 8명 (2스쿼드)", value: 8 },
+                  { name: "[배그 킬내기] 12명 (3스쿼드)", value: 12 },
+                  { name: "[배그 킬내기] 16명 (4스쿼드)", value: 16 },
                   { name: "[배그 배틀로얄] 32명 (8팀)", value: 32 },
                   { name: "[배그 배틀로얄] 40명 (10팀)", value: 40 },
                   { name: "[배그 배틀로얄] 48명 (12팀)", value: 48 },
@@ -2144,6 +2148,8 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         gameTitle: true,
         pubgPlatform: true,
         pubgGameMode: true,
+        // 벽킬내기(COOP)는 목록에서 킬내기와 다른 이름으로 보여준다
+        killMatchWinRule: true,
         status: true,
         teamMode: true,
         isPrivate: true,
@@ -2203,7 +2209,12 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       // 킬내기인지 배틀로얄인지 목록에서 구분된다.
       const gameModeText =
         room.gameTitle === "PUBG" && room.pubgGameMode
-          ? `${getPubgGameMode(room.pubgGameMode).label} · `
+          ? `${
+              room.pubgGameMode === "KILL_MATCH" &&
+              room.killMatchWinRule === "COOP"
+                ? "벽킬내기"
+                : getPubgGameMode(room.pubgGameMode).label
+            } · `
           : "";
 
       embed.addFields({
@@ -3427,7 +3438,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 기본 정원은 게임·모드마다 다르다. 롤 10명을 배그 방에 그대로 쓰면
-    // "정원은 6, 8, 14, 16명 중에서" 같은 오류로 튕긴다.
+    // "정원은 8, 12, 16명 중에서" 같은 오류로 튕긴다.
     const resolvedPubgMode =
       gameTitle === "PUBG"
         ? ((pubgGameMode as PubgGameMode) ?? DEFAULT_PUBG_GAME_MODE)
@@ -3778,7 +3789,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     room: Parameters<DiscordBotService["renderProgressPanels"]>[2],
   ): Promise<RoomProgressSnapshot> {
     const isPubg = room.gameTitle === "PUBG";
-    const [teams, seriesRows, scrim] = await Promise.all([
+    const [teams, seriesRows, scrimProgress, coop] = await Promise.all([
       this.prisma.team.findMany({
         where: { roomId },
         orderBy: { createdAt: "asc" },
@@ -3822,7 +3833,15 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       isPubg && this.scrimProgressProvider
         ? this.scrimProgressProvider(roomId).catch(() => null)
         : Promise.resolve(null),
+      // 벽킬내기 합계·목표·성공 여부. 실패해도 패널은 그려야 해서 null 로 떨어뜨린다.
+      isPubg
+        ? this.loadCoopProgress(roomId).catch(() => null)
+        : Promise.resolve(null),
     ]);
+    // 제공자(ScrimService)가 이미 coop 을 채워 줬으면 그걸 쓴다.
+    const scrim: RoomProgressScrim | null = scrimProgress
+      ? { ...scrimProgress, coop: scrimProgress.coop ?? coop }
+      : null;
 
     const status = room.status as RoomProgressStatus;
     return {
@@ -3869,6 +3888,67 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           null,
       })),
       scrim,
+    };
+  }
+
+  /**
+   * 벽킬내기(협동 킬내기) 합산 현황. 벽킬내기가 아니거나 스크림이 없으면 null.
+   *
+   * 판정은 스크림 화면(ScrimService.coopState)과 같은 방식이다 — 모든 스쿼드 점수를
+   * 판이 끝난 시각 순으로 쌓아 목표에 닿으면 성공, 확정(COMPLETED)까지 못 닿으면 실패.
+   * 합계에는 수기 결과도 들어가지만 성공 판정은 끝난 시각이 있는 PUBG 기록으로만 한다.
+   */
+  private async loadCoopProgress(
+    roomId: string,
+  ): Promise<RoomProgressCoop | null> {
+    const room = await this.prisma.room.findUnique({
+      where: { id: roomId },
+      select: {
+        pubgGameMode: true,
+        killMatchWinRule: true,
+        scrim: {
+          select: {
+            status: true,
+            targetPoints: true,
+            rounds: {
+              select: {
+                results: {
+                  select: { teamId: true, points: true, finishedAt: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (
+      !room?.scrim ||
+      room.pubgGameMode !== "KILL_MATCH" ||
+      room.killMatchWinRule !== "COOP"
+    ) {
+      return null;
+    }
+    const results = room.scrim.rounds.flatMap((round) => round.results);
+    const targetPoints = room.scrim.targetPoints ?? null;
+    const reachedAt = targetPoints
+      ? findCoopTargetReach(
+          results.map((result) => ({
+            teamId: result.teamId,
+            points: result.points,
+            finishedAt: result.finishedAt ?? null,
+          })),
+          targetPoints,
+        )
+      : null;
+    return {
+      totalPoints: results.reduce((sum, result) => sum + result.points, 0),
+      targetPoints,
+      outcome:
+        reachedAt !== null
+          ? "SUCCESS"
+          : room.scrim.status === "COMPLETED"
+            ? "FAIL"
+            : "PENDING",
     };
   }
 

@@ -2179,6 +2179,11 @@ export class AdminService {
 
     await this.prisma.$transaction([
       this.prisma.scrimTeamResult.deleteMany({ where: { roundId } }),
+      // 개인 기록(사람별 킬·사망)도 같이 지운다. 팀 결과만 지우고 이걸 남기면,
+      // 수집기가 같은 매치를 다시 받아 **새 라운드**를 만들 때 개인 기록이 한 벌 더 생겨
+      // (유니크 키가 roundId+playerId 라 라운드가 다르면 겹침으로 안 걸린다)
+      // 화면의 개인 킬·데스가 두 배로 보인다.
+      this.prisma.scrimPlayerResult.deleteMany({ where: { roundId } }),
       this.prisma.scrimRound.update({
         where: { id: roundId },
         data: {

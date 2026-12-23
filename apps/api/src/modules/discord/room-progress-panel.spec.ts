@@ -413,6 +413,84 @@ describe("buildRoomProgressPanel", () => {
       expect(live).toContain("**순위** · 3판 집계");
     });
 
+    it("벽킬내기는 이름을 바꾸고 순위 대신 합계·목표를 보여준다", () => {
+      const cutoffAt = new Date("2026-12-22T13:00:00Z");
+      const base = {
+        totalRounds: 1,
+        completedRounds: 0,
+        timed: true,
+        cutoffAt,
+        standings: standings.slice(0, 2),
+        coop: { totalPoints: 75, targetPoints: 100, outcome: "PENDING" },
+      } as const;
+      const waiting = textOf(
+        buildRoomProgressPanel(
+          snapshot({
+            gameTitle: "PUBG",
+            status: "IN_PROGRESS",
+            scrim: {
+              ...base,
+              standings: [...base.standings],
+              status: "PENDING",
+            },
+          }),
+          links,
+        ),
+      );
+      expect(waiting).toContain("벽킬내기 시작 대기");
+
+      const live = textOf(
+        buildRoomProgressPanel(
+          snapshot({
+            gameTitle: "PUBG",
+            status: "IN_PROGRESS",
+            scrim: {
+              ...base,
+              standings: [...base.standings],
+              status: "IN_PROGRESS",
+              completedRounds: 2,
+            },
+          }),
+          links,
+        ),
+      );
+      expect(live).toContain("벽킬내기 진행 중");
+      expect(live).toContain("**합계 75 / 목표 100점** · 2판 집계");
+      // 한편이라 등수를 매기지 않는다
+      expect(live).not.toContain("**순위**");
+      expect(live).not.toContain("`1` 스쿼드1");
+      expect(live).toContain("스쿼드1 — **40**점 · 킬 10");
+    });
+
+    it("벽킬내기 종료 카드는 1위 대신 목표 달성 여부를 올린다", () => {
+      const finished = (outcome: "SUCCESS" | "FAIL", totalPoints: number) =>
+        textOf(
+          buildRoomProgressPanel(
+            snapshot({
+              gameTitle: "PUBG",
+              status: "COMPLETED",
+              scrim: {
+                status: "COMPLETED",
+                totalRounds: 1,
+                completedRounds: 4,
+                timed: true,
+                cutoffAt: null,
+                standings: standings.slice(0, 1),
+                coop: { totalPoints, targetPoints: 100, outcome },
+              },
+            }),
+            links,
+          ),
+        );
+      const success = finished("SUCCESS", 104);
+      expect(success).toContain("✅ **목표 달성** — 합계 104 / 목표 100점");
+      expect(success).not.toContain("🏆 **1위");
+
+      const fail = finished("FAIL", 62);
+      expect(fail).toContain("❌ **목표 미달** — 합계 62 / 목표 100점");
+      expect(fail).not.toContain("🏆 **1위");
+    });
+
     it("종료 카드는 1위 스쿼드를 올린다", () => {
       const text = textOf(
         buildRoomProgressPanel(

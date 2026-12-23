@@ -20,6 +20,7 @@ import {
   COOP_KILL_MATCH_NOTES,
   PUBG_SANHOK_MAP,
   killMatchPointRule,
+  needsDetailedPoints,
   calculateScrimPoints,
   defaultPointRuleForMode,
   defaultPresetKeyForMode,
@@ -168,18 +169,20 @@ export default function ScrimPage() {
 
   const isHost = !!user && !!room && room.hostId === user.id;
   const isKillMatch = room?.pubgGameMode === "KILL_MATCH";
-  // 킬내기 방은 「킬내기 종료」, 배틀로얄은 「스크림 종료」
-  const endLabel = isKillMatch ? "킬내기 종료" : "스크림 종료";
   const winRule = room?.killMatchWinRule ?? "TARGET_OR_TIME";
+  // 벽킬내기(협동) — 팀끼리 겨루지 않으므로 「킬내기」·승패 문구를 쓰지 않는다
+  const isCoop = isKillMatch && winRule === "COOP";
+  // 방 종류에 맞춰 「벽킬내기 종료」·「킬내기 종료」·「스크림 종료」
+  const modeName = isCoop ? "벽킬내기" : isKillMatch ? "킬내기" : "스크림";
+  const endLabel = `${modeName} 종료`;
   // 「목표 20점 선착 · 제한 60분」처럼 한 줄로
-  const winRuleText =
-    winRule === "COOP"
-      ? `벽킬내기 · 모든 스쿼드 합산 ${room?.killMatchTargetPoints ?? 20}점 · 제한 ${room?.killMatchDurationMinutes ?? 60}분 안에 채우면 성공, 못 채우면 벌칙`
-      : winRule === "TIME"
-        ? `진행시간 ${room?.killMatchDurationMinutes ?? 60}분 · 끝났을 때 점수가 높은 팀 승리`
-        : winRule === "TARGET"
-          ? `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 시간 제한 없음(최대 6시간)`
-          : `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 제한 ${room?.killMatchDurationMinutes ?? 60}분(그때까지 못 채우면 점수로)`;
+  const winRuleText = isCoop
+    ? `벽킬내기 · 모든 스쿼드 합산 ${room?.killMatchTargetPoints ?? 20}점 · 제한 ${room?.killMatchDurationMinutes ?? 60}분 안에 채우면 성공, 못 채우면 벌칙`
+    : winRule === "TIME"
+      ? `진행시간 ${room?.killMatchDurationMinutes ?? 60}분 · 끝났을 때 점수가 높은 팀 승리`
+      : winRule === "TARGET"
+        ? `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 시간 제한 없음(최대 6시간)`
+        : `목표 ${room?.killMatchTargetPoints ?? 20}점 먼저 달성한 팀 승리 · 제한 ${room?.killMatchDurationMinutes ?? 60}분(그때까지 못 채우면 점수로)`;
 
   const roomStatus = (roomQuery.data as { status?: string } | undefined)
     ?.status;
@@ -323,7 +326,8 @@ export default function ScrimPage() {
       await load();
     } catch (err: any) {
       addToast(
-        err?.response?.data?.message || "스크림을 시작하지 못했습니다.",
+        err?.response?.data?.message ||
+          `${isCoop ? "벽킬내기를" : "스크림을"} 시작하지 못했습니다.`,
         "error",
       );
     } finally {
@@ -436,7 +440,10 @@ export default function ScrimPage() {
     setBusy(true);
     try {
       await scrimApi.completeScrim(roomId);
-      addToast("스크림을 확정했습니다.", "success");
+      addToast(
+        `${modeName}${isKillMatch ? "를" : "을"} 확정했습니다.`,
+        "success",
+      );
       await load();
     } catch (err: any) {
       addToast(err?.response?.data?.message || "확정하지 못했습니다.", "error");
@@ -462,7 +469,7 @@ export default function ScrimPage() {
         // 기본으로 띄우면 사망 감점이 빠진 채 시작된다.
         mode={room?.pubgGameMode ?? "BATTLE_ROYALE"}
         killMatchRuleText={winRuleText}
-        coop={isKillMatch && winRule === "COOP"}
+        coop={isCoop}
         killMatchRule={
           isKillMatch
             ? killMatchPointRule(winRule, {
@@ -560,7 +567,10 @@ export default function ScrimPage() {
 
   // 킬내기 머리글 한 줄: 승부 방식 · 점수 규칙 · 집계 방식
   const killPts = (value: number) => (value > 0 ? `+${value}` : `${value}`);
-  const coopRule = winRule === "COOP";
+  const coopRule = isCoop;
+  // 맵별 치킨·사람별 감점·탑텐 면제가 있는 점수표 — 서버가 시작 뒤 규칙 변경과
+  // PUBG 자동 수집 판의 수정을 거절한다(400). 누를 수 없는 버튼은 아예 띄우지 않는다.
+  const detailedRule = needsDetailedPoints(scrim.pointRule);
   const killMatchRuleLine = coopRule
     ? [
         `벽킬내기 · 모두 합쳐 목표 ${scrim.targetPoints ?? room?.killMatchTargetPoints ?? 20}점 · 제한 ${room?.killMatchDurationMinutes ?? 60}분`,
@@ -598,9 +608,11 @@ export default function ScrimPage() {
             {/* 진행 단계는 따로 한 줄(상자)을 차지하던 것을 「킬내기」 옆 작은 줄로 줄였다 */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <p className="text-sm font-semibold text-accent-primary">
-                {room?.pubgGameMode === "KILL_MATCH"
-                  ? "킬내기"
-                  : "배틀로얄 스크림"}
+                {coopRule
+                  ? "벽킬내기"
+                  : isKillMatch
+                    ? "킬내기"
+                    : "배틀로얄 스크림"}
               </p>
               <ScrimFlowStepper
                 mode={room?.pubgGameMode ?? "BATTLE_ROYALE"}
@@ -617,7 +629,8 @@ export default function ScrimPage() {
               {room?.name ?? "스크림"}
             </h1>
             <p className="mt-1 break-keep text-sm text-text-secondary">
-              {scrim.cutoffAt ? (
+              {/* 벽킬내기는 팀장 준비 단계(마감 시각이 아직 없음)에도 협동 문구로 — 「선착」을 쓰지 않는다 */}
+              {scrim.cutoffAt || coopRule ? (
                 killMatchRuleLine
               ) : (
                 <>
@@ -650,17 +663,20 @@ export default function ScrimPage() {
             )}
             {isHost && scrim.status !== "COMPLETED" && (
               <>
-                <Button
-                  variant="ghost"
-                  onClick={() => setRuleOpen((open) => !open)}
-                >
-                  포인트 규칙
-                </Button>
+                {/* 상세 점수표는 시작한 뒤 바꿀 수 없다(서버가 거절) — 버튼을 숨긴다 */}
+                {!detailedRule && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setRuleOpen((open) => !open)}
+                  >
+                    포인트 규칙
+                  </Button>
+                )}
                 {/* 시간제 킬내기는 최종 집계가 끝나면 자동 확정된다 — 방장 확정 버튼이 없다 */}
                 {!scrim.cutoffAt && (
                   <Button onClick={handleComplete} disabled={busy}>
                     <Flag className="mr-1.5 h-4 w-4" />
-                    {isKillMatch ? "킬내기 확정" : "스크림 확정"}
+                    {modeName} 확정
                   </Button>
                 )}
               </>
@@ -668,7 +684,7 @@ export default function ScrimPage() {
           </div>
         </header>
 
-        {ruleOpen && isHost && (
+        {ruleOpen && isHost && !detailedRule && (
           <Card>
             <CardHeader>
               <CardTitle>포인트 규칙 변경</CardTitle>
@@ -754,6 +770,7 @@ export default function ScrimPage() {
               teams={teams}
               myTeamId={myTeamId}
               isHost={isHost}
+              coop={coopRule}
               onSaved={load}
             />
           )}
@@ -816,6 +833,8 @@ export default function ScrimPage() {
                 (r) => r.roundNumber === roundNumber,
               );
               if (!round) return null;
+              // PUBG 자동 수집 판 + 상세 점수표는 서버가 수정을 거절한다 — 편집기를 열지 않는다
+              if (detailedRule && round.pubgMatchId) return null;
               return (
                 <RoundResultForm
                   key={round.id}
@@ -1324,8 +1343,16 @@ function ScrimSetup({
       <div className="flex flex-1 items-center justify-center px-5 py-20">
         <EmptyState
           icon={Trophy}
-          title="아직 스크림이 시작되지 않았습니다"
-          description="방장이 시작하면 경기별 결과와 누적 팀 순위가 표시됩니다."
+          title={
+            coop
+              ? "아직 벽킬내기가 시작되지 않았습니다"
+              : "아직 스크림이 시작되지 않았습니다"
+          }
+          description={
+            coop
+              ? "방장이 시작하면 매치별 결과와 모든 스쿼드 합산 점수가 표시됩니다."
+              : "방장이 시작하면 경기별 결과와 누적 팀 순위가 표시됩니다."
+          }
         />
       </div>
     );
@@ -1337,7 +1364,9 @@ function ScrimSetup({
       <div className={`mx-auto space-y-6 ${coop ? "max-w-5xl" : "max-w-2xl"}`}>
         <ScrimFlowStepper mode={mode} currentStep={0} />
         <header>
-          <h1 className="text-2xl font-bold text-text-primary">스크림 설정</h1>
+          <h1 className="text-2xl font-bold text-text-primary">
+            {coop ? "벽킬내기 설정" : "스크림 설정"}
+          </h1>
           <p className="mt-2 text-sm text-text-secondary">
             {mode === "KILL_MATCH"
               ? "시작 버튼을 누르면 제한시간이 흐르고, 참가 계정을 기준으로 경기 결과를 자동 수집합니다."
@@ -1435,7 +1464,7 @@ function ScrimSetup({
                 onClick={() => onCreate(rule, totalRounds)}
                 disabled={busy}
               >
-                스크림 시작
+                {coop ? "벽킬내기 시작" : "스크림 시작"}
               </Button>
             </div>
           </CardContent>
@@ -1445,16 +1474,35 @@ function ScrimSetup({
   );
 }
 
+/** 데스 감점 한 칸의 상한 */
+const DEATH_PENALTY_MAX = 99;
+
+/**
+ * 데스 감점 칸에 친 글자를 0~99 정수 글자로 다듬는다.
+ *
+ * 예전에는 「1.5」→1, 「150」→99, 「-3」→3 으로 저장할 때 조용히 바뀌어, 칸에 보이는 값과
+ * 실제 점수표가 달랐다. 치는 순간 숫자 아닌 글자를 지우고 99 를 넘으면 99 로 고쳐
+ * 칸에 보이는 값이 곧 저장되는 값이 되게 한다. 빈 칸은 그대로 빈 칸(기본 1점).
+ */
+function sanitizeDeathInput(raw: string) {
+  const digits = raw.replace(/\D/g, "");
+  if (digits === "") return "";
+  return String(Math.min(DEATH_PENALTY_MAX, Number.parseInt(digits, 10)));
+}
+
 /**
  * 사람별 데스 감점 입력(글자)을 점수표로 바꾼다.
- * 「3」이든 「-3」이든 3점 감점으로 본다. 비었거나 숫자가 아니면 기본(1점)이라 뺀다.
+ * 칸에는 0~99 정수만 들어온다(sanitizeDeathInput). 빈 칸은 기본(1점)이라 표에서 빼고,
+ * 「0」은 감점 없음으로 넣는다.
  */
 function parseDeathInputs(inputs: Record<string, string>) {
   const out: Record<string, number> = {};
   for (const [userId, raw] of Object.entries(inputs)) {
-    const value = Number.parseInt(raw.trim(), 10);
-    if (!Number.isFinite(value)) continue;
-    out[userId] = -Math.min(99, Math.abs(value));
+    const text = sanitizeDeathInput(raw);
+    if (text === "") continue;
+    const value = Number.parseInt(text, 10);
+    // −0 이 아니라 0 으로 — JSON 으로는 같지만 화면 비교에서 헷갈리지 않게
+    out[userId] = value === 0 ? 0 : -value;
   }
   return out;
 }
@@ -1468,8 +1516,9 @@ function pointRuleChips(rule: PubgPointRule): string[] {
     sanhok !== undefined
       ? `치킨 +${chicken} · 사녹 +${sanhok}`
       : `치킨 +${chicken}`,
-    rule.deathPointsByUser
-      ? "사망 사람별 감점"
+    // 빈 표({})는 모두 기본값이라 「사람별」로 적지 않는다
+    rule.deathPointsByUser && Object.keys(rule.deathPointsByUser).length > 0
+      ? `사망 사람별 감점(기본 ${rule.deathPoints ?? 0})`
       : `사망 ${rule.deathPoints ?? 0}`,
     ...(rule.top10SurvivorNoDeathPenalty
       ? ["개인 생존 10명 안 사망은 감점 없음"]
@@ -1541,7 +1590,7 @@ function CoopRuleSetup({
         <p className="text-sm font-semibold text-text-primary">
           데스 감점{" "}
           <span className="font-normal text-text-tertiary">
-            · 죽으면 깎을 점수 · 비우면 1점
+            · 죽으면 깎을 점수(0~99) · 비우면 1점 · 0은 감점 없음
           </span>
         </p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1565,18 +1614,25 @@ function CoopRuleSetup({
                     <span className="text-sm font-bold text-text-tertiary">
                       −
                     </span>
+                    {/*
+                      type="number" 는 「1.5」「-3」「1e2」를 받아 주고 값을 비워 돌려주기도 해서
+                      글자 칸으로 두고 직접 거른다 — 0~99 정수만 남는다.
+                    */}
                     <input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
-                      min={0}
-                      max={99}
+                      pattern="[0-9]*"
+                      maxLength={3}
+                      autoComplete="off"
                       placeholder="1"
-                      aria-label={`${player.username} 데스 감점`}
+                      aria-label={`${player.username} 데스 감점 (0~99)`}
                       value={deathByUser[player.userId] ?? ""}
                       onChange={(event) =>
                         onChange({
                           ...deathByUser,
-                          [player.userId]: event.target.value,
+                          [player.userId]: sanitizeDeathInput(
+                            event.target.value,
+                          ),
                         })
                       }
                       className="h-8 w-14 rounded-md bg-bg-tertiary px-2 text-center text-sm font-bold tabular-nums text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-accent-primary"
@@ -2255,12 +2311,15 @@ function ProvisionalEntry({
   teams,
   myTeamId,
   isHost,
+  coop = false,
   onSaved,
 }: {
   roomId: string;
   teams: { id: string; name: string }[];
   myTeamId: string | null;
   isHost: boolean;
+  /** 벽킬내기 — 수기 점수가 어림값이라는 안내를 붙인다 */
+  coop?: boolean;
   onSaved: () => Promise<unknown> | void;
 }) {
   const { addToast } = useToast();
@@ -2318,6 +2377,13 @@ function ProvisionalEntry({
           기록이 오면 그 값으로 바뀝니다. 확인되지 않은 수기 결과는 확정 때
           빠집니다.
         </p>
+        {/* 벽킬내기 수기 점수는 서버가 「치킨 기본 점수 + 킬 − 사망×1」로만 어림한다 */}
+        {coop && (
+          <p className="mt-1 break-keep text-xs text-accent-warning">
+            수기 점수는 어림값이에요. PUBG 기록이 오면 사람별 감점·탑텐
+            면제·사녹 치킨을 반영해 바뀌어요.
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-end">
         {isHost && (

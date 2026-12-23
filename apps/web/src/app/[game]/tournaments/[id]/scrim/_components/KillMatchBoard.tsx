@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type CSSProperties,
   type ReactNode,
   type TouchEvent,
   useMemo,
@@ -8,7 +9,11 @@ import {
   useState,
 } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { PubgPointRule, ScrimLeaderboardRow } from "@nexus/types";
+import {
+  needsDetailedPoints,
+  type PubgPointRule,
+  type ScrimLeaderboardRow,
+} from "@nexus/types";
 import { SERIES_COLORS } from "./ScrimProgressChart";
 
 /**
@@ -39,6 +44,8 @@ export type KillMatchRound = {
   id: string;
   roundNumber: number;
   status: string;
+  /** PUBG 에서 자동 수집한 판이면 그 매치 ID — 상세 점수표에서는 이 판을 고칠 수 없다 */
+  pubgMatchId?: string | null;
   /** "PROVISIONAL" 이면 팀이 직접 적은 수기 결과 — PUBG 기록이 오면 바뀐다 */
   resultSource?: string | null;
   results: KillMatchResult[];
@@ -99,6 +106,8 @@ export type KillMatchRoomTeam = {
 export type TeamMemberEntry<P extends KillMatchPlayer = KillMatchPlayer> = {
   key: string;
   name: string;
+  /** 사이트 유저 ID — 사람별 사망 감점(deathPointsByUser)을 찾는 데 쓴다. 못 찾은 기록은 null */
+  userId: string | null;
   /** 경기 당시 배그 닉네임 */
   pubgName?: string;
   player: P | null;
@@ -124,6 +133,7 @@ export function mergeTeamMembers<P extends KillMatchPlayer>(
     const player = found >= 0 ? left.splice(found, 1)[0] : null;
     return {
       key: member.id,
+      userId: userId ?? player?.userId ?? null,
       name:
         member.user?.nickname ??
         member.user?.username ??
@@ -136,6 +146,7 @@ export function mergeTeamMembers<P extends KillMatchPlayer>(
   for (const record of left) {
     entries.push({
       key: record.playerId,
+      userId: record.userId,
       name: record.playerName,
       pubgName: undefined,
       player: record,
@@ -164,6 +175,8 @@ type TeamView = {
     result: KillMatchResult;
     /** 수기(임시) 결과 — PUBG 확인 전 */
     provisional: boolean;
+    /** PUBG 에서 자동 수집한 판(매치 ID 있음) */
+    auto: boolean;
   }[];
   chickens: number;
   reached: boolean;
@@ -260,6 +273,7 @@ export function KillMatchBoard({
               roundNumber: round.roundNumber,
               result,
               provisional: round.resultSource === "PROVISIONAL",
+              auto: !!round.pubgMatchId,
             })),
         )
         .sort((a, b) => {
@@ -313,7 +327,9 @@ export function KillMatchBoard({
   };
 
   return (
-    <section aria-label="킬내기 진행 현황">
+    <section
+      aria-label={scrim.coop ? "벽킬내기 진행 현황" : "킬내기 진행 현황"}
+    >
       <div className="flex items-center gap-1.5 border-b border-bg-tertiary pb-2">
         <div className="flex min-w-0 gap-1.5 overflow-x-auto" role="tablist">
           {TABS.map((label, index) => (
@@ -376,7 +392,12 @@ export function KillMatchBoard({
             />
           ))}
         {tab === 1 && (
-          <MembersSlide scrim={scrim} views={views} teams={teams} />
+          <MembersSlide
+            scrim={scrim}
+            views={views}
+            teams={teams}
+            coop={!!scrim.coop}
+          />
         )}
         {tab === 2 && (
           <MatchesSlide
@@ -389,7 +410,14 @@ export function KillMatchBoard({
             onRemoveProvisional={onRemoveProvisional}
           />
         )}
-        {tab === 3 && <TrendSlide scrim={scrim} views={views} now={now} />}
+        {tab === 3 && (
+          <TrendSlide
+            scrim={scrim}
+            views={views}
+            now={now}
+            coop={!!scrim.coop}
+          />
+        )}
       </div>
 
       <div className="mt-3 flex justify-center gap-1.5" aria-hidden>
@@ -493,7 +521,11 @@ function CoopStatusSlide({
   return (
     <Slide
       title={target ? `벽킬내기 · 목표 ${target}점` : "벽킬내기"}
-      note="모든 스쿼드 점수를 합칩니다 · 개인 생존 10명 안 사망은 감점 없음"
+      note={`모든 스쿼드 점수를 합칩니다${
+        scrim.pointRule.top10SurvivorNoDeathPenalty
+          ? " · 개인 생존 10명 안 사망은 감점 없음"
+          : ""
+      }`}
     >
       <div
         className={`m-keep-border mb-4 rounded-lg border p-4 sm:p-5 ${
@@ -601,14 +633,15 @@ function CoopStatusSlide({
         {views.map((view) => (
           <div
             key={view.key}
-            className="flex items-center gap-3 rounded-lg bg-bg-tertiary/40 px-3 py-2.5"
+            className="flex min-w-0 items-center gap-3 rounded-lg bg-bg-tertiary/40 px-3 py-2.5"
           >
             <TeamChip view={view} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-text-primary">
                 {view.name}
               </p>
-              <p className="whitespace-nowrap text-xs text-text-tertiary">
+              {/* 한 줄로 두되 좁으면 말줄임 — 오른쪽 점수와 겹치지 않게 */}
+              <p className="truncate text-xs text-text-tertiary">
                 {view.matches.length}매치 · {view.row.totalKills}킬 ·{" "}
                 {view.row.totalDeaths}사망
                 {view.hasProvisional ? " · 수기" : ""}
@@ -973,10 +1006,13 @@ function MembersSlide({
   scrim,
   views,
   teams,
+  coop,
 }: {
   scrim: KillMatchScrim;
   views: TeamView[];
   teams: KillMatchRoomTeam[];
+  /** 벽킬내기 — 모두 한편이라 「N위」와 1위 강조를 뺀다 */
+  coop: boolean;
 }) {
   const recordsByTeam = new Map(
     (scrim.teamPlayers ?? []).map((team) => [team.teamId, team.players]),
@@ -986,12 +1022,25 @@ function MembersSlide({
   );
   const started = scrim.rounds.length > 0;
   const rule = scrim.pointRule;
+  // 사람별 사망 감점표 — 빈 표({})는 모두 기본값이라 없는 것으로 본다
+  const byUser =
+    rule.deathPointsByUser && Object.keys(rule.deathPointsByUser).length > 0
+      ? rule.deathPointsByUser
+      : null;
+  /** 이 사람이 죽으면 깎이는 점수(음수 또는 0). 표에 없으면 기본값 */
+  const penaltyOf = (userId: string | null) =>
+    (userId ? byUser?.[userId] : undefined) ?? rule.deathPoints ?? 0;
+  const deathNote = byUser
+    ? " · 사망 감점은 사람마다 달라요(이름 아래 표시)"
+    : (rule.deathPoints ?? 0) !== 0
+      ? ` · 사망 ${signed(rule.deathPoints ?? 0)}`
+      : "";
   return (
     <Slide
       title="팀원 기록"
-      note={`킬/사망/어시스트 · 개인 점수 = 킬 ${signed(rule.killPoints)}${
-        (rule.deathPoints ?? 0) !== 0
-          ? ` · 사망 ${signed(rule.deathPoints ?? 0)}`
+      note={`킬/사망/어시스트 · 개인 점수 = 킬 ${signed(rule.killPoints)}${deathNote}${
+        rule.top10SurvivorNoDeathPenalty
+          ? " · 개인 생존 10명 안에서 죽으면 감점 없음"
           : ""
       } (치킨 보너스는 팀 점수에만)`}
     >
@@ -1003,7 +1052,8 @@ function MembersSlide({
               membersByTeam.get(view.teamId!) ?? [],
               recordsByTeam.get(view.teamId!) ?? [],
             );
-            const first = started && view.rank === 1;
+            // 벽킬내기는 순위가 없다 — 1위 강조를 하지 않는다
+            const first = !coop && started && view.rank === 1;
             return (
               <div
                 key={view.key}
@@ -1015,9 +1065,11 @@ function MembersSlide({
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="flex min-w-0 items-center font-extrabold text-text-primary">
-                    <span className="mr-1.5 text-xs text-text-tertiary">
-                      {started ? `${view.rank}위` : "대기"}
-                    </span>
+                    {(!coop || !started) && (
+                      <span className="mr-1.5 whitespace-nowrap text-xs text-text-tertiary">
+                        {started ? `${view.rank}위` : "대기"}
+                      </span>
+                    )}
                     <TeamChip view={view} />
                     <span className="truncate">{view.name}</span>
                   </p>
@@ -1032,7 +1084,11 @@ function MembersSlide({
                 </div>
                 <ul className="grid flex-1 auto-rows-fr gap-1">
                   {entries.map((entry) => (
-                    <MemberRow key={entry.key} entry={entry} />
+                    <MemberRow
+                      key={entry.key}
+                      entry={entry}
+                      deathPenalty={byUser ? penaltyOf(entry.userId) : null}
+                    />
                   ))}
                 </ul>
               </div>
@@ -1043,18 +1099,35 @@ function MembersSlide({
   );
 }
 
-function MemberRow({ entry }: { entry: TeamMemberEntry }) {
+function MemberRow({
+  entry,
+  deathPenalty,
+}: {
+  entry: TeamMemberEntry;
+  /** 사람별 감점이 있는 방에서만 — 이 사람이 죽으면 깎이는 점수(음수 또는 0) */
+  deathPenalty: number | null;
+}) {
   const player = entry.player;
   const kda = player
     ? (player.kills + player.assists) / Math.max(1, player.deaths)
     : 0;
   return (
     <li className="grid grid-cols-[1fr_auto_2.75rem] items-center gap-3 rounded bg-black/20 px-3 py-2 sm:grid-cols-[1fr_auto_4.5rem_3rem]">
-      <span className="min-w-0 truncate">
-        <b className="text-sm text-text-primary">{entry.name}</b>
-        {entry.pubgName && entry.pubgName !== entry.name && (
-          <span className="ml-1.5 text-[11px] text-text-tertiary">
-            {entry.pubgName}
+      <span className="min-w-0">
+        <span className="block truncate">
+          <b className="text-sm text-text-primary">{entry.name}</b>
+          {entry.pubgName && entry.pubgName !== entry.name && (
+            <span className="ml-1.5 text-[11px] text-text-tertiary">
+              {entry.pubgName}
+            </span>
+          )}
+        </span>
+        {/* 사람별 감점 — 이름 아래 작은 글자로 「데스 −3」 */}
+        {deathPenalty !== null && (
+          <span className="block truncate text-[11px] leading-tight text-text-tertiary">
+            {deathPenalty === 0
+              ? "데스 감점 없음"
+              : `데스 −${Math.abs(deathPenalty)}`}
           </span>
         )}
       </span>
@@ -1117,13 +1190,21 @@ function MatchesSlide({
   const tint = (view: TeamView, percent: number) => ({
     background: `color-mix(in srgb, ${view.color} ${percent}%, rgb(var(--color-bg-secondary)))`,
   });
+  // 폰에서는 팀 하나에 152px(칸 38px)만 쓰므로 칸 여백·글자를 줄인다
   const cell =
-    "h-10 whitespace-nowrap border-b border-r border-white/5 px-2.5 text-right tabular-nums";
+    "h-10 whitespace-nowrap border-b border-r border-white/5 px-1 text-right text-xs tabular-nums sm:px-2.5 sm:text-[13px]";
+  // 상세 점수표(맵별 치킨·사람별 감점·탑텐 면제)에서는 서버가 PUBG 자동 수집 판의
+  // 수정을 거절한다 — 그 줄은 눌러도 편집기를 열지 않는다
+  const detailedRule = needsDetailedPoints(scrim.pointRule);
+  const editable = (match: TeamView["matches"][number]) =>
+    canEdit && !match.provisional && !(detailedRule && match.auto);
+  // 고칠 수 있는 줄이 하나라도 있을 때만 「줄을 누르면 결과 수정」을 적는다
+  const anyEditable = views.some((view) => view.matches.some(editable));
 
   return (
     <Slide
       title="매치 기록"
-      note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치 · 수기 = PUBG 기록이 오면 바뀜${canEdit ? " · 줄을 누르면 결과 수정" : ""}`}
+      note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치 · 수기 = PUBG 기록이 오면 바뀜${anyEditable ? " · 줄을 누르면 결과 수정" : ""}`}
       className="h-[max(30rem,calc(100dvh-17rem))]"
     >
       {rows === 0 ? (
@@ -1137,9 +1218,17 @@ function MatchesSlide({
             칸 너비를 고정한다 — 자동 너비면 「수기」 배지·긴 팀 이름이 든 팀만 칸이 넓어져
             팀마다 간격이 달라 보였다. # 칸만 좁게 두고 나머지는 모두 같은 너비로 나눈다.
           */}
-          <table className="h-full w-full min-w-[56rem] table-fixed border-collapse text-[13px]">
+          {/*
+            최소 폭은 팀 수에 맞춘다 — 예전엔 팀 수와 무관하게 896px 고정이라 한 팀이어도
+            폰에서 옆으로 스크롤했다. 폰은 팀당 9.5rem(2팀 = 328px, 360px 화면에 들어간다),
+            넓은 화면은 팀당 14rem. 그보다 넓으면 표가 폭을 다 채운다(w-full).
+          */}
+          <table
+            className="h-full w-full min-w-[calc(1.5rem+var(--km-teams)*9.5rem)] table-fixed border-collapse text-[13px] sm:min-w-[calc(2rem+var(--km-teams)*14rem)]"
+            style={{ "--km-teams": views.length } as CSSProperties}
+          >
             <colgroup>
-              <col className="w-8" />
+              <col className="w-6 sm:w-8" />
               {views.flatMap((view) =>
                 [0, 1, 2, 3].map((index) => (
                   <col key={`${view.key}-${index}`} />
@@ -1148,12 +1237,12 @@ function MatchesSlide({
             </colgroup>
             <thead>
               <tr>
-                <th className="sticky left-0 top-0 z-20 w-8 bg-bg-secondary" />
+                <th className="sticky left-0 top-0 z-20 w-6 bg-bg-secondary sm:w-8" />
                 {views.map((view) => (
                   <th
                     key={view.key}
                     colSpan={4}
-                    className="sticky top-0 z-10 h-10 px-2.5 text-left"
+                    className="sticky top-0 z-10 h-10 px-1.5 text-left sm:px-2.5"
                     style={tint(view, 28)}
                   >
                     <span className="flex items-center text-sm font-extrabold text-text-primary">
@@ -1167,17 +1256,25 @@ function MatchesSlide({
                 ))}
               </tr>
               <tr className="text-[11px] font-semibold text-text-tertiary">
-                <th className="sticky left-0 top-10 z-20 bg-bg-secondary px-2 text-left">
+                <th className="sticky left-0 top-10 z-20 bg-bg-secondary px-1 text-left sm:px-2">
                   #
                 </th>
                 {views.map((view) =>
                   ["종료", "순위", "킬/사망", "점수"].map((label) => (
                     <th
                       key={`${view.key}-${label}`}
-                      className="sticky top-10 z-10 h-7 border-r border-white/5 px-2.5 text-right"
+                      className="sticky top-10 z-10 h-7 whitespace-nowrap border-r border-white/5 px-1 text-right sm:px-2.5"
                       style={tint(view, 12)}
                     >
-                      {label}
+                      {/* 폰 칸(38px)에는 「킬/사망」이 안 들어가 K/D 로 줄인다 */}
+                      {label === "킬/사망" ? (
+                        <>
+                          <span className="sm:hidden">K/D</span>
+                          <span className="hidden sm:inline">{label}</span>
+                        </>
+                      ) : (
+                        label
+                      )}
                     </th>
                   )),
                 )}
@@ -1186,7 +1283,7 @@ function MatchesSlide({
             <tbody>
               {Array.from({ length: rows }, (_, index) => (
                 <tr key={index}>
-                  <td className="sticky left-0 z-10 h-10 bg-bg-secondary px-2 text-xs text-text-tertiary">
+                  <td className="sticky left-0 z-10 h-10 bg-bg-secondary px-1 text-xs text-text-tertiary sm:px-2">
                     {index + 1}
                   </td>
                   {views.map((view) => {
@@ -1219,15 +1316,21 @@ function MatchesSlide({
                             title: "수기 결과 — 눌러서 지우기",
                           }
                         : {}
-                      : canEdit
+                      : editable(match)
                         ? {
                             onClick: () =>
                               onEditRound(editing ? null : roundNumber),
                             role: "button",
                             title: "눌러서 이 매치 결과 수정",
                           }
-                        : {};
-                    const base = `${cell} ${canEdit ? "cursor-pointer" : ""} ${
+                        : canEdit && detailedRule && match.auto
+                          ? {
+                              title:
+                                "PUBG에서 자동으로 가져온 매치는 이 점수표에서 고칠 수 없습니다",
+                            }
+                          : {};
+                    // 눌러서 뭔가 되는 칸만 손가락 커서
+                    const base = `${cell} ${"onClick" in click ? "cursor-pointer" : ""} ${
                       editing
                         ? "outline outline-1 -outline-offset-1 outline-accent-primary"
                         : ""
@@ -1258,8 +1361,9 @@ function MatchesSlide({
                         style={style}
                         {...click}
                       >
+                        {/* 폰 칸에는 배지가 안 들어간다 — 노란 칸과 굵은 글자로 치킨을 알린다 */}
                         {chicken && (
-                          <span className="mr-1.5 rounded-sm bg-accent-primary px-1 py-px align-[1px] text-[10px] font-black text-accent-on">
+                          <span className="mr-1.5 hidden rounded-sm bg-accent-primary px-1 py-px align-[1px] text-[10px] font-black text-accent-on sm:inline">
                             치킨
                           </span>
                         )}
@@ -1271,7 +1375,9 @@ function MatchesSlide({
                         style={style}
                         {...click}
                       >
-                        {result.kills} / {result.deaths}
+                        {result.kills}
+                        <span className="sm:mx-1">/</span>
+                        {result.deaths}
                       </td>,
                       <td
                         key={`${view.key}-s`}
@@ -1300,13 +1406,13 @@ function MatchesSlide({
                   <td
                     key={view.key}
                     colSpan={4}
-                    className="sticky bottom-0 z-10 h-10 px-2.5 text-right"
+                    className="sticky bottom-0 z-10 h-10 whitespace-nowrap px-1.5 text-right sm:px-2.5"
                     style={tint(view, 18)}
                   >
-                    <small className="mr-2.5 text-[11px] text-text-tertiary">
+                    <small className="mr-1.5 text-[11px] text-text-tertiary sm:mr-2.5">
                       치킨 {view.chickens}회
                     </small>
-                    <small className="mr-2 text-[11px] text-text-tertiary">
+                    <small className="mr-1.5 text-[11px] text-text-tertiary sm:mr-2">
                       합계
                     </small>
                     <b
@@ -1340,13 +1446,16 @@ function TrendSlide({
   scrim,
   views,
   now,
+  coop,
 }: {
   scrim: KillMatchScrim;
   views: TeamView[];
   now: number;
+  /** 벽킬내기 — 목표는 모두 합친 점수 기준이라 스쿼드별 선에 목표 점선을 긋지 않는다 */
+  coop: boolean;
 }) {
   const startMs = scrim.startsAt ? Date.parse(scrim.startsAt) : null;
-  const target = scrim.targetPoints ?? null;
+  const target = coop ? null : (scrim.targetPoints ?? null);
 
   // 팀마다 (분, 누적 점수) — 종료 시각이 없는 직접 입력 매치는 앞 매치 시각을 잇는다
   const series = views.map((view) => {
@@ -1425,7 +1534,11 @@ function TrendSlide({
   return (
     <Slide
       title="점수 추이"
-      note={`매치 종료 시각 기준 누적 점수${target ? ` · 점선 = 목표 ${target}점` : ""}`}
+      note={
+        coop
+          ? "매치 종료 시각 기준 스쿼드별 누적 점수 · 목표는 모두 합친 점수 기준(현황 장)"
+          : `매치 종료 시각 기준 누적 점수${target ? ` · 점선 = 목표 ${target}점` : ""}`
+      }
     >
       {startMs === null ? (
         <p className="flex flex-1 items-center justify-center text-sm text-text-tertiary">
@@ -1516,7 +1629,7 @@ function TrendSlide({
                 points={points.map(([m, v]) => `${x(m)},${y(v)}`).join(" ")}
                 fill="none"
                 stroke={view.color}
-                strokeWidth={view.rank === 1 ? 3 : 2}
+                strokeWidth={!coop && view.rank === 1 ? 3 : 2}
                 strokeLinejoin="round"
               />
             ))}

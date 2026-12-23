@@ -36,6 +36,7 @@ import {
   getPubgGameMode,
   isSelectablePubgGameMode,
   isValidPubgRoomSize,
+  pubgRoomSizes,
   DEFAULT_PUBG_GAME_MODE,
   KILL_MATCH_WIN_RULES,
 } from "@nexus/types";
@@ -1167,8 +1168,10 @@ export class RoomService {
       if (
         !isValidPubgRoomSize(dto.maxParticipants, mode, dto.killMatchWinRule)
       ) {
+        // 허용 정원은 승부 방식에 따라 다르다(벽킬내기만 4명 가능).
+        // 모드 기본표(modeDef.roomSizes)를 그대로 적으면 벽킬내기에서 틀린 목록이 나온다.
         throw new BadRequestException(
-          `${modeDef.label} 정원은 ${modeDef.roomSizes.join(", ")}명 중에서 골라주세요.`,
+          `${modeDef.label} 정원은 ${pubgRoomSizes(mode, dto.killMatchWinRule).join(", ")}명 중에서 골라주세요.`,
         );
       }
       if (!modeDef.teamModes.includes(dto.teamMode as never)) {
@@ -1176,6 +1179,8 @@ export class RoomService {
           `${modeDef.label}에서는 이 팀 편성 방식을 쓸 수 없습니다.`,
         );
       }
+      // 4명 방(벽킬내기 스쿼드 하나)은 팀이 하나뿐이라 팀장끼리 뽑는 방식이 성립하지 않는다.
+      this.assertPubgTeamModeFitsSize(dto.maxParticipants, dto.teamMode);
     } else if (!isValidRoomSize(dto.maxParticipants, gameTitle)) {
       throw new BadRequestException(
         `정원은 ${game.roomSizes.join(", ")}명 중에서 골라주세요.`,
@@ -2649,6 +2654,27 @@ export class RoomService {
     return { focusMatchId: matchId };
   }
 
+  /**
+   * 배그 4명 방에서 쓸 수 없는 팀 편성 방식을 거절한다.
+   *
+   * 4명은 벽킬내기(협동 킬내기)의 스쿼드 하나짜리 정원이다. 팀이 하나뿐이라
+   * 팀장들이 번갈아 뽑는 경매·스네이크 드래프트는 뽑을 상대가 없어 진행이 안 된다.
+   * 자동 밸런스와 자유 팀 구성만 허용한다. 생성과 수정이 같은 규칙을 쓰도록 한곳에 둔다.
+   */
+  private assertPubgTeamModeFitsSize(
+    maxParticipants: number,
+    teamMode: string | null | undefined,
+  ): void {
+    if (
+      maxParticipants === 4 &&
+      (teamMode === TeamMode.AUCTION || teamMode === TeamMode.SNAKE_DRAFT)
+    ) {
+      throw new BadRequestException(
+        "4명 방은 자동 밸런스나 자유 팀 구성만 쓸 수 있습니다.",
+      );
+    }
+  }
+
   async updateRoomSettings(
     userId: string,
     roomId: string,
@@ -2738,15 +2764,13 @@ export class RoomService {
         const mode = (room.pubgGameMode ??
           DEFAULT_PUBG_GAME_MODE) as PubgGameMode;
         const modeDef = getPubgGameMode(mode);
-        if (
-          !isValidPubgRoomSize(
-            updates.maxParticipants,
-            mode,
-            updates.killMatchWinRule ?? room.killMatchWinRule,
-          )
-        ) {
+        // 승부 방식도 같이 바꾸는 요청이면 바뀐 뒤 방식 기준으로 본다.
+        const nextWinRule = updates.killMatchWinRule ?? room.killMatchWinRule;
+        if (!isValidPubgRoomSize(updates.maxParticipants, mode, nextWinRule)) {
+          // 허용 정원은 승부 방식에 따라 다르다(벽킬내기만 4명 가능).
+          // 모드 기본표(modeDef.roomSizes)를 그대로 적으면 벽킬내기에서 틀린 목록이 나온다.
           throw new BadRequestException(
-            `${modeDef.label} 정원은 ${modeDef.roomSizes.join(", ")}명 중에서 골라주세요.`,
+            `${modeDef.label} 정원은 ${pubgRoomSizes(mode, nextWinRule).join(", ")}명 중에서 골라주세요.`,
           );
         }
       } else if (!isValidRoomSize(updates.maxParticipants, roomGame)) {
@@ -2759,6 +2783,21 @@ export class RoomService {
 
     if (updates.teamMode) {
       data.teamMode = updates.teamMode;
+    }
+
+    // 4명 방 + 경매/스네이크 차단 — 「바뀐 뒤 최종 값」으로 본다.
+    // 정원만 4로 줄이는 요청(팀 편성은 기존 경매 그대로)과 팀 편성만 경매로 바꾸는
+    // 요청(정원은 기존 4명 그대로) 둘 다 막아야 하므로, 요청에 없는 쪽은 기존 방 값을 쓴다.
+    // 둘 다 안 건드리는 요청(이름·비밀번호 등)은 검사하지 않는다 — 이 검사가 생기기 전에
+    // 만들어진 방이 있더라도 무관한 설정 변경까지 막히면 안 된다.
+    if (
+      (room.gameTitle ?? GameTitle.LOL) === GameTitle.PUBG &&
+      (updates.maxParticipants || updates.teamMode)
+    ) {
+      this.assertPubgTeamModeFitsSize(
+        updates.maxParticipants || room.maxParticipants,
+        updates.teamMode || room.teamMode,
+      );
     }
 
     if (updates.allowSpectators !== undefined) {

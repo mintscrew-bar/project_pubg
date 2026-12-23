@@ -889,6 +889,37 @@ describe("RoomService", () => {
     });
   });
 
+  describe("createRoom — 벽킬내기 4명 방", () => {
+    beforeEach(() => {
+      shutdownService.isShuttingDown.mockReturnValue(false);
+      // 관리자는 계정 연동 검사를 건너뛴다 — 정원·팀 편성 검증만 보려는 것
+      prisma.user.findUnique.mockResolvedValue({ role: "ADMIN" });
+    });
+
+    const coopDto = {
+      ...baseDto,
+      killMatchWinRule: "COOP" as const,
+      maxParticipants: 4,
+    };
+
+    it.each([TeamMode.AUCTION, TeamMode.SNAKE_DRAFT])(
+      "4명 방은 %s 로 만들 수 없다",
+      async (teamMode) => {
+        // 팀이 하나뿐이라 팀장끼리 뽑는 방식이 성립하지 않는다.
+        await expect(
+          service.createRoom("host-admin", { ...coopDto, teamMode }),
+        ).rejects.toThrow("4명 방은 자동 밸런스나 자유 팀 구성만");
+        expect(prisma.room.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it("정원 안내는 벽킬내기의 실제 허용 목록을 보여준다", async () => {
+      await expect(
+        service.createRoom("host-admin", { ...coopDto, maxParticipants: 6 }),
+      ).rejects.toThrow("4, 8, 12, 16명 중에서");
+    });
+  });
+
   describe("createRoom — Discord 서버 선택", () => {
     beforeEach(() => {
       shutdownService.isShuttingDown.mockReturnValue(false);
@@ -1748,6 +1779,68 @@ describe("RoomService", () => {
         }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.room.update).not.toHaveBeenCalled();
+    });
+
+    /** 벽킬내기 방 — 4명(스쿼드 하나)까지 열 수 있다 */
+    const coopRoom = (maxParticipants: number, teamMode: TeamMode) => ({
+      ...pubgRoom("KILL_MATCH", maxParticipants),
+      killMatchWinRule: "COOP",
+      teamMode,
+    });
+
+    it("벽킬내기 정원 안내는 4명을 포함한 실제 허용 목록을 보여준다", async () => {
+      prisma.room.findUnique.mockResolvedValue(
+        coopRoom(8, TeamMode.AUTO_BALANCE),
+      );
+
+      await expect(
+        service.updateRoomSettings("host-1", "room-1", { maxParticipants: 6 }),
+      ).rejects.toThrow("4, 8, 12, 16명 중에서");
+    });
+
+    it("경매 방의 정원만 4명으로 줄이는 것을 막는다", async () => {
+      // 팀 편성은 요청에 없다 — 기존 값(경매)으로 판단해야 한다.
+      prisma.room.findUnique.mockResolvedValue(coopRoom(8, TeamMode.AUCTION));
+
+      await expect(
+        service.updateRoomSettings("host-1", "room-1", { maxParticipants: 4 }),
+      ).rejects.toThrow("4명 방은 자동 밸런스나 자유 팀 구성만");
+      expect(prisma.room.update).not.toHaveBeenCalled();
+    });
+
+    it("4명 방의 팀 편성만 스네이크로 바꾸는 것을 막는다", async () => {
+      // 정원은 요청에 없다 — 기존 값(4명)으로 판단해야 한다.
+      prisma.room.findUnique.mockResolvedValue(
+        coopRoom(4, TeamMode.AUTO_BALANCE),
+      );
+
+      await expect(
+        service.updateRoomSettings("host-1", "room-1", {
+          teamMode: TeamMode.SNAKE_DRAFT,
+        }),
+      ).rejects.toThrow("4명 방은 자동 밸런스나 자유 팀 구성만");
+      expect(prisma.room.update).not.toHaveBeenCalled();
+    });
+
+    it("정원을 4명으로 줄이면서 자동 밸런스로 같이 바꾸면 통과한다", async () => {
+      // 바뀐 뒤 최종 값(4명 + 자동 밸런스)으로 본다 — 기존 값이 경매여도 된다.
+      prisma.room.findUnique.mockResolvedValue(coopRoom(8, TeamMode.AUCTION));
+      prisma.room.update.mockResolvedValue({});
+      prisma.roomParticipant.findMany.mockResolvedValue([]);
+
+      await service.updateRoomSettings("host-1", "room-1", {
+        maxParticipants: 4,
+        teamMode: TeamMode.AUTO_BALANCE,
+      });
+
+      expect(prisma.room.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            maxParticipants: 4,
+            teamMode: TeamMode.AUTO_BALANCE,
+          }),
+        }),
+      );
     });
 
     it("롤 방은 롤 정원표를 그대로 쓴다", async () => {

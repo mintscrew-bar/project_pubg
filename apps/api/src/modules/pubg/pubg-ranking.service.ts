@@ -105,6 +105,9 @@ export class PubgRankingService {
         id: true,
         room: {
           select: {
+            // 벽킬내기(COOP)는 순위 경쟁이 아니라 우승 집계에서 뺀다
+            pubgGameMode: true,
+            killMatchWinRule: true,
             teams: {
               select: { id: true, members: { select: { userId: true } } },
             },
@@ -158,6 +161,9 @@ export class PubgRankingService {
 
       return {
         scrimId: scrim.id,
+        coop:
+          scrim.room?.pubgGameMode === "KILL_MATCH" &&
+          scrim.room?.killMatchWinRule === "COOP",
         teams: [...totals.values()],
         membersByTeam: new Map(
           (scrim.room?.teams ?? []).map((team) => [

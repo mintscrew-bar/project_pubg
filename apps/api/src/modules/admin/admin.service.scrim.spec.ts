@@ -15,6 +15,9 @@ function makeService(overrides: Record<string, any> = {}) {
     scrimTeamResult: {
       deleteMany: jest.fn().mockReturnValue("delete-results"),
     },
+    scrimPlayerResult: {
+      deleteMany: jest.fn().mockReturnValue("delete-player-results"),
+    },
     adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn().mockResolvedValue([]),
     ...overrides,
@@ -51,6 +54,21 @@ describe("AdminService 스크림 조치", () => {
         pubgMatchId: null,
         resultSource: null,
       });
+    });
+
+    it("개인 기록도 같은 트랜잭션에서 지운다", async () => {
+      // 남겨 두면 수집기가 같은 매치로 새 라운드를 만들 때 개인 킬·데스가 두 배로 보인다.
+      const { service, prisma } = makeService();
+      prisma.scrimRound.findFirst.mockResolvedValue(round());
+
+      await service.resetScrimRound("s1", "r1", "admin-1");
+
+      expect(prisma.scrimPlayerResult.deleteMany).toHaveBeenCalledWith({
+        where: { roundId: "r1" },
+      });
+      expect(prisma.$transaction.mock.calls[0][0]).toContain(
+        "delete-player-results",
+      );
     });
 
     it("수집기가 이미 본 매치 기록에서 이 라운드의 매치를 뺀다", async () => {

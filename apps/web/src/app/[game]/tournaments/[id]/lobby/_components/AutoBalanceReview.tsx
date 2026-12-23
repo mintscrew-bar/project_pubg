@@ -174,7 +174,8 @@ interface AutoBalanceReviewProps {
  *
  * 편성은 팀 점수 차와 라인 선호 페널티를 함께 최소화하지만 완벽할 수는 없다.
  * 방장이 결과를 보고 마음에 드는 인원만 고정한 뒤 나머지를 다시 돌리거나,
- * 그대로 확정해 대진표로 넘어간다.
+ * 그대로 확정해 다음 단계로 넘어간다 — 롤은 대진표, 배그는 스크림 설정 화면
+ * (`getRoomStagePath` 가 라인 유무로 가르는 것과 같은 기준).
  */
 export function AutoBalanceReview({
   teams,
@@ -193,6 +194,11 @@ export function AutoBalanceReview({
   const [busy, setBusy] = useState<
     "reroll" | "confirm" | "swap" | "undo" | null
   >(null);
+  // 확정하면 넘어가는 화면의 이름. 라인이 없는 게임(배그)은 대진표가 없고
+  // 스크림 설정 화면으로 간다 — 로비의 단계 이동(getRoomStagePath)과 같은 기준이다.
+  const nextStageLabel = showRoles ? "대진표" : "스크림 설정";
+  // 팀이 하나뿐이면(벽킬내기 한 스쿼드) 다시 돌려도·맞바꿔도 달라질 게 없다.
+  const hasMultipleTeams = teams.length > 1;
   // ─── 드래그 교체 ───
   //
   // 마우스는 누르는 즉시, 터치는 짧게 누른 뒤 카드를 집는다.
@@ -607,9 +613,11 @@ export function AutoBalanceReview({
             자동 편성 결과 확인
           </h3>
           <p className="mt-1 text-sm text-text-tertiary">
-            {isHost
-              ? "선수 카드를 끌어 교체하고, 자물쇠로 고정한 뒤 다시 돌릴 수 있습니다."
-              : "방장이 편성을 확정하면 대진표로 넘어갑니다."}
+            {!isHost
+              ? `방장이 편성을 확정하면 ${nextStageLabel}${showRoles ? "로" : "으로"} 넘어가요.`
+              : hasMultipleTeams
+                ? "선수 카드를 끌어 교체하고, 자물쇠로 고정한 뒤 다시 돌릴 수 있습니다."
+                : `한 팀이라 바꿀 편성이 없어요. 확인하고 ${nextStageLabel}${showRoles ? "로" : "으로"} 넘어가세요.`}
           </p>
         </div>
         <div className="flex items-center gap-4">
@@ -898,7 +906,7 @@ export function AutoBalanceReview({
         행 수가 라인 수(5)로 고정이라 2팀이든 8팀(40인)이든 이 영역의 높이는
         같고, 팀이 많아 목록이 길어지면 자연스럽게 아래로 밀린다.
       */}
-      {teams.length > 0 && (
+      {hasMultipleTeams && (
         <div className="mt-4 flex flex-1 flex-col gap-3 rounded-lg border border-bg-tertiary bg-bg-primary/60 p-4">
           {/* ─── 추천 교체 ─── 행 수가 3개로 고정이라 팀이 늘어도 높이는 그대로다 */}
           <div className="flex flex-1 flex-col gap-2">
@@ -1171,6 +1179,8 @@ export function AutoBalanceReview({
                     ? "여기에 놓으면 교체됩니다"
                     : "바꿀 인원 위로 끌어다 놓으세요 (ESC 취소)"}
                 </span>
+              ) : !hasMultipleTeams ? (
+                "한 팀이라 다시 돌리거나 바꿀 편성이 없어요"
               ) : pinned.size > 0 ? (
                 `${pinned.size}명 고정 — 나머지만 다시 배치됩니다`
               ) : (
@@ -1197,15 +1207,18 @@ export function AutoBalanceReview({
                   </span>
                 )}
               </button>
-              <button
-                type="button"
-                onClick={handleReroll}
-                disabled={busy !== null}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-bg-elevated bg-bg-tertiary px-4 text-sm font-bold text-text-primary transition-colors hover:bg-bg-elevated disabled:opacity-50"
-              >
-                <Dices className="h-4 w-4" />
-                {busy === "reroll" ? "편성 중..." : "다시 돌리기"}
-              </button>
+              {/* 팀이 하나면 다시 돌려도 같은 편성이라 버튼을 감춘다 */}
+              {hasMultipleTeams && (
+                <button
+                  type="button"
+                  onClick={handleReroll}
+                  disabled={busy !== null}
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-bg-elevated bg-bg-tertiary px-4 text-sm font-bold text-text-primary transition-colors hover:bg-bg-elevated disabled:opacity-50"
+                >
+                  <Dices className="h-4 w-4" />
+                  {busy === "reroll" ? "편성 중..." : "다시 돌리기"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleConfirm}
@@ -1213,7 +1226,9 @@ export function AutoBalanceReview({
                 className="col-span-2 inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-success px-5 text-sm font-bold text-white transition-colors hover:bg-accent-success/90 disabled:opacity-50 sm:col-span-1"
               >
                 <Check className="h-4 w-4" />
-                {busy === "confirm" ? "확정 중..." : "확정하고 대진표로"}
+                {busy === "confirm"
+                  ? "확정 중..."
+                  : `확정하고 ${nextStageLabel}${showRoles ? "로" : "으로"}`}
               </button>
             </div>
           </div>

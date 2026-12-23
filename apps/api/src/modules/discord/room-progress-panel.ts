@@ -70,6 +70,28 @@ export interface RoomProgressScrim {
   timed: boolean;
   cutoffAt: Date | null;
   standings: { teamName: string; totalPoints: number; totalKills: number }[];
+  /**
+   * 벽킬내기(협동 킬내기)면 채운다. 모든 스쿼드가 한편이라 순위 대신
+   * 합산 점수와 목표 달성 여부를 보여준다. 겨루기·배틀로얄은 없음/null.
+   */
+  coop?: RoomProgressCoop | null;
+}
+
+/** 벽킬내기 합산 현황. 판정은 ScrimService.coopState 와 같은 방식이다. */
+export interface RoomProgressCoop {
+  /** 모든 스쿼드 합산 점수 */
+  totalPoints: number;
+  /** 목표 점수. 없으면 null */
+  targetPoints: number | null;
+  /** 목표에 닿았으면 SUCCESS, 확정까지 못 닿았으면 FAIL, 아직이면 PENDING */
+  outcome: "SUCCESS" | "FAIL" | "PENDING";
+}
+
+/** 「합계 N / 목표 M점」 — 목표가 없으면 합계만 */
+function coopScoreText(coop: RoomProgressCoop): string {
+  return coop.targetPoints
+    ? `합계 ${coop.totalPoints} / 목표 ${coop.targetPoints}점`
+    : `합계 ${coop.totalPoints}점`;
 }
 
 export interface RoomProgressSnapshot {
@@ -216,10 +238,12 @@ function statusLine(snapshot: RoomProgressSnapshot): string {
       return "🎯 **역할 선택 중**";
     case "IN_PROGRESS":
       if (scrim?.timed) {
-        if (scrim.status === "PENDING") return "⏳ **킬내기 시작 대기**";
+        // 벽킬내기는 이름부터 달라야 겨루기 킬내기와 헷갈리지 않는다
+        const name = scrim.coop ? "벽킬내기" : "킬내기";
+        if (scrim.status === "PENDING") return `⏳ **${name} 시작 대기**`;
         return scrim.cutoffAt
-          ? `⚔️ **킬내기 진행 중** · <t:${unix(scrim.cutoffAt)}:R> 종료`
-          : "⚔️ **킬내기 진행 중**";
+          ? `⚔️ **${name} 진행 중** · <t:${unix(scrim.cutoffAt)}:R> 종료`
+          : `⚔️ **${name} 진행 중**`;
       }
       if (scrim) {
         const current = Math.min(scrim.completedRounds + 1, scrim.totalRounds);
@@ -310,6 +334,20 @@ function standingsBlock(snapshot: RoomProgressSnapshot): string | null {
   // 한 판도 끝나기 전 순위는 전원 0점이라 보여줄 의미가 없다.
   if (scrim.completedRounds === 0) return null;
 
+  // 벽킬내기는 스쿼드끼리 겨루지 않는다 — 등수 없이 합계와 스쿼드별 점수만 적는다.
+  if (scrim.coop) {
+    const lines = scrim.standings
+      .slice(0, STANDINGS_LIMIT)
+      .map(
+        (row) =>
+          `${clip(row.teamName, 24)} — **${row.totalPoints}**점 · 킬 ${row.totalKills}`,
+      );
+    return [
+      `**${coopScoreText(scrim.coop)}** · ${scrim.completedRounds}판 집계`,
+      ...lines,
+    ].join("\n");
+  }
+
   const title = scrim.timed
     ? `**순위** · ${scrim.completedRounds}판 집계`
     : `**순위** · ${scrim.completedRounds} / ${scrim.totalRounds}판`;
@@ -327,6 +365,15 @@ function championBlock(snapshot: RoomProgressSnapshot): string | null {
   if (snapshot.status !== "COMPLETED") return null;
 
   if (snapshot.gameTitle === "PUBG") {
+    // 벽킬내기는 1위 팀이 아니라 목표를 채웠는지가 결과다
+    const coop = snapshot.scrim?.coop;
+    if (coop) {
+      const score = coopScoreText(coop);
+      if (coop.outcome === "SUCCESS") return `✅ **목표 달성** — ${score}`;
+      if (coop.outcome === "FAIL") return `❌ **목표 미달** — ${score}`;
+      // 방은 끝났는데 스크림이 확정되지 않은 드문 경우 — 판정 없이 합계만
+      return `**벽킬내기 종료** — ${score}`;
+    }
     const top = snapshot.scrim?.standings[0];
     return top
       ? `🏆 **1위 ${clip(top.teamName, 24)}** — ${top.totalPoints}점 · 킬 ${top.totalKills}`

@@ -96,6 +96,31 @@ describe("배그 랭킹 집계", () => {
       expect(u1.averageKills).toBe(4.5);
     });
 
+    it("벽킬내기(협동)는 1위여도 우승으로 세지 않는다", () => {
+      // 스쿼드가 하나뿐이라 늘 1위다. 목표에 실패한 판도 우승이 되면 안 된다.
+      const rows = aggregatePubgRanking([
+        {
+          ...scrim("s1", [
+            { teamId: "t1", points: 12, kills: 9, members: ["u1", "u2"] },
+          ]),
+          coop: true,
+        },
+        scrim("s2", [
+          { teamId: "t2", points: 20, kills: 8, members: ["u1"] },
+          { teamId: "t3", points: 10, kills: 2, members: ["u2"] },
+        ]),
+      ]);
+      const u1 = rows.find((row) => row.userId === "u1")!;
+      const u2 = rows.find((row) => row.userId === "u2")!;
+      // 참가 횟수·점수·킬은 그대로 쌓인다
+      expect(u1.scrims).toBe(2);
+      expect(u1.totalPoints).toBe(32);
+      expect(u1.totalKills).toBe(17);
+      // 우승은 겨루기 스크림(s2)에서만 센다
+      expect(u1.wins).toBe(1);
+      expect(u2.wins).toBe(0);
+    });
+
     it("결과가 없는 스크림은 참가 횟수에 넣지 않는다", () => {
       // 라운드만 열어두고 결과를 안 넣은 방까지 세면 순위가 뒤틀린다.
       const rows = aggregatePubgRanking([

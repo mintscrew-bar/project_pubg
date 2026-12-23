@@ -143,6 +143,11 @@ const toSnakeCaptainSelection = (
   value?: TeamCaptainSelection,
 ): SnakeCaptainSelection => value ?? "RANDOM";
 
+/** 팀장이 둘 이상 있어야 돌아가는 팀 구성 방식(경매·스네이크 드래프트) */
+function needsTwoCaptains(mode: TeamMode): boolean {
+  return mode === "AUCTION" || mode === "SNAKE_DRAFT";
+}
+
 function RoomSettingsModalInner({
   isOpen,
   onClose,
@@ -183,7 +188,16 @@ function RoomSettingsModalInner({
   const [maxParticipants, setMaxParticipants] = useState(room.maxParticipants);
   const [isPrivate, setIsPrivate] = useState(room.isPrivate);
   const [password, setPassword] = useState("");
-  const [teamMode, setTeamMode] = useState<TeamMode>(room.teamMode);
+  // 한 스쿼드(4명, 벽킬내기)는 팀장이 하나라 경매·스네이크 드래프트를 못 쓴다.
+  // 예전에 4명 + 경매로 만들어진 방도 있을 수 있으니 열 때부터 자동 밸런스로 맞춰 둔다
+  // (방 값과 달라지므로 「바뀐 내용 있음」으로 잡혀 저장하면 고쳐진다).
+  const [teamMode, setTeamMode] = useState<TeamMode>(
+    gameTitle === "PUBG" &&
+      room.maxParticipants === 4 &&
+      needsTwoCaptains(room.teamMode)
+      ? "AUTO_BALANCE"
+      : room.teamMode,
+  );
   const [allowSpectators, setAllowSpectators] = useState(
     room.allowSpectators ?? true,
   );
@@ -345,7 +359,10 @@ function RoomSettingsModalInner({
   // 인원(=팀 수)이 바뀌면 고를 수 있는 프리셋 목록도 갈아끼워진다.
   const handleParticipantChange = (value: number) => {
     setMaxParticipants(value);
-    // 한 스쿼드 방은 상대가 없으니 벽킬내기만 된다
+    // 한 스쿼드(4명) 방은 팀장이 하나라 경매·스네이크 드래프트를 못 쓴다 —
+    // 방 만들기 폼과 같이 자동 밸런스로 되돌린다
+    if (gameTitle === "PUBG" && value === 4 && needsTwoCaptains(teamMode))
+      setTeamMode("AUTO_BALANCE");
     setSeriesPreset(
       normalizeSeriesPreset(
         seriesPreset,
@@ -581,7 +598,15 @@ function RoomSettingsModalInner({
               <Trophy className="w-4 h-4" />팀 구성 방식
             </h3>
             <div className="grid grid-cols-2 gap-2">
-              {TEAM_MODES.map((mode) => (
+              {TEAM_MODES.filter(
+                (mode) =>
+                  // 한 스쿼드(4명)는 팀장이 하나라 경매·드래프트를 못 한다
+                  !(
+                    gameTitle === "PUBG" &&
+                    maxParticipants === 4 &&
+                    needsTwoCaptains(mode.value)
+                  ),
+              ).map((mode) => (
                 <div
                   key={mode.value}
                   className={`flex min-w-0 items-start gap-0.5 rounded-lg border-2 p-1.5 transition-all ${

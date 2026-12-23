@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
-import type { PubgGameMode } from "@nexus/types";
+import { findCoopTargetReach, type PubgGameMode } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
 
 /** 한 번에 돌려주는 전적 수. */
@@ -20,14 +20,31 @@ export interface PubgHistoryItem {
   totalDeaths: number;
   rounds: number;
   completedAt: Date | null;
+  /** 킬내기 승부 방식. `COOP` 이면 벽킬내기(협동)다. 킬내기가 아니면 null. */
+  killMatchWinRule?: string | null;
+  /**
+   * 벽킬내기 결과 — 목표를 채웠으면 SUCCESS, 확정까지 못 채웠으면 FAIL.
+   * 아직 진행 중이면 null. 벽킬내기가 아니면 없다.
+   * 팀이 하나뿐이라 `finalRank` 는 늘 1이 되므로 승패는 이 값으로 읽는다.
+   */
+  coopOutcome?: "SUCCESS" | "FAIL" | null;
+  /** 벽킬내기 — 모든 스쿼드 합산 점수 */
+  coopTotalPoints?: number;
+  /** 벽킬내기 — 목표 점수 */
+  coopTargetPoints?: number | null;
+}
+
+/** 벽킬내기(협동) 판인지 — 겨루기 승패·순위 집계에서 뺀다 */
+function isCoopItem(item: PubgHistoryItem) {
+  return item.mode === "KILL_MATCH" && item.killMatchWinRule === "COOP";
 }
 
 /**
  * 배그 전적.
  *
  * 배틀로얄과 킬내기가 같은 `Scrim` 모델을 쓴다 — 둘 다 라운드를 반복하며
- * 포인트를 누적하는 구조라서다. 갈리는 건 팀 수(킬내기는 항상 2팀)와
- * 포인트 규칙(킬내기는 사망이 감점)뿐이다.
+ * 포인트를 누적하는 구조라서다. 갈리는 건 팀 수와 포인트 규칙(킬내기는 사망이 감점)이다.
+ * 킬내기 중 벽킬내기(COOP)는 팀끼리 겨루지 않아 순위·승패 대신 목표 달성 여부로 읽는다.
  */
 @Injectable()
 export class PubgHistoryService {
@@ -67,7 +84,16 @@ export class PubgHistoryService {
                 name: true,
                 pubgPlatform: true,
                 pubgGameMode: true,
-                scrim: { select: { id: true, updatedAt: true } },
+                // 벽킬내기(COOP)는 승패가 아니라 목표 달성 여부로 읽는다
+                killMatchWinRule: true,
+                scrim: {
+                  select: {
+                    id: true,
+                    updatedAt: true,
+                    status: true,
+                    targetPoints: true,
+                  },
+                },
               },
             },
           },
@@ -87,7 +113,14 @@ export class PubgHistoryService {
 
       const results = await this.prisma.scrimTeamResult.findMany({
         where: { round: { scrimId: scrim.id } },
-        select: { teamId: true, points: true, kills: true, deaths: true },
+        select: {
+          teamId: true,
+          points: true,
+          kills: true,
+          deaths: true,
+          // 벽킬내기 목표 도달 판정에 쓴다(판이 끝난 시각 순으로 쌓는다)
+          finishedAt: true,
+        },
       });
       if (results.length === 0) continue;
 
@@ -114,8 +147,44 @@ export class PubgHistoryService {
         where: { scrimId: scrim.id, status: "COMPLETED" },
       });
 
+      const mode = (room.pubgGameMode ?? "BATTLE_ROYALE") as PubgGameMode;
+      const isKillMatch = mode === "KILL_MATCH";
+      const isCoop = isKillMatch && room.killMatchWinRule === "COOP";
+
+      // 벽킬내기 성공 판정은 스크림 화면(ScrimService.coopState)과 같은 방식이다 —
+      // 전 스쿼드 합산이 목표에 닿았으면 성공, 확정(COMPLETED)까지 못 닿았으면 실패.
+      let coop: Pick<
+        PubgHistoryItem,
+        "coopOutcome" | "coopTotalPoints" | "coopTargetPoints"
+      > = {};
+      if (isCoop) {
+        const reachedAt = scrim.targetPoints
+          ? findCoopTargetReach(
+              results.map((result) => ({
+                teamId: result.teamId,
+                points: result.points,
+                finishedAt: result.finishedAt ?? null,
+              })),
+              scrim.targetPoints,
+            )
+          : null;
+        coop = {
+          coopOutcome:
+            reachedAt !== null
+              ? "SUCCESS"
+              : scrim.status === "COMPLETED"
+                ? "FAIL"
+                : null,
+          coopTotalPoints: results.reduce(
+            (sum, result) => sum + result.points,
+            0,
+          ),
+          coopTargetPoints: scrim.targetPoints ?? null,
+        };
+      }
+
       items.push({
-        mode: (room.pubgGameMode ?? "BATTLE_ROYALE") as PubgGameMode,
+        mode,
         roomId: room.id,
         roomName: room.name,
         pubgPlatform: room.pubgPlatform,
@@ -127,6 +196,8 @@ export class PubgHistoryService {
         totalDeaths: mine?.deaths ?? 0,
         rounds: roundCount,
         completedAt: scrim.updatedAt,
+        killMatchWinRule: isKillMatch ? room.killMatchWinRule : null,
+        ...coop,
       });
     }
 
@@ -149,7 +220,12 @@ export class PubgHistoryService {
    */
   private summarize(items: PubgHistoryItem[]) {
     const battleRoyale = items.filter((item) => item.mode === "BATTLE_ROYALE");
-    const killMatch = items.filter((item) => item.mode === "KILL_MATCH");
+    // 벽킬내기는 팀이 하나라 늘 1위가 된다. 겨루기 킬내기 승수·전수에 섞으면
+    // 목표에 실패한 판까지 「승」으로 세므로 따로 센다.
+    const killMatch = items.filter(
+      (item) => item.mode === "KILL_MATCH" && !isCoopItem(item),
+    );
+    const coop = items.filter(isCoopItem);
 
     const ranked = battleRoyale.filter((item) => item.finalRank !== null);
     const averageRank =
@@ -163,6 +239,7 @@ export class PubgHistoryService {
 
     return {
       scrimCount: battleRoyale.length,
+      /** 겨루기 킬내기 판수. 벽킬내기는 `coopKillMatchCount` 로 따로 센다. */
       killMatchCount: killMatch.length,
       /** 배틀로얄 최종 순위 평균. 판수가 적으면 크게 흔들린다. */
       averageScrimRank:
@@ -170,8 +247,17 @@ export class PubgHistoryService {
       /** 라운드당 팀 킬 평균 (두 모드 합산) */
       averageKillsPerRound:
         rounds > 0 ? Math.round((kills / rounds) * 10) / 10 : null,
-      /** 킬내기에서 상대 팀을 앞선 횟수 */
+      /** 킬내기에서 상대 팀을 앞선 횟수 (벽킬내기 제외) */
       killMatchWins: killMatch.filter((item) => item.finalRank === 1).length,
+      /** 벽킬내기(협동) 판수 — 진행 중인 판 포함 */
+      coopKillMatchCount: coop.length,
+      /** 벽킬내기에서 목표를 채운 횟수 */
+      coopKillMatchSuccesses: coop.filter(
+        (item) => item.coopOutcome === "SUCCESS",
+      ).length,
+      /** 벽킬내기에서 목표를 못 채운 횟수 */
+      coopKillMatchFails: coop.filter((item) => item.coopOutcome === "FAIL")
+        .length,
     };
   }
 }

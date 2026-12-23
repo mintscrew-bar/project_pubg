@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { pubgTierLabel, type ScrimLeaderboardRow } from "@nexus/types";
+import {
+  PUBG_SANHOK_MAP,
+  pubgTierLabel,
+  type PubgPointRule,
+  type ScrimLeaderboardRow,
+} from "@nexus/types";
 import {
   mergeTeamMembers,
+  type KillMatchCoop,
   type KillMatchPlayer,
   type KillMatchScrim,
 } from "@/app/[game]/tournaments/[id]/scrim/_components/KillMatchBoard";
@@ -272,9 +278,54 @@ function roundProgress(km: KillMatchSnapshot) {
   return { done, total: km.scrim?.totalRounds ?? rounds.length };
 }
 
+/** 사람별 사망 감점표가 실제로 있는지 — 빈 표({})는 모두 기본값이라 없는 것으로 본다 */
+function hasDeathByUser(rule: PubgPointRule | null | undefined) {
+  return (
+    !!rule?.deathPointsByUser && Object.keys(rule.deathPointsByUser).length > 0
+  );
+}
+
 /** 사망 감점이 있는 규칙(킬내기)에서만 D 칸을 보여준다 — 배틀로얄은 어차피 거의 다 죽는다 */
 function showDeathsOf(km: KillMatchSnapshot) {
-  return !!km.scrim?.pointRule?.deathPoints;
+  const rule = km.scrim?.pointRule;
+  return !!rule?.deathPoints || hasDeathByUser(rule);
+}
+
+/** 벽킬내기(협동) 방인지 — 스크림을 만들기 전(coop 데이터 없음)에도 방 규칙으로 안다 */
+function isCoopOf(km: KillMatchSnapshot) {
+  return (
+    !!km.scrim?.coop ||
+    ((km.mode ?? "KILL_MATCH") === "KILL_MATCH" && km.rule?.winRule === "COOP")
+  );
+}
+
+/** 규칙 줄의 사망 감점 — 사람별 감점이 있으면 「D 사람별」, 아니면 「D -1」 */
+function deathRuleText(rule: PubgPointRule | null | undefined) {
+  if (hasDeathByUser(rule)) return "D 사람별";
+  return rule?.deathPoints ? `D ${rule.deathPoints}` : null;
+}
+
+/** 규칙 줄의 치킨 점수 — 사녹이 다르면 「WWCD +12 · 사녹 +10」 */
+function chickenRuleText(rule: PubgPointRule | null | undefined) {
+  const chicken = rule?.placementPoints?.[0];
+  if (!chicken) return null;
+  const sanhok = rule?.chickenPointsByMap?.[PUBG_SANHOK_MAP];
+  return sanhok !== undefined && sanhok !== chicken
+    ? `WWCD +${chicken} · 사녹 +${sanhok}`
+    : `WWCD +${chicken}`;
+}
+
+/**
+ * 벽킬내기 한 줄 상태 — 성공·실패는 서버 판정(PUBG 기록 기준)만 쓴다.
+ * 수기 점수로 목표를 넘었으면 「확인 대기」, 아니면 목표까지 남은 점수.
+ * HUD 와 전체 현황이 같은 글을 쓴다.
+ */
+function coopStatusText(coop: KillMatchCoop) {
+  if (coop.outcome === "SUCCESS") return "성공";
+  if (coop.outcome === "FAIL") return "실패 · 벌칙";
+  if (coop.targetPoints === null) return null;
+  const left = coop.targetPoints - coop.totalPoints;
+  return left <= 0 ? "확인 대기" : `목표까지 ${left}`;
 }
 
 /** 링크 주인 팀의 팀원 — 방 명단(4명 틀)에 경기 기록을 붙인다 */
@@ -358,21 +409,7 @@ export function KillMatchHud({
 
   // 벽킬내기(협동) — 순위 대신 모두 합친 점수가 핵심이다
   const coop = km.scrim?.coop ?? null;
-  const coopLeft =
-    coop && coop.targetPoints !== null
-      ? coop.targetPoints - coop.totalPoints
-      : null;
-  const coopStatus = !coop
-    ? null
-    : coop.outcome === "SUCCESS"
-      ? "성공"
-      : coop.outcome === "FAIL"
-        ? "실패 · 벌칙"
-        : coopLeft !== null && coopLeft <= 0
-          ? "확인 대기"
-          : coopLeft !== null
-            ? `목표까지 ${coopLeft}`
-            : null;
+  const coopStatus = coop ? coopStatusText(coop) : null;
 
   // 내 팀 칸 아래 한 줄 — 목표까지·1위와 차 (벽킬내기는 모두 합친 기준)
   const gapLine = coop
@@ -534,7 +571,9 @@ export function KillMatchHud({
         </div>
         {rows.length === 0 && (
           <p className="px-3 py-3 text-sm text-[#B4B4B4]">
-            첫 매치가 끝나면 순위가 나옵니다
+            {coop
+              ? "첫 매치가 끝나면 점수가 나옵니다"
+              : "첫 매치가 끝나면 순위가 나옵니다"}
           </p>
         )}
         {shown.map(({ row, index }) => {
@@ -546,7 +585,9 @@ export function KillMatchHud({
               className="grid min-h-[38px] items-center gap-[5px] border-t border-white/[0.06] px-3 py-2 text-base first-of-type:border-t-0"
               style={{
                 gridTemplateColumns: grid,
-                background: index === 0 ? "rgba(242,169,0,0.16)" : undefined,
+                // 벽킬내기는 모두 한편 — 1위 줄 강조를 하지 않는다
+                background:
+                  index === 0 && !coop ? "rgba(242,169,0,0.16)" : undefined,
                 boxShadow: mine
                   ? "inset 0 0 0 2px rgba(255,255,255,0.7)"
                   : undefined,
@@ -554,7 +595,7 @@ export function KillMatchHud({
             >
               <span
                 className="text-center font-black"
-                style={{ color: index === 0 ? YELLOW : "#8a8a8a" }}
+                style={{ color: index === 0 && !coop ? YELLOW : "#8a8a8a" }}
               >
                 {index + 1}
               </span>
@@ -632,9 +673,12 @@ export function KillMatchHud({
               <span className="truncate">{myRow.teamName}</span>
             </span>
             <span className="flex-none">
-              <small className="mr-1.5 text-xs font-extrabold text-[#B4B4B4]">
-                {myIndex + 1}위
-              </small>
+              {/* 벽킬내기는 순위를 겨루지 않는다 */}
+              {!coop && (
+                <small className="mr-1.5 text-xs font-extrabold text-[#B4B4B4]">
+                  {myIndex + 1}위
+                </small>
+              )}
               <b
                 className="text-[22px]"
                 style={{ color: myRow.totalPoints < 0 ? RED : undefined }}
@@ -726,9 +770,18 @@ export function KillMatchBoardScene({
   const colors = useTeamColors(teams);
   const scrim = km.scrim;
   const rows = scrim?.leaderboard ?? [];
-  const target = targetOf(km);
+  // 벽킬내기(협동) — 목표는 모두 합친 점수 기준이다. 팀별 막대에는 목표를 긋지 않고
+  // 합산 칸 하나에서만 보여 준다(HUD·결과 장면과 같은 coop 데이터).
+  const isCoop = isCoopOf(km);
+  const coop = scrim?.coop ?? null;
+  const goal = targetOf(km);
+  const coopGoal = coop?.targetPoints ?? goal;
+  // 팀별 막대·눈금·「목표까지 N」에 쓰는 목표 — 벽킬내기에서는 없다
+  const target = isCoop ? null : goal;
   const remaining = remainingOf(km, now);
   const rule = scrim?.pointRule;
+  const coopStatus = coop ? coopStatusText(coop) : null;
+  const coopFailed = coop?.outcome === "FAIL";
 
   // 눈금 — 0·목표·점수를 모두 담는 범위
   const values = [
@@ -765,21 +818,34 @@ export function KillMatchBoardScene({
 
   const progress = roundProgress(km);
   // 팀이 많으면 줄 높이를 줄인다 — 5팀까지 150px, 그 뒤로는 판 높이를 나눠 쓴다
-  const rowH = Math.min(150, Math.floor(730 / Math.max(1, rows.length)) - 8);
+  // 벽킬내기는 맨 위 합산 칸(약 150px)만큼 줄 자리를 덜 쓴다
+  const rowsArea = isCoop ? 550 : 730;
+  const rowH = Math.min(
+    150,
+    Math.floor(rowsArea / Math.max(1, rows.length)) - 8,
+  );
   const roomy = rowH >= 96;
   const ruleLine = [
     km.mode === "BATTLE_ROYALE" ? `${progress.total}매치` : null,
     km.mode === "BATTLE_ROYALE" && rule?.placementPoints?.[0]
       ? `1위 +${rule.placementPoints[0]}`
       : null,
-    target !== null ? `목표 ${target}점 선착` : null,
+    // 벽킬내기는 겨루지 않는다 — 「선착」 대신 모두 합친 목표
+    isCoop
+      ? coopGoal !== null
+        ? `합산 목표 ${coopGoal}점`
+        : null
+      : target !== null
+        ? `목표 ${target}점 선착`
+        : null,
     km.rule.winRule !== "TARGET" && km.rule.durationMinutes
       ? `제한 ${km.rule.durationMinutes}분`
       : null,
     rule ? `K +${rule.killPoints}` : null,
-    rule?.deathPoints ? `D ${rule.deathPoints}` : null,
-    km.mode !== "BATTLE_ROYALE" && rule?.placementPoints?.[0]
-      ? `WWCD +${rule.placementPoints[0]}`
+    deathRuleText(rule),
+    km.mode !== "BATTLE_ROYALE" ? chickenRuleText(rule) : null,
+    isCoop && rule?.top10SurvivorNoDeathPenalty
+      ? "생존 10명 안 사망은 감점 없음"
       : null,
   ]
     .filter(Boolean)
@@ -816,6 +882,53 @@ export function KillMatchBoardScene({
 
         <div className="mt-11 grid grid-cols-[1fr_520px] gap-10">
           <div className="h-[770px] rounded-md bg-[#121212] px-8 pb-5 pt-7">
+            {/* 벽킬내기 — 모두 합친 점수 / 목표를 한 번만. 팀별 줄에는 목표를 적지 않는다 */}
+            {isCoop && (
+              <div className="mb-6 rounded-md bg-black/35 px-6 pb-5 pt-4">
+                <div className="flex items-end justify-between gap-6">
+                  <div className="flex items-baseline gap-3 whitespace-nowrap">
+                    <span className="text-lg font-extrabold text-[#A8A8A8]">
+                      모두 합산
+                    </span>
+                    <b className="text-[56px] font-black leading-none">
+                      {coop?.totalPoints ??
+                        rows.reduce((sum, row) => sum + row.totalPoints, 0)}
+                    </b>
+                    {coopGoal !== null && (
+                      <span className="text-[26px] font-bold text-[#A8A8A8]">
+                        / {coopGoal}점
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-baseline gap-5 whitespace-nowrap">
+                    {coop && (
+                      <span className="text-lg font-bold text-[#A8A8A8]">
+                        {coop.totalKills}K · {coop.totalDeaths}D
+                      </span>
+                    )}
+                    {coopStatus && (
+                      <span
+                        className="text-[28px] font-black"
+                        style={{ color: coopFailed ? "#FF6B6B" : YELLOW }}
+                      >
+                        {coopStatus}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {coopGoal !== null && coopGoal > 0 && (
+                  <div className="mt-3.5 h-3.5 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, ((coop?.totalPoints ?? 0) / coopGoal) * 100))}%`,
+                        background: coopFailed ? "#FF6B6B" : YELLOW,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
             {/* 눈금 */}
             <div className="grid grid-cols-[294px_1fr_150px] text-[15px] text-[#777]">
               <div />
@@ -845,7 +958,9 @@ export function KillMatchBoardScene({
             </div>
             {rows.length === 0 && (
               <p className="mt-10 text-2xl text-[#9A9A9A]">
-                첫 매치가 끝나면 순위가 나옵니다
+                {isCoop
+                  ? "첫 매치가 끝나면 스쿼드별 점수가 나옵니다"
+                  : "첫 매치가 끝나면 순위가 나옵니다"}
               </p>
             )}
             {rows.map((row, index) => {
@@ -853,16 +968,17 @@ export function KillMatchBoardScene({
               const zero = pct(0);
               const at = pct(row.totalPoints);
               const mine = !!row.teamId && row.teamId === km.viewerTeamId;
+              // 벽킬내기는 모두 한편 — 순위 숫자와 1위 강조를 뺀다
+              const top = index === 0 && !isCoop;
               return (
                 <div
                   key={row.teamId ?? row.teamName}
                   className="mt-2 grid grid-cols-[44px_250px_1fr_150px] items-center rounded pr-3"
                   style={{
                     height: rowH,
-                    background:
-                      index === 0
-                        ? "linear-gradient(90deg, rgba(242,169,0,0.16), rgba(242,169,0,0.03))"
-                        : undefined,
+                    background: top
+                      ? "linear-gradient(90deg, rgba(242,169,0,0.16), rgba(242,169,0,0.03))"
+                      : undefined,
                     boxShadow: mine
                       ? "inset 0 0 0 2px rgba(255,255,255,0.5)"
                       : undefined,
@@ -870,9 +986,9 @@ export function KillMatchBoardScene({
                 >
                   <span
                     className={`text-center font-black ${roomy ? "text-[34px]" : "text-2xl"}`}
-                    style={{ color: index === 0 ? YELLOW : "#777" }}
+                    style={{ color: top ? YELLOW : "#777" }}
                   >
-                    {index + 1}
+                    {isCoop ? "" : index + 1}
                   </span>
                   <span
                     className={`flex min-w-0 items-center font-black ${roomy ? "text-[26px]" : "text-xl"}`}
@@ -1099,11 +1215,34 @@ export function KillMatchResultScene({
     })),
     records,
   );
-  // MVP — 우승팀에서 개인 점수, 같으면 킬이 가장 높은 사람
-  const mvpKey = members.find((m) => m.player)?.key ?? null;
-  const reached = scrim.targetWinner?.teamId === winner.teamId;
   // 벽킬내기(협동) — 우승 팀 대신 모두 합친 결과
   const coop = scrim.coop ?? null;
+  // 벽킬내기는 우승팀이 없다 — 팀원 칸에는 모든 스쿼드를 통틀어 개인 점수 위 4명을 적는다
+  const shownMembers = coop
+    ? teams
+        .flatMap((team) =>
+          mergeTeamMembers(
+            (team.members ?? []).map((m) => ({
+              id: m.userId,
+              userId: m.userId,
+              user: { id: m.userId, username: m.username ?? undefined },
+            })),
+            scrim.teamPlayers?.find((t) => t.teamId === team.id)?.players ?? [],
+          ),
+        )
+        .sort(
+          (a, b) =>
+            Number(!!b.player) - Number(!!a.player) ||
+            (b.player?.points ?? 0) - (a.player?.points ?? 0) ||
+            (b.player?.kills ?? 0) - (a.player?.kills ?? 0),
+        )
+        .slice(0, 4)
+    : members;
+  // MVP — 우승팀(벽킬내기는 전체)에서 개인 점수, 같으면 킬이 가장 높은 사람
+  const mvpKey = shownMembers.find((m) => m.player)?.key ?? null;
+  const reached = scrim.targetWinner?.teamId === winner.teamId;
+  // 오른쪽 칸 — 겨루기는 2위부터 4팀, 벽킬내기는 순위 없이 스쿼드 5팀까지
+  const sideRows = coop ? rows.slice(0, 5) : rows.slice(1, 5);
   const totalKills = rows.reduce((sum, row) => sum + row.totalKills, 0);
   const finishes = scrim.rounds
     .flatMap((round) => round.results)
@@ -1142,7 +1281,9 @@ export function KillMatchResultScene({
             >
               {coop.outcome === "SUCCESS"
                 ? "목표 달성 성공"
-                : "목표 실패 · 벌칙"}
+                : coop.outcome === "FAIL"
+                  ? "목표 실패 · 벌칙"
+                  : "집계 중"}
             </h1>
           ) : (
             <h1 className="mt-3.5 flex items-center text-[84px] font-black leading-none">
@@ -1162,14 +1303,23 @@ export function KillMatchResultScene({
             {` · ${title}`}
           </p>
           <div className="mt-9 flex gap-14">
-            {[
-              ["PTS", winner.totalPoints, true],
-              ["KILLS", winner.totalKills, false],
-              ...(showDeathsOf(km)
-                ? [["DEATHS", winner.totalDeaths, false]]
-                : []),
-              ["WWCD", winner.wins, false],
-            ].map(([label, value, accent]) => (
+            {(coop
+              ? // 벽킬내기 — 1위 스쿼드가 아니라 모두 합친 숫자
+                [
+                  ["PTS", coop.totalPoints, true],
+                  ["KILLS", coop.totalKills, false],
+                  ["DEATHS", coop.totalDeaths, false],
+                  ["WWCD", rows.reduce((sum, row) => sum + row.wins, 0), false],
+                ]
+              : [
+                  ["PTS", winner.totalPoints, true],
+                  ["KILLS", winner.totalKills, false],
+                  ...(showDeathsOf(km)
+                    ? [["DEATHS", winner.totalDeaths, false]]
+                    : []),
+                  ["WWCD", winner.wins, false],
+                ]
+            ).map(([label, value, accent]) => (
               <div key={label as string}>
                 <small className="block text-[17px] font-bold text-[#9A9A9A]">
                   {label}
@@ -1188,13 +1338,13 @@ export function KillMatchResultScene({
               className="grid px-6 text-[15px] font-bold text-[#9A9A9A]"
               style={{ gridTemplateColumns: "1fr 120px 120px 120px 110px" }}
             >
-              <span>PLAYER</span>
+              <span>{coop ? "TOP PLAYERS" : "PLAYER"}</span>
               <span className="text-right">K</span>
               <span className="text-right">D</span>
               <span className="text-right">A</span>
               <span className="text-right">PTS</span>
             </li>
-            {members.map((member) => (
+            {shownMembers.map((member) => (
               <li
                 key={member.key}
                 className="grid items-center rounded-md bg-black/35 px-6 py-[18px] text-xl"
@@ -1249,10 +1399,14 @@ export function KillMatchResultScene({
 
         <div className="flex flex-col gap-4">
           {/* 2위 아래로 4팀까지 — 나머지는 한 줄로 */}
-          {rows.slice(1, 5).map((row, index) => (
+          {sideRows.map((row, index) => (
             <div
               key={row.teamId ?? row.teamName}
-              className="grid grid-cols-[50px_1fr_auto] items-center gap-x-3.5 rounded-md bg-[#121212] px-7 py-8"
+              className={`grid items-center gap-x-3.5 rounded-md bg-[#121212] px-7 ${
+                coop
+                  ? "grid-cols-[1fr_auto] py-6"
+                  : "grid-cols-[50px_1fr_auto] py-8"
+              }`}
               style={{
                 boxShadow:
                   row.teamId && row.teamId === km.viewerTeamId
@@ -1260,13 +1414,18 @@ export function KillMatchResultScene({
                     : undefined,
               }}
             >
-              <span className="row-span-2 text-4xl font-black text-[#777]">
-                {index + 2}
-              </span>
+              {/* 벽킬내기는 순위 숫자를 적지 않는다 */}
+              {!coop && (
+                <span className="row-span-2 text-4xl font-black text-[#777]">
+                  {index + 2}
+                </span>
+              )}
               <span className="flex min-w-0 items-center text-[28px] font-black">
                 <i
                   className="mr-3 inline-block h-8 w-8 flex-none rounded"
-                  style={{ background: colorFor(colors, row, index + 1) }}
+                  style={{
+                    background: colorFor(colors, row, coop ? index : index + 1),
+                  }}
                 />
                 <span className="truncate">{row.teamName}</span>
               </span>
@@ -1288,8 +1447,10 @@ export function KillMatchResultScene({
               외 {rows.length - 5}팀 —{" "}
               {rows
                 .slice(5, 8)
-                .map(
-                  (row, i) => `${i + 6}위 ${row.teamName} ${row.totalPoints}`,
+                .map((row, i) =>
+                  coop
+                    ? `${row.teamName} ${row.totalPoints}`
+                    : `${i + 6}위 ${row.teamName} ${row.totalPoints}`,
                 )
                 .join(" · ")}
               {rows.length > 8 ? " …" : ""}
@@ -1472,7 +1633,11 @@ export function PubgLobbyScene({
   const unassigned = players.filter((p) => !assigned.has(p.userId));
 
   const ruleLine = [
-    km.mode === "KILL_MATCH" && target !== null ? `목표 ${target}점` : null,
+    km.mode === "KILL_MATCH" && target !== null
+      ? isCoopOf(km)
+        ? `합산 목표 ${target}점`
+        : `목표 ${target}점`
+      : null,
     km.mode === "KILL_MATCH" && km.rule.durationMinutes
       ? `제한 ${km.rule.durationMinutes}분`
       : null,
@@ -1480,9 +1645,7 @@ export function PubgLobbyScene({
       ? `${km.scrim.totalRounds}매치`
       : null,
     km.scrim?.pointRule ? `K +${km.scrim.pointRule.killPoints}` : null,
-    km.scrim?.pointRule?.deathPoints
-      ? `D ${km.scrim.pointRule.deathPoints}`
-      : null,
+    deathRuleText(km.scrim?.pointRule),
   ]
     .filter(Boolean)
     .join(" · ");

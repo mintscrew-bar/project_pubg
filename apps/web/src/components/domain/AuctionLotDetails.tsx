@@ -380,12 +380,14 @@ export function AuctionLotDetails({
   const leadCell = isLol ? winRateCell : pubgTierCell;
   const gameMetricCells = isLol ? metricCells : pubgMetricCells;
 
+  // 벽킬내기는 킬내기 승패 집계에서 빠지므로 참가 횟수에는 따로 더한다
+  const pubgPlayed = pubgSummary
+    ? pubgSummary.scrimCount +
+      pubgSummary.killMatchCount +
+      (pubgSummary.coopKillMatchCount ?? 0)
+    : 0;
   const recordCaption = !isLol ? (
-    <>
-      {pubgSummary && pubgSummary.scrimCount + pubgSummary.killMatchCount > 0
-        ? `내전 ${pubgSummary.scrimCount + pubgSummary.killMatchCount}회 참가`
-        : "내전 기록 없음"}
-    </>
+    <>{pubgPlayed > 0 ? `내전 ${pubgPlayed}회 참가` : "내전 기록 없음"}</>
   ) : (
     <>
       {/*

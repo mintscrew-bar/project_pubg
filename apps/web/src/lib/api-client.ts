@@ -1481,6 +1481,14 @@ export interface PubgHistoryItem {
   totalDeaths: number;
   rounds: number;
   completedAt: string | null;
+  /** 킬내기 승부 방식. `COOP` 이면 벽킬내기(협동)다. */
+  killMatchWinRule?: string | null;
+  /** 벽킬내기 결과 — 목표 달성 SUCCESS, 미달 FAIL, 진행 중이면 null */
+  coopOutcome?: "SUCCESS" | "FAIL" | null;
+  /** 벽킬내기 — 모든 스쿼드 합산 점수 */
+  coopTotalPoints?: number;
+  /** 벽킬내기 — 목표 점수 */
+  coopTargetPoints?: number | null;
 }
 
 export interface PubgHistoryResponse {
@@ -1491,6 +1499,10 @@ export interface PubgHistoryResponse {
     averageScrimRank: number | null;
     averageKillsPerRound: number | null;
     killMatchWins: number;
+    /** 벽킬내기(협동) 판수·성공·실패. 겨루기 킬내기 집계(`killMatch*`)에는 들어가지 않는다. */
+    coopKillMatchCount?: number;
+    coopKillMatchSuccesses?: number;
+    coopKillMatchFails?: number;
   };
   /**
    * 대표 계정의 공식 시즌 지표(평균 딜량·KDA·생존 시간의 재료).

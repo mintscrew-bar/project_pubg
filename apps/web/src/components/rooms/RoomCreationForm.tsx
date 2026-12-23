@@ -192,7 +192,7 @@ export function RoomCreationForm({
 }: RoomCreationFormProps) {
   const router = useRouter();
   const gamePrefix = useGamePrefix();
-  const { createRoom, isLoading, error } = useRoomStore();
+  const { createRoom, isLoading } = useRoomStore();
   const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
   const [name, setName] = useState("");
   const game = GAMES[gameTitle];
@@ -487,11 +487,20 @@ export function RoomCreationForm({
     const roomSize = testRoom
       ? (playerOptions[0]?.value ?? maxParticipants)
       : maxParticipants;
+    // 한 스쿼드(4명)는 팀장이 하나라 경매·스네이크 드래프트를 못 쓴다.
+    // 테스트방이 정원을 가장 작은 값으로 덮어쓰면 화면에서 고른 팀 구성과
+    // 어긋날 수 있으니, 보내기 직전의 최종 정원으로 한 번 더 맞춘다.
+    const finalTeamMode: TeamMode =
+      gameTitle === "PUBG" &&
+      roomSize === 4 &&
+      (teamMode === "AUCTION" || teamMode === "SNAKE_DRAFT")
+        ? "AUTO_BALANCE"
+        : teamMode;
     const roomData = {
       name: testRoom ? `[테스트] ${name.trim()}` : name.trim(),
       gameTitle,
       maxParticipants: roomSize,
-      teamMode: teamMode,
+      teamMode: finalTeamMode,
       // 테스트방은 목록에 안 보이게 비공개로 — 비밀번호는 아무도 칠 일이 없어 무작위로
       password: testRoom
         ? crypto.randomUUID().slice(0, 12)
@@ -510,9 +519,14 @@ export function RoomCreationForm({
       pubgGameMode: gameTitle === "PUBG" ? pubgGameMode : undefined,
       killMatchDurationMinutes,
       killMatchWinRule,
-      killMatchTargetPoints: Number(killMatchTargetPoints),
+      // 목표 점수·총 경기 수는 실제로 쓰는 방에서만 보낸다. 안 쓰는 칸은 비워 둔 채
+      // 넘어올 수 있는데, 그 0이 그대로 나가면 서버 검증(1 이상)에 걸려
+      // 화면에 보이지도 않는 칸 때문에 방이 안 만들어진다. 안 보내면 서버 기본값이 들어간다.
+      ...(needsTarget
+        ? { killMatchTargetPoints: Number(killMatchTargetPoints) }
+        : {}),
       ...(needsScores ? killMatchScorePayload(killMatchScores) : {}),
-      battleRoyaleRounds: parsedRounds,
+      ...(needsRounds ? { battleRoyaleRounds: parsedRounds } : {}),
       // Auction settings
       startingPoints,
       minBidIncrement,
@@ -520,7 +534,9 @@ export function RoomCreationForm({
       // Snake draft settings
       pickTimeLimit,
       captainSelection:
-        teamMode === "AUCTION" ? auctionCaptainSelection : captainSelection,
+        finalTeamMode === "AUCTION"
+          ? auctionCaptainSelection
+          : captainSelection,
       // Bracket format
       bracketFormat:
         selectedOption?.supportsDE && useDoubleElim
@@ -545,7 +561,18 @@ export function RoomCreationForm({
         router.push(`/${game.slug}/tournaments/${newRoom.id}/lobby`);
       }
     } else {
-      setErrorMessage(error || "방 생성에 실패했습니다");
+      // 스토어의 error 는 이 함수가 시작될 때(렌더 시점) 값이라 방금 실패한 요청의
+      // 사유가 들어 있지 않다. 실패 직후의 스토어 값을 직접 읽는다.
+      // 입력 검증 실패는 사유가 배열로 오므로 한 줄로 잇는다.
+      const reason: unknown = useRoomStore.getState().error;
+      const reasonText = Array.isArray(reason)
+        ? reason.filter((line) => typeof line === "string").join(" ")
+        : typeof reason === "string"
+          ? reason
+          : "";
+      setErrorMessage(
+        reasonText || "방을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+      );
     }
   };
 

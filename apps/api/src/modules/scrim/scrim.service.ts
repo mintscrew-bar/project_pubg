@@ -962,6 +962,22 @@ export class ScrimService {
     });
     if (!round) throw new NotFoundException("라운드를 찾을 수 없습니다.");
 
+    const rule = this.readPointRule(scrim.pointRule);
+    // PUBG 기록으로 집계한 판인지 — 매치 ID 가 붙어 있고, 방장이 손으로 넣은 결과가 아니다.
+    // (방장이 매치 ID 를 직접 적어 넣은 판은 resultSource 가 MANUAL 이고, 그 판에는
+    //  지킬 개인 기록·끝난 시각이 처음부터 없으므로 다시 고쳐도 잃는 것이 없다.)
+    const collectedFromPubg =
+      !!round.pubgMatchId && round.resultSource !== RESULT_SOURCE_MANUAL;
+    // 상세 점수표(맵별 치킨·사람별 감점·탑텐 면제)는 팀원 한 명 한 명의 기록과 맵을 봐야
+    // 점수가 나온다. 이 입력은 팀 합계(순위·킬·사망 수)만 받아 calculateScrimPoints 로
+    // 다시 매기므로, 수집 판을 이걸로 덮으면 그 감점·면제·맵별 치킨이 전부 사라진 틀린 점수가 된다.
+    // 잘못 붙은 판은 관리자 「라운드 결과 초기화」로 지우고 다시 수집하는 것이 맞다.
+    if (collectedFromPubg && needsDetailedPoints(rule)) {
+      throw new BadRequestException(
+        "PUBG 기록으로 집계한 판은 맵별 치킨·사람별 감점이 들어 있어 손으로 고칠 수 없습니다.",
+      );
+    }
+
     const teamById = new Map(teams.map((team) => [team.id, team]));
     if (scrim.cutoffAt) {
       const existing = await this.prisma.scrimTeamResult.findMany({
@@ -1005,13 +1021,30 @@ export class ScrimService {
       throw new BadRequestException("순위가 중복됩니다.");
     }
 
-    const rule = this.readPointRule(scrim.pointRule);
-
     await this.prisma.$transaction(async (tx) => {
+      // PUBG 매치가 붙은 판을 고칠 때는 팀별 「끝난 시각」을 새 결과로 옮긴다.
+      // finishedAt 은 PUBG 기록(경기 시작 + 가장 오래 산 팀원)에서만 나오는 값이라
+      // 방장이 입력할 수 없다. 이걸 버리면 목표 도달 판정(findTargetReach ·
+      // findCoopTargetReach)과 동점 시각 계산이 이 판을 「시각 없는 수기 결과」로 보고
+      // 건너뛰어, 이미 목표에 닿은 팀이 도달하지 않은 것으로 바뀐다.
+      // 매치가 없는 판(순수 수기)은 옮길 시각이 없으므로 조회하지 않는다.
+      const finishedAtByTeam = new Map<string, Date | null>();
+      if (round.pubgMatchId) {
+        const previous = await tx.scrimTeamResult.findMany({
+          where: { roundId: round.id },
+          select: { teamId: true, finishedAt: true },
+        });
+        for (const row of previous) {
+          if (row.teamId) finishedAtByTeam.set(row.teamId, row.finishedAt);
+        }
+      }
       // 다시 입력하면 통째로 갈아끼운다. 부분 수정은 합계가 어긋나기 쉽다.
       await tx.scrimTeamResult.deleteMany({ where: { roundId: round.id } });
-      // 직접 입력은 팀 합계만 받는다. 자동 수집이 남긴 개인 기록을 그대로 두면
-      // 새 합계와 어긋나므로 함께 지운다.
+      // 직접 입력은 팀 합계만 받는다. 자동 수집이 남긴 개인 기록(사람별 킬·사망)을
+      // 그대로 두면 화면의 팀원별 합(teamPlayers)이 방장이 새로 적은 팀 합계와 어긋나
+      // 같은 판에 숫자가 두 벌 보인다. 그래서 함께 지운다.
+      // 개인 기록이 꼭 필요한 상세 점수표의 수집 판은 위에서 이미 거절했으므로,
+      // 여기까지 온 판은 개인 기록 없이도 점수가 맞게 계산된다.
       await tx.scrimPlayerResult.deleteMany({ where: { roundId: round.id } });
       await tx.scrimTeamResult.createMany({
         data: dto.results.map((row) => ({
@@ -1029,6 +1062,8 @@ export class ScrimService {
             rule,
             row.deaths ?? 0,
           ),
+          // 수집 판에서 가져온 끝난 시각 — 없던 팀(또는 수기 판)은 null 로 남는다
+          finishedAt: finishedAtByTeam.get(row.teamId) ?? null,
         })),
       });
       await tx.scrimRound.update({

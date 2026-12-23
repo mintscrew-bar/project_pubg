@@ -20,6 +20,9 @@ function formatDate(value: string | null) {
  * 배틀로얄과 킬내기가 같은 스크림 모델을 쓴다 — 둘 다 라운드를 반복하며
  * 포인트를 누적한다. 갈리는 건 팀 수(킬내기는 2팀)와 점수 규칙뿐이라
  * 카드 모양도 하나로 둔다.
+ *
+ * 벽킬내기(협동 킬내기)만 읽는 법이 다르다 — 팀끼리 겨루지 않으므로 순위·승패 대신
+ * 모든 스쿼드 합산 점수와 목표 달성 여부(성공/실패)를 보여준다.
  */
 export function PubgMatchHistory({
   history,
@@ -27,6 +30,8 @@ export function PubgMatchHistory({
   history: PubgHistoryResponse;
 }) {
   const { items, summary } = history;
+  // 벽킬내기 집계는 선택 필드다 — 옛 응답에는 없다
+  const coopCount = summary.coopKillMatchCount ?? 0;
 
   if (items.length === 0) {
     return (
@@ -51,7 +56,11 @@ export function PubgMatchHistory({
         <SummaryTile
           label="배틀로얄"
           value={`${summary.scrimCount}회`}
-          hint={`킬내기 ${summary.killMatchCount}회`}
+          hint={
+            coopCount > 0
+              ? `킬내기 ${summary.killMatchCount}회 · 벽킬내기 ${coopCount}회`
+              : `킬내기 ${summary.killMatchCount}회`
+          }
         />
         <SummaryTile
           label="평균 순위"
@@ -75,13 +84,21 @@ export function PubgMatchHistory({
         <SummaryTile
           label="킬내기 승"
           value={`${summary.killMatchWins}승`}
-          hint={`${summary.killMatchCount}전`}
+          // 벽킬내기는 겨루기가 아니라 승수에 넣지 않고 성공 횟수로 따로 적는다
+          hint={
+            coopCount > 0
+              ? `${summary.killMatchCount}전 · 벽킬내기 ${summary.coopKillMatchSuccesses ?? 0}성공 ${summary.coopKillMatchFails ?? 0}실패`
+              : `${summary.killMatchCount}전`
+          }
         />
       </div>
 
       <div className="space-y-2">
         {items.map((item) => {
           const isKillMatch = item.mode === "KILL_MATCH";
+          // 벽킬내기 — 모두 한편이라 순위가 없다. 합산 점수와 성공/실패로 읽는다.
+          const isCoop = isKillMatch && item.killMatchWinRule === "COOP";
+          const coopTotal = item.coopTotalPoints ?? item.totalPoints;
           return (
             <Card key={`${item.roomId}-${item.teamName}`}>
               <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -97,7 +114,7 @@ export function PubgMatchHistory({
                       {item.roomName}
                     </Link>
                     <Badge variant="secondary">
-                      {getPubgGameMode(item.mode).label}
+                      {isCoop ? "벽킬내기" : getPubgGameMode(item.mode).label}
                     </Badge>
                     {item.pubgPlatform && (
                       <Badge variant="secondary">
@@ -122,20 +139,41 @@ export function PubgMatchHistory({
                       {item.totalDeaths}
                     </span>
                   )}
-                  <span className="font-black text-text-primary">
-                    {item.totalPoints}점
+                  <span className="whitespace-nowrap font-black text-text-primary">
+                    {isCoop
+                      ? // 내 스쿼드 점수가 아니라 전원 합산이 승부를 가른다
+                        item.coopTargetPoints
+                        ? `합계 ${coopTotal} / ${item.coopTargetPoints}점`
+                        : `합계 ${coopTotal}점`
+                      : `${item.totalPoints}점`}
                   </span>
                   <Badge
-                    variant={item.finalRank === 1 ? "primary" : "secondary"}
+                    className="whitespace-nowrap"
+                    // 성공은 승, 실패·진행 중은 패와 같은 색 토큰을 쓴다
+                    variant={
+                      (
+                        isCoop
+                          ? item.coopOutcome === "SUCCESS"
+                          : item.finalRank === 1
+                      )
+                        ? "primary"
+                        : "secondary"
+                    }
                   >
-                    {item.finalRank === null
-                      ? "기록 없음"
-                      : isKillMatch
-                        ? // 두 팀뿐이라 순위보다 승패로 읽는 게 자연스럽다.
-                          item.finalRank === 1
-                          ? "승"
-                          : "패"
-                        : `${item.finalRank}/${item.totalTeams}위`}
+                    {isCoop
+                      ? item.coopOutcome === "SUCCESS"
+                        ? "성공"
+                        : item.coopOutcome === "FAIL"
+                          ? "실패"
+                          : "진행 중"
+                      : item.finalRank === null
+                        ? "기록 없음"
+                        : isKillMatch
+                          ? // 두 팀뿐이라 순위보다 승패로 읽는 게 자연스럽다.
+                            item.finalRank === 1
+                            ? "승"
+                            : "패"
+                          : `${item.finalRank}/${item.totalTeams}위`}
                   </Badge>
                 </div>
               </CardContent>

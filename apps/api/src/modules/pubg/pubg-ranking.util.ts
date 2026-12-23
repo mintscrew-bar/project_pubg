@@ -25,6 +25,11 @@ export interface ScrimForRanking {
   teams: ScrimTeamTotal[];
   /** 팀에 속한 사람. 한 팀에 여러 명이다. */
   membersByTeam: Map<string, string[]>;
+  /**
+   * 벽킬내기(협동)인지. 모든 스쿼드가 한편이라 순위 경쟁이 아니다 —
+   * 팀이 하나면 늘 1위가 되므로 우승(wins)으로 세지 않는다.
+   */
+  coop?: boolean;
 }
 
 export interface PubgRankingRow {
@@ -33,7 +38,7 @@ export interface PubgRankingRow {
   scrims: number;
   /** 팀 최종 순위의 평균. 낮을수록 좋다. */
   averagePlacement: number;
-  /** 1위로 끝낸 스크림 수 */
+  /** 1위로 끝낸 스크림 수. 벽킬내기(협동)는 세지 않는다. */
   wins: number;
   totalPoints: number;
   totalKills: number;
@@ -102,7 +107,8 @@ export function aggregatePubgRanking(
         };
         row.scrims += 1;
         row.placementSum += place;
-        if (place === 1) row.wins += 1;
+        // 벽킬내기는 겨루기가 아니라 1위가 우승이 아니다(목표 실패여도 1위다).
+        if (place === 1 && !scrim.coop) row.wins += 1;
         row.totalPoints += team.points;
         row.totalKills += team.kills;
         row.totalDeaths += team.deaths;
