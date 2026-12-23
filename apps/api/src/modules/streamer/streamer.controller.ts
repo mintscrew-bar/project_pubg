@@ -48,7 +48,7 @@ export class StreamerController {
   @UseGuards(OptionalJwtGuard)
   @Throttle({ default: { limit: 120, ttl: 60000 } })
   list(
-    @CurrentUser("id") viewerId?: string,
+    @CurrentUser("sub") viewerId?: string,
     @Query() query: GameScopeQueryDto = {},
   ) {
     return this.streamerService.listStreamers(viewerId, query.gameTitle);
@@ -60,7 +60,7 @@ export class StreamerController {
   @Throttle({ default: { limit: 60, ttl: 60000 } })
   page(
     @Param("streamerId") streamerId: string,
-    @CurrentUser("id") viewerId?: string,
+    @CurrentUser("sub") viewerId?: string,
   ) {
     return this.pageService.getPage(streamerId, viewerId);
   }
@@ -116,7 +116,7 @@ export class StreamerController {
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   follow(
-    @CurrentUser("id") userId: string,
+    @CurrentUser("sub") userId: string,
     @Param("streamerId") streamerId: string,
   ) {
     return this.streamerService.follow(userId, streamerId);
@@ -126,7 +126,7 @@ export class StreamerController {
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   unfollow(
-    @CurrentUser("id") userId: string,
+    @CurrentUser("sub") userId: string,
     @Param("streamerId") streamerId: string,
   ) {
     return this.streamerService.unfollow(userId, streamerId);

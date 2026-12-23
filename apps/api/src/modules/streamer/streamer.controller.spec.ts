@@ -22,7 +22,21 @@ describe("StreamerController", () => {
   });
 
   it("reads the user id from the JWT subject", () => {
-    for (const method of ["issueCode", "confirm", "startChzzkOAuth"]) {
+    // 토큰에는 id 가 아니라 sub 로 들어 있다. "id" 로 읽으면 항상 비어서
+    // 스트리머 본인이 자기 페이지 주인으로 안 잡히고(공지 쓰기 칸이 안 뜸) 방송 알림도 안 걸렸다.
+    for (const method of [
+      "issueCode",
+      "confirm",
+      "startChzzkOAuth",
+      "list",
+      "page",
+      "follow",
+      "unfollow",
+      "createNotice",
+      "updateNotice",
+      "deleteNotice",
+      "updatePage",
+    ]) {
       const metadata = Reflect.getMetadata(
         ROUTE_ARGS_METADATA,
         StreamerController,

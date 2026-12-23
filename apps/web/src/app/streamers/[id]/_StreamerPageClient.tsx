@@ -1074,8 +1074,7 @@ function NoticesCard({
     onError,
   });
 
-  if (!isOwner && notices.length === 0) return null;
-
+  // 공지가 없어도 칸은 그대로 둔다 — 전에는 통째로 사라져 탭을 눌러도 빈 화면이었다
   return (
     <div className="p-4 sm:p-5">
       <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-text-primary">
@@ -1107,7 +1106,11 @@ function NoticesCard({
         </div>
       )}
       {notices.length === 0 ? (
-        <p className="text-sm text-text-tertiary">아직 공지가 없어요.</p>
+        <p className="rounded-lg bg-bg-tertiary px-3 py-8 text-center text-sm text-text-tertiary">
+          {isOwner
+            ? "아직 공지가 없어요. 위 칸에 써서 올려 보세요."
+            : "아직 올라온 공지가 없어요."}
+        </p>
       ) : (
         <ul className="space-y-2">
           {notices.map((n) => (
