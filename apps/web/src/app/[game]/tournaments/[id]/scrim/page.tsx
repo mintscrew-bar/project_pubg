@@ -667,6 +667,23 @@ export default function ScrimPage() {
                 title={`1초 동안 누르고 있으면 ${endLabel}하고 대기실로 돌아갑니다. 확정하지 않은 기록은 남지 않습니다.`}
               />
             )}
+            {/* 판 끝나자마자 수기 입력 — 버튼을 누르면 팀이 같이 적는 표가 팝업으로 뜬다 */}
+            {!scrim.ready &&
+              isTimed &&
+              scrim.status === "IN_PROGRESS" &&
+              (myTeamId || isHost) && (
+                <ProvisionalBoard
+                  roomId={roomId}
+                  teams={teams}
+                  myTeamId={myTeamId}
+                  isHost={isHost}
+                  meId={user?.id}
+                  rounds={scrim.rounds}
+                  pointRule={scrim.pointRule}
+                  editRequest={provisionalEdit}
+                  onSaved={load}
+                />
+              )}
             {isHost && scrim.status !== "COMPLETED" && (
               <>
                 {/* 상세 점수표는 시작한 뒤 바꿀 수 없다(서버가 거절) — 버튼을 숨긴다 */}
@@ -766,24 +783,6 @@ export default function ScrimPage() {
         {/* 킬내기는 현황 장 맨 위 카드가 최종 결과를 보여주므로 시상대를 겹쳐 띄우지 않는다 */}
         {!scrim.ready && !isTimed && <FinalResultSummary scrim={scrim} />}
         {/* 킬내기: 현황·팀원 기록·매치 기록·점수 추이를 좌우로 넘기는 화면 */}
-        {/* 판 끝나자마자 수기 입력 — PUBG 기록(10~15분 뒤)이 오면 그 값으로 바뀐다 */}
-        {!scrim.ready &&
-          isTimed &&
-          scrim.status === "IN_PROGRESS" &&
-          (myTeamId || isHost) && (
-            <ProvisionalBoard
-              roomId={roomId}
-              teams={teams}
-              myTeamId={myTeamId}
-              isHost={isHost}
-              meId={user?.id}
-              rounds={scrim.rounds}
-              pointRule={scrim.pointRule}
-              coop={coopRule}
-              editRequest={provisionalEdit}
-              onSaved={load}
-            />
-          )}
         {/* 제한시간 뒤 팀장에게만 — 「마지막 판 끝남」 */}
         {!scrim.ready &&
           isTimed &&
@@ -823,9 +822,8 @@ export default function ScrimPage() {
                       );
                       return;
                     }
-                    // 수기 칸을 누르면 위 입력창이 그 판을 채운 채로 열린다(지우기도 거기서)
+                    // 수기 칸을 누르면 입력 팝업이 그 판을 채운 채로 열린다(지우기도 거기서)
                     setProvisionalEdit({ roundNumber, nonce: Date.now() });
-                    window.scrollTo({ top: 0, behavior: "smooth" });
                   }
                 : undefined
             }

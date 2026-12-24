@@ -12,6 +12,7 @@ import { scrimApi } from "@/lib/api-client";
 import { connectScrimSocket } from "@/lib/socket-client";
 import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 
 type Team = {
   id: string;
@@ -56,7 +57,8 @@ const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
  *
  *  - 누가 한 칸을 고치면 팀원 화면에 바로 반영된다. 올리기 전에는 점수에 안 들어간다.
  *  - 사망은 숫자가 아니라 「죽음」 표시 하나 — 스쿼드에서 한 사람은 한 번만 죽는다.
- *  - 평소에는 한 줄로 접혀 있다. 펼쳐 둔 채로 두면 현황이 화면 밖으로 밀린다.
+ *  - 화면에는 「판 올리기」 버튼만 두고 표는 팝업으로 띄운다. 입력창이 현황 위에 나와
+ *    있으면 정작 봐야 할 점수가 아래로 밀린다(사용자 지적 2026-12-24).
  *  - 올린 판은 「고치기」로 같은 표를 다시 연다. PUBG 기록이 오면 그 값으로 바뀐다.
  */
 export function ProvisionalBoard({
@@ -67,7 +69,6 @@ export function ProvisionalBoard({
   meId,
   rounds,
   pointRule,
-  coop = false,
   editRequest,
   onSaved,
 }: {
@@ -78,8 +79,6 @@ export function ProvisionalBoard({
   meId?: string;
   rounds: Round[];
   pointRule: PubgPointRule;
-  /** 벽킬내기 — 수기 점수가 어림값이라는 안내를 붙인다 */
-  coop?: boolean;
   /** 매치 기록 표에서 수기 칸을 눌렀을 때 — 그 판을 고치기로 연다 */
   editRequest?: { roundNumber: number; nonce: number } | null;
   onSaved: () => Promise<unknown> | void;
@@ -206,6 +205,20 @@ export function ProvisionalBoard({
   // 접혀 있을 때 팀원이 적고 있으면 알려 준다
   const inProgress =
     draft.placement !== null || Object.keys(draft.players).length > 0;
+
+  // 버튼에 띄울 표시 — 내가 볼 수 있는 팀 중 누가 적고 있거나, 올려 둔 수기 판이 있으면
+  const writing = Object.values(drafts).find(
+    (item) =>
+      visible(item.teamId) &&
+      (item.placement !== null || Object.keys(item.players).length > 0),
+  );
+  const writingBy = writing ? writing.updatedBy : undefined;
+  const pendingCount = rounds.filter(
+    (round) =>
+      round.resultSource === "PROVISIONAL" &&
+      !!round.results[0]?.teamId &&
+      visible(round.results[0].teamId),
+  ).length;
 
   const fail = (err: any, fallback: string) => {
     addToast(err?.response?.data?.message || fallback, "error");
@@ -384,63 +397,61 @@ export function ProvisionalBoard({
   const pillOff = "border-white/15 bg-bg-tertiary text-text-secondary";
 
   return (
-    <section className="m-keep-border rounded-lg border border-bg-tertiary bg-bg-secondary p-3 sm:p-4">
-      {/* 머리줄 — 접혀 있을 때는 이 줄만 보인다 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p className="whitespace-nowrap text-sm font-bold text-text-primary">
-          {editing ? "올린 판 고치는 중" : "방금 끝난 판 올리기"}
-        </p>
-        {!open && (
-          <p className="min-w-0 flex-1 break-keep text-xs text-text-tertiary">
-            {inProgress
-              ? `${draft.updatedBy ?? "팀원"}님이 적는 중이에요 · ${total.kills}킬 · ${total.deaths}사망`
-              : "PUBG 기록은 10~15분 뒤에 들어와요. 먼저 적으면 점수에 바로 올라요."}
-          </p>
-        )}
-        {open && isHost && teams.length > 1 && (
-          <div className="order-last flex w-full flex-wrap gap-1.5 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
-            {teams.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => {
-                  setTeamId(option.id);
-                  setRankText(null);
-                }}
-                aria-pressed={option.id === team.id}
-                className={`h-8 whitespace-nowrap rounded-md px-2.5 text-xs font-extrabold ${
-                  option.id === team.id
-                    ? "bg-accent-primary text-accent-on"
-                    : "bg-bg-tertiary text-text-secondary"
-                }`}
-              >
-                {option.name}
-              </button>
-            ))}
-          </div>
-        )}
-        {open && !(isHost && teams.length > 1) && (
-          <p className="min-w-0 flex-1 truncate text-xs text-text-tertiary">
-            {team.name}
-          </p>
-        )}
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          className="ml-auto whitespace-nowrap"
-        >
-          {open ? "접기" : inProgress ? "이어서 적기" : "적기"}
-        </Button>
-      </div>
-
-      {open && (
-        <div className="mt-3">
+    <>
+      {/* 화면에는 버튼 하나만 둔다 — 입력창이 현황 위에 나와 있으면 점수가 아래로 밀린다 */}
+      <Button
+        type="button"
+        variant="secondary"
+        onClick={() => setOpen(true)}
+        className="whitespace-nowrap"
+      >
+        판 올리기
+        {writingBy !== undefined ? (
+          <span className="ml-2 rounded-sm bg-accent-primary/20 px-1.5 py-px text-[11px] font-bold text-accent-primary">
+            {writingBy ?? "팀원"} 적는 중
+          </span>
+        ) : pendingCount > 0 ? (
+          <span className="ml-2 rounded-sm bg-white/10 px-1.5 py-px text-[11px] font-bold text-text-secondary">
+            수기 {pendingCount}
+          </span>
+        ) : null}
+      </Button>
+      <Modal
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        title={editing ? "올린 판 고치기" : "방금 끝난 판 올리기"}
+        size="md"
+      >
+        <div>
+          {isHost && teams.length > 1 ? (
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {teams.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    setTeamId(option.id);
+                    setRankText(null);
+                  }}
+                  aria-pressed={option.id === team.id}
+                  className={`h-8 whitespace-nowrap rounded-md px-2.5 text-xs font-extrabold ${
+                    option.id === team.id
+                      ? "bg-accent-primary text-accent-on"
+                      : "bg-bg-tertiary text-text-secondary"
+                  }`}
+                >
+                  {option.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="mb-3 truncate text-xs font-bold text-text-secondary">
+              {team.name}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-xs text-text-secondary">
-              팀 순위
+              순위
               <input
                 inputMode="numeric"
                 value={rankValue}
@@ -473,48 +484,30 @@ export function ProvisionalBoard({
             >
               치킨
             </button>
-            <p className="w-full break-keep text-xs text-text-tertiary sm:w-auto sm:min-w-0 sm:flex-1">
-              킬은 − / + 로, 죽은 사람만 「죽음」을 누르세요. 팀원 화면에 바로
-              보여요.
-            </p>
           </div>
 
-          {/* 넓은 화면은 팀원을 한 줄에 나란히, 폰은 한 줄에 한 명 */}
-          <ul className="mt-3 grid gap-2 lg:grid-cols-4">
+          {/* 한 줄에 한 명 — 이름, 킬, 죽음만 */}
+          <ul className="mt-3 divide-y divide-white/5">
             {rows.map((row) => {
               const penalty = penaltyOf(row.userId);
               return (
-                <li
-                  key={row.userId}
-                  className={`flex items-center gap-2 rounded-lg bg-black/25 p-2 lg:block lg:p-2.5 ${
-                    row.userId === meId ? "ring-1 ring-accent-primary" : ""
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-extrabold text-text-primary">
+                <li key={row.userId} className="flex items-center gap-2 py-2">
+                  <p className="min-w-0 flex-1 truncate text-sm font-bold text-text-primary">
+                    <span
+                      className={
+                        row.userId === meId ? "text-accent-primary" : ""
+                      }
+                    >
                       {row.name}
-                      {row.userId === meId && (
-                        <span className="ml-1.5 rounded-sm bg-white/10 px-1 py-px align-[1px] text-[10px] font-bold text-text-secondary">
-                          나
-                        </span>
-                      )}
-                    </p>
-                    <p className="truncate text-[11px] text-text-tertiary lg:min-h-[1rem]">
-                      {penalty !== undefined
-                        ? penalty === 0
-                          ? "데스 감점 없음"
-                          : `데스 −${Math.abs(penalty)}`
-                        : ""}
-                      {row.by && row.touched
-                        ? `${penalty !== undefined ? " · " : ""}${row.by} 입력`
-                        : penalty === undefined
-                          ? row.touched
-                            ? ""
-                            : "아직 안 적음"
-                          : ""}
-                    </p>
-                  </div>
-                  <div className="flex flex-none items-center gap-1.5 lg:mt-2">
+                    </span>
+                    {/* 사람별 감점이 있는 사람만 작게 */}
+                    {penalty !== undefined && penalty !== 0 && (
+                      <span className="ml-1.5 text-[11px] font-normal text-text-tertiary">
+                        데스 −{Math.abs(penalty)}
+                      </span>
+                    )}
+                  </p>
+                  <div className="flex flex-none items-center gap-1.5">
                     <div className="flex h-9 overflow-hidden rounded-lg border border-white/15 bg-bg-tertiary">
                       <button
                         type="button"
@@ -553,7 +546,7 @@ export function ProvisionalBoard({
                       type="button"
                       aria-pressed={row.died}
                       onClick={() => setPlayer(row.userId, { died: !row.died })}
-                      className={`${pill} lg:flex-1 ${
+                      className={`${pill} ${
                         row.died
                           ? "border-accent-danger bg-accent-danger text-white"
                           : pillOff
@@ -567,107 +560,84 @@ export function ProvisionalBoard({
             })}
           </ul>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="whitespace-nowrap text-sm text-text-secondary">
-              킬 {total.kills}
-              {total.deaths > 0 && (
-                <span className="text-accent-danger">
-                  {" "}
-                  · 사망 {total.deaths}명 {signed(total.deathPoints)}
-                </span>
-              )}
-              {draft.placement !== null && ` · #${draft.placement}`}
-              <b className="ml-2 text-lg font-black tabular-nums text-text-primary">
+          <div className="mt-3 flex items-center gap-3">
+            <p className="min-w-0 flex-1 truncate text-xs text-text-tertiary">
+              <b className="mr-2 text-xl font-black tabular-nums text-text-primary">
                 {draft.placement !== null ? signed(total.points) : "–"}
               </b>
-              <span className="ml-1 text-[11px] text-text-tertiary">
-                어림 점수
-              </span>
+              {total.kills}킬 · {total.deaths}사망
             </p>
-            <p className="w-full break-keep text-[11px] text-text-tertiary sm:w-auto sm:min-w-0 sm:flex-1">
-              {draft.placement === null
-                ? "순위를 적으면 올릴 수 있어요."
-                : coop
-                  ? "PUBG 기록이 오면 탑텐 면제·사녹 치킨까지 반영해 바뀌어요."
-                  : "PUBG 기록이 오면 그 값으로 바뀌어요."}
-            </p>
-            <div className="flex w-full gap-2 sm:w-auto">
-              {editing && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={remove}
-                  disabled={busy}
-                  className="h-9 whitespace-nowrap"
-                >
-                  이 판 지우기
-                </Button>
-              )}
-              {(editing || inProgress) && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={cancel}
-                  disabled={busy}
-                  className="h-9 whitespace-nowrap"
-                >
-                  {editing ? "고치기 취소" : "비우기"}
-                </Button>
-              )}
-              <Button
+            {editing && (
+              <button
                 type="button"
-                onClick={submit}
-                disabled={busy || draft.placement === null}
-                className="h-9 flex-1 whitespace-nowrap sm:flex-none"
+                onClick={remove}
+                disabled={busy}
+                className="whitespace-nowrap text-xs font-bold text-accent-danger disabled:opacity-50"
               >
-                {editing ? "다시 올리기" : "올리기"}
-              </Button>
-            </div>
+                지우기
+              </button>
+            )}
+            {(editing || inProgress) && (
+              <button
+                type="button"
+                onClick={cancel}
+                disabled={busy}
+                className="whitespace-nowrap text-xs font-bold text-text-secondary disabled:opacity-50"
+              >
+                {editing ? "취소" : "비우기"}
+              </button>
+            )}
+            <Button
+              type="button"
+              onClick={submit}
+              disabled={busy || draft.placement === null}
+              className="h-9 whitespace-nowrap px-6"
+            >
+              {editing ? "다시 올리기" : "올리기"}
+            </Button>
           </div>
-        </div>
-      )}
 
-      {/* 올려 둔 수기 판 — PUBG 기록이 오면 사라진다 */}
-      {!editing && uploaded.length > 0 && (
-        <ul className="mt-3 space-y-1.5 border-t border-white/5 pt-3">
-          {uploaded.map((round) => {
-            const result = round.results[0];
-            const meta = uploads[String(round.roundNumber)];
-            return (
-              <li
-                key={round.roundNumber}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
-              >
-                <span className="rounded-sm bg-white/10 px-1.5 py-px text-[10px] font-bold text-text-secondary">
-                  수기
-                </span>
-                <span className="whitespace-nowrap tabular-nums text-text-secondary">
-                  #{result.placement} · {result.kills}킬 · {result.deaths}사망
-                  <b className="ml-2 font-black text-text-primary">
-                    {signed(result.points)}
-                  </b>
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[11px] text-text-tertiary">
-                  {meta?.by
-                    ? `${meta.edited ? "수정됨" : "올림"} · ${meta.by} · `
-                    : ""}
-                  PUBG 기록 대기
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => startEdit(round.roundNumber)}
-                  className="whitespace-nowrap"
-                >
-                  고치기
-                </Button>
+          {/* 올려 둔 수기 판 — PUBG 기록이 오면 사라진다 */}
+          {!editing && uploaded.length > 0 && (
+            <ul className="mt-3 space-y-1.5 border-t border-white/5 pt-3">
+              <li className="text-[11px] text-text-tertiary">
+                올린 판 · PUBG 기록 대기
               </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+              {uploaded.map((round) => {
+                const result = round.results[0];
+                const meta = uploads[String(round.roundNumber)];
+                return (
+                  <li
+                    key={round.roundNumber}
+                    className="flex items-center gap-3 text-sm"
+                  >
+                    <span className="min-w-0 flex-1 truncate tabular-nums text-text-secondary">
+                      #{result.placement} · {result.kills}킬 · {result.deaths}
+                      사망
+                      <b className="ml-2 font-black text-text-primary">
+                        {signed(result.points)}
+                      </b>
+                      {meta?.by && (
+                        <span className="ml-2 text-[11px] text-text-tertiary">
+                          {meta.by}
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => startEdit(round.roundNumber)}
+                      className="whitespace-nowrap text-xs font-bold text-text-secondary underline-offset-2 hover:underline disabled:opacity-50"
+                    >
+                      고치기
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </Modal>
+    </>
   );
 }
