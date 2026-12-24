@@ -628,32 +628,38 @@ function CoopStatusSlide({
         )}
       </div>
 
-      {/* 스쿼드별 기여 */}
-      <div className="space-y-2">
-        {views.map((view) => (
-          <div
-            key={view.key}
-            className="flex min-w-0 items-center gap-3 rounded-lg bg-bg-tertiary/40 px-3 py-2.5"
-          >
-            <TeamChip view={view} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-text-primary">
-                {view.name}
-              </p>
-              {/* 한 줄로 두되 좁으면 말줄임 — 오른쪽 점수와 겹치지 않게 */}
-              <p className="truncate text-xs text-text-tertiary">
-                {view.matches.length}매치 · {view.row.totalKills}킬 ·{" "}
-                {view.row.totalDeaths}사망
-                {view.hasProvisional ? " · 수기" : ""}
+      {/*
+        스쿼드별 기여 — 넓은 화면에서는 한 줄에 네 칸으로 나눈다. 한 줄을 통째로 쓰면
+        이름(왼쪽 끝)과 점수(오른쪽 끝)가 너무 멀어 눈으로 잇기 어려웠다(사용자 지적 2026-12-24).
+        팀이 하나여도 칸 하나 너비만 쓴다.
+      */}
+      <div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {views.map((view) => (
+            <div
+              key={view.key}
+              className="flex min-w-0 items-center gap-3 rounded-lg bg-bg-tertiary/40 px-3 py-2.5"
+            >
+              <TeamChip view={view} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold text-text-primary">
+                  {view.name}
+                </p>
+                {/* 한 줄로 두되 좁으면 말줄임 — 오른쪽 점수와 겹치지 않게 */}
+                <p className="truncate text-xs text-text-tertiary">
+                  {view.matches.length}매치 · {view.row.totalKills}킬 ·{" "}
+                  {view.row.totalDeaths}사망
+                  {view.hasProvisional ? " · 수기" : ""}
+                </p>
+              </div>
+              <p className="shrink-0 whitespace-nowrap text-lg font-black tabular-nums text-text-primary">
+                {view.row.totalPoints > 0 ? "+" : ""}
+                {view.row.totalPoints}
+                <span className="ml-0.5 text-xs text-text-tertiary">점</span>
               </p>
             </div>
-            <p className="shrink-0 whitespace-nowrap text-lg font-black tabular-nums text-text-primary">
-              {view.row.totalPoints > 0 ? "+" : ""}
-              {view.row.totalPoints}
-              <span className="ml-0.5 text-xs text-text-tertiary">점</span>
-            </p>
-          </div>
-        ))}
+          ))}
+        </div>
         {scrim.rounds.length === 0 && (
           <p className="px-1 pt-2 break-keep text-xs text-text-secondary">
             4명이 같은 스쿼드로 플레이한 매치를 1분마다 자동으로 가져옵니다.
@@ -1207,11 +1213,8 @@ function MatchesSlide({
       note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치 · 수기 = PUBG 기록이 오면 바뀜${anyEditable ? " · 줄을 누르면 결과 수정" : ""}`}
       className="h-[max(30rem,calc(100dvh-17rem))]"
     >
-      {rows === 0 ? (
-        <p className="flex flex-1 items-center justify-center text-sm text-text-tertiary">
-          아직 기록된 매치가 없습니다.
-        </p>
-      ) : (
+      {
+        // 기록이 없어도 표를 그린다 — 팀 칸이 먼저 보여야 어느 팀 자리가 어디인지 안다
         // 표 안에서만 스크롤한다 — 팀 이름 줄·합계 줄은 고정
         <div className="min-h-0 flex-1 overflow-auto" data-no-swipe>
           {/*
@@ -1221,10 +1224,11 @@ function MatchesSlide({
           {/*
             최소 폭은 팀 수에 맞춘다 — 예전엔 팀 수와 무관하게 896px 고정이라 한 팀이어도
             폰에서 옆으로 스크롤했다. 폰은 팀당 9.5rem(2팀 = 328px, 360px 화면에 들어간다),
-            넓은 화면은 팀당 14rem. 그보다 넓으면 표가 폭을 다 채운다(w-full).
+            넓은 화면은 팀당 14rem~22rem. 팀이 적을 때 표가 화면 폭을 다 채우면 칸이 지나치게
+            벌어져 읽기 불편해서 위쪽도 막는다(사용자 지적 2026-12-24).
           */}
           <table
-            className="h-full w-full min-w-[calc(1.5rem+var(--km-teams)*9.5rem)] table-fixed border-collapse text-[13px] sm:min-w-[calc(2rem+var(--km-teams)*14rem)]"
+            className="h-full w-full min-w-[calc(1.5rem+var(--km-teams)*9.5rem)] table-fixed border-collapse text-[13px] sm:min-w-[calc(2rem+var(--km-teams)*14rem)] sm:max-w-[calc(2rem+var(--km-teams)*22rem)]"
             style={{ "--km-teams": views.length } as CSSProperties}
           >
             <colgroup>
@@ -1306,14 +1310,14 @@ function MatchesSlide({
                             "color-mix(in srgb, rgb(var(--color-accent-primary)) 30%, rgb(var(--color-bg-secondary)))",
                         }
                       : tint(view, 9);
-                    // 수기 결과는 고치지 않고 지운다 — 잘못 적었으면 지우고 다시 적는다
+                    // 수기 결과는 위 입력창에서 고친다 — 누르면 그 판이 채워진 채로 열린다(지우기도 거기서)
                     const click = provisional
                       ? onRemoveProvisional
                         ? {
                             onClick: () =>
                               onRemoveProvisional(view.teamId, roundNumber),
                             role: "button",
-                            title: "수기 결과 — 눌러서 지우기",
+                            title: "수기 결과 — 눌러서 고치기",
                           }
                         : {}
                       : editable(match)
@@ -1395,7 +1399,17 @@ function MatchesSlide({
               <tr className="h-full">
                 <td className="sticky left-0 bg-bg-secondary" />
                 {views.map((view) => (
-                  <td key={view.key} colSpan={4} style={tint(view, 9)} />
+                  <td
+                    key={view.key}
+                    colSpan={4}
+                    className="border-r border-white/5 text-center align-top text-xs text-text-tertiary"
+                    style={tint(view, 9)}
+                  >
+                    {/* 아직 한 판도 없는 팀 — 칸은 지키고 기다리는 중임을 적는다 */}
+                    {view.matches.length === 0 && (
+                      <span className="block pt-4">기록 대기</span>
+                    )}
+                  </td>
                 ))}
               </tr>
             </tbody>
@@ -1430,7 +1444,7 @@ function MatchesSlide({
             </tfoot>
           </table>
         </div>
-      )}
+      }
       {editingRound !== null && (
         <div className="mt-3">{renderEditor(editingRound)}</div>
       )}
