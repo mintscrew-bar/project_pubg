@@ -28,7 +28,7 @@ export function absoluteUrl(path = "/"): string {
  */
 export const DEFAULT_OG_IMAGES = [
   {
-    url: absoluteUrl("/images/og-banner.jpg"),
+    url: absoluteUrl("/images/og-droping.jpg"),
     width: 1200,
     height: 630,
     alt: `${SITE_NAME} - 배그 내전 운영 플랫폼`,

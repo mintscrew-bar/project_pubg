@@ -89,13 +89,13 @@ export async function generateMetadata({
       title,
       description,
       url,
-      images: [absoluteUrl("/images/og-banner.jpg")],
+      images: [absoluteUrl("/images/og-droping.jpg")],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [absoluteUrl("/images/og-banner.jpg")],
+      images: [absoluteUrl("/images/og-droping.jpg")],
     },
   };
 }

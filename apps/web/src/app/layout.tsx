@@ -78,7 +78,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: absoluteUrl("/images/og-banner.jpg"),
+        url: absoluteUrl("/images/og-droping.jpg"),
         width: 1200,
         height: 630,
         alt: `${SITE_NAME} - 배그 내전 운영 플랫폼`,
@@ -89,7 +89,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: [absoluteUrl("/images/og-banner.jpg")],
+    images: [absoluteUrl("/images/og-droping.jpg")],
   },
   icons: {
     icon: "/icon.png",
