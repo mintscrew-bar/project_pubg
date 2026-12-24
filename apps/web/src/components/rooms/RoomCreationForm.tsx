@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  DurationHmInput,
+  isValidKillMatchDuration,
+} from "@/components/rooms/DurationHmInput";
 import { useState } from "react";
 import { useRoomStore } from "@/stores/room-store";
 import { useRouter } from "next/navigation";
@@ -431,6 +435,10 @@ export function RoomCreationForm({
   // 단계마다 넘어갈 조건 — 차야 「다음」·「방 만들기」에 불이 들어온다
   const nameReady = name.trim().length > 0;
   const passwordReady = !isPrivate || password.length >= 4;
+  // 진행시간(시간·분 두 칸)은 승부 방식이 시간을 쓸 때만 — 10분~6시간
+  const needsDuration =
+    pubgGameMode === "KILL_MATCH" && killMatchUsesTime(killMatchWinRule);
+  const durationValid = isValidKillMatchDuration(killMatchDurationMinutes);
   // 총 경기 수(배틀로얄)·킬내기 목표 점수는 「세부 설정」에서 적는다 — 비었거나 범위를 벗어나면 만들지 못한다
   const stepReady =
     step === 0
@@ -439,7 +447,8 @@ export function RoomCreationForm({
         ? passwordReady &&
           (!needsRounds || roundsValid) &&
           (!needsTarget || targetValid) &&
-          (!needsScores || scoresValid)
+          (!needsScores || scoresValid) &&
+          (!needsDuration || durationValid)
         : true;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -962,20 +971,17 @@ export function RoomCreationForm({
                           {killMatchWinRule === "COOP" ? "벽킬내기" : "킬내기"}{" "}
                           진행시간
                         </label>
-                        <select
+                        <DurationHmInput
                           id="killMatchDurationMinutes"
-                          className="w-full input"
-                          value={killMatchDurationMinutes}
-                          onChange={(e) =>
-                            setKillMatchDurationMinutes(Number(e.target.value))
-                          }
-                        >
-                          {[30, 60, 90, 120, 180, 240].map((minutes) => (
-                            <option key={minutes} value={minutes}>
-                              {minutes}분
-                            </option>
-                          ))}
-                        </select>
+                          minutes={killMatchDurationMinutes}
+                          onChange={setKillMatchDurationMinutes}
+                          invalid={!durationValid}
+                        />
+                        {!durationValid && (
+                          <p className="mt-1 text-xs leading-5 text-accent-danger">
+                            진행시간은 10분~6시간 사이로 입력해주세요.
+                          </p>
+                        )}
                         <p className="mt-1 text-xs leading-5 text-text-tertiary">
                           제한시간 안에 시작한 경기는 종료 후에도 자동
                           집계합니다.

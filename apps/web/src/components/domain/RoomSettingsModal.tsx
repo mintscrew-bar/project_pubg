@@ -1,5 +1,6 @@
 "use client";
 
+import { DurationHmInput } from "@/components/rooms/DurationHmInput";
 import { useEffect, useMemo, useState } from "react";
 import { ConfirmModal, Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -566,9 +567,29 @@ function RoomSettingsModalInner({
             />
           )}
           {gameTitle === "PUBG" &&
-            !(isKillMatchRoom && killMatchWinRule === "TARGET") && (
+            !(isKillMatchRoom && killMatchWinRule === "TARGET") &&
+            (isKillMatchRoom ? (
+              <div className="text-sm text-text-primary">
+                <label htmlFor="settingsKillMatchDuration">진행시간</label>
+                <div className="mt-2">
+                  <DurationHmInput
+                    id="settingsKillMatchDuration"
+                    minutes={Number(killMatchDurationMinutes)}
+                    onChange={(minutes) =>
+                      setKillMatchDurationMinutes(String(minutes))
+                    }
+                    invalid={!pubgNumberValid}
+                  />
+                </div>
+                {!pubgNumberValid && (
+                  <span className="mt-2 block text-sm text-accent-danger">
+                    진행시간은 10분~6시간 사이로 입력해주세요.
+                  </span>
+                )}
+              </div>
+            ) : (
               <label className="block text-sm text-text-primary">
-                {pubgGameMode === "KILL_MATCH" ? "진행시간 (분)" : "총 경기 수"}
+                총 경기 수
                 <input
                   type="number"
                   className="input mt-2"
@@ -577,9 +598,7 @@ function RoomSettingsModalInner({
                   value={pubgNumberInput}
                   aria-invalid={!pubgNumberValid}
                   onChange={(event) =>
-                    isKillMatchRoom
-                      ? setKillMatchDurationMinutes(event.target.value)
-                      : setBattleRoyaleRounds(event.target.value)
+                    setBattleRoyaleRounds(event.target.value)
                   }
                 />
                 {!pubgNumberValid && (
@@ -590,7 +609,7 @@ function RoomSettingsModalInner({
                   </span>
                 )}
               </label>
-            )}
+            ))}
 
           {/* 팀 구성 방식 */}
           <div className="space-y-3">
