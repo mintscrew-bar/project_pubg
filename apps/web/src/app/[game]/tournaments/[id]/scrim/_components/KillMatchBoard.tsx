@@ -17,12 +17,11 @@ import {
 import { SERIES_COLORS } from "./ScrimProgressChart";
 
 /**
- * 킬내기 진행 화면 — 머리글 아래를 좌우로 넘기는 네 장으로 나눈다.
+ * 킬내기 진행 화면 — 머리글 아래를 좌우로 넘기는 세 장으로 나눈다.
  *
- *  1. 현황      : 지금 1위·남은 시간 + 목표 점수 레이스(팀별 막대·스탯)
- *  2. 팀원 기록 : 팀마다 4명의 킬/사망/어시·KDA·딜·개인 점수
- *  3. 매치 기록 : 팀별로 치른 매치를 한 표에 — 치킨 강조, 넘치면 표 안에서 스크롤
- *  4. 점수 추이 : 매치가 끝난 시각 기준 누적 점수 그래프
+ *  1. 현황      : 지금 1위·남은 시간 + 목표 점수 레이스 + 팀원별 킬/사망/어시·딜·개인 점수
+ *  2. 매치 기록 : 팀별로 치른 매치를 한 표에 — 치킨 강조, 넘치면 표 안에서 스크롤
+ *  3. 점수 추이 : 매치가 끝난 시각 기준 누적 점수 그래프
  *
  * 예전에는 이 내용을 한 화면에 위에서 아래로 쌓아 한참 내려야 했다.
  * 장마다 화면 높이를 꽉 채워 쓰고, 탭·화살표·옆으로 밀기로 넘긴다.
@@ -195,7 +194,7 @@ function targetGapText(target: number, total: number, short = false) {
   return short ? "PUBG 확인 대기" : "목표 넘음 · PUBG 확인 대기";
 }
 
-const TABS = ["현황", "팀원 기록", "매치 기록", "점수 추이"] as const;
+const TABS = ["현황", "매치 기록", "점수 추이"] as const;
 
 /** 탭 한 장의 높이 — 화면에서 머리글·탭 줄을 뺀 만큼. 너무 낮은 창에서도 이 밑으로는 안 줄인다 */
 const SLIDE_HEIGHT = "min-h-[max(30rem,calc(100dvh-17rem))]";
@@ -388,19 +387,12 @@ export function KillMatchBoard({
               scrim={scrim}
               views={views}
               now={now}
+              teams={teams}
               winRule={winRule}
               collectorEnabled={collectorEnabled}
             />
           ))}
         {tab === 1 && (
-          <MembersSlide
-            scrim={scrim}
-            views={views}
-            teams={teams}
-            coop={!!scrim.coop}
-          />
-        )}
-        {tab === 2 && (
           <MatchesSlide
             scrim={scrim}
             views={views}
@@ -411,7 +403,7 @@ export function KillMatchBoard({
             onRemoveProvisional={onRemoveProvisional}
           />
         )}
-        {tab === 3 && (
+        {tab === 2 && (
           <TrendSlide
             scrim={scrim}
             views={views}
@@ -500,13 +492,7 @@ function CoopStatusSlide({
   teams: KillMatchRoomTeam[];
   now: number;
 }) {
-  // 팀 칸 안에 팀원별 기록을 같이 그린다 — 팀 한 줄만 두면 장 아래가 통째로 비었다
-  const recordsByTeam = new Map(
-    (scrim.teamPlayers ?? []).map((team) => [team.teamId, team.players]),
-  );
-  const membersByTeam = new Map(
-    teams.map((team) => [team.id, team.members ?? []]),
-  );
+  const memberEntries = useMemberEntries(scrim, teams);
   const target = coop.targetPoints;
   const cutoffMs = scrim.cutoffAt ? Date.parse(scrim.cutoffAt) : null;
   const done = scrim.status === "COMPLETED";
@@ -646,12 +632,6 @@ function CoopStatusSlide({
       <div className="flex flex-1 flex-col">
         <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {views.map((view) => {
-            const entries = view.teamId
-              ? mergeTeamMembers(
-                  membersByTeam.get(view.teamId) ?? [],
-                  recordsByTeam.get(view.teamId) ?? [],
-                )
-              : [];
             return (
               <div
                 key={view.key}
@@ -679,54 +659,7 @@ function CoopStatusSlide({
                     </span>
                   </p>
                 </div>
-                {/* 팀원별 킬/사망과 개인 점수 — 넓은 화면에서는 남는 높이에 고르게 편다 */}
-                {entries.length > 0 && (
-                  <ul className="mt-2 flex flex-1 flex-col justify-evenly gap-1 border-t border-white/5 pt-2">
-                    {entries.map((entry) => (
-                      <li
-                        key={entry.key}
-                        className="flex items-center gap-2 text-sm"
-                      >
-                        <span className="min-w-0 flex-1 truncate text-text-secondary">
-                          {entry.name}
-                        </span>
-                        <span className="whitespace-nowrap tabular-nums text-text-tertiary">
-                          {entry.player ? (
-                            <>
-                              <b className="font-bold text-text-primary">
-                                {entry.player.kills}
-                              </b>
-                              킬 ·{" "}
-                              <span
-                                className={
-                                  entry.player.deaths > 0
-                                    ? "text-accent-danger"
-                                    : ""
-                                }
-                              >
-                                {entry.player.deaths}
-                              </span>
-                              사망
-                            </>
-                          ) : (
-                            "–"
-                          )}
-                        </span>
-                        <b
-                          className={`w-9 text-right font-black tabular-nums ${
-                            !entry.player
-                              ? "text-text-tertiary"
-                              : entry.player.points < 0
-                                ? "text-accent-danger"
-                                : "text-text-primary"
-                          }`}
-                        >
-                          {entry.player ? signed(entry.player.points) : 0}
-                        </b>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <TeamMemberRows view={view} members={memberEntries} />
               </div>
             );
           })}
@@ -745,16 +678,19 @@ function CoopStatusSlide({
 function StatusSlide({
   scrim,
   views,
+  teams,
   now,
   winRule,
   collectorEnabled,
 }: {
   scrim: KillMatchScrim;
   views: TeamView[];
+  teams: KillMatchRoomTeam[];
   now: number;
   winRule: string;
   collectorEnabled: boolean;
 }) {
+  const memberEntries = useMemberEntries(scrim, teams);
   const target = scrim.targetPoints ?? null;
   const lead = scrim.rounds.length > 0 ? views[0] : undefined;
   const second = views[1];
@@ -762,29 +698,15 @@ function StatusSlide({
   const done = scrim.status === "COMPLETED";
   const running = !done && cutoffMs !== null && now < cutoffMs;
 
-  // 막대 눈금 범위 — 0 과 목표가 늘 들어가고, 감점 팀이 있으면 아래로 넓힌다
-  const totals = views.map((view) => view.row.totalPoints);
-  const lo = Math.min(-10, Math.floor(Math.min(0, ...totals) / 10) * 10);
-  const top = Math.max(target ?? 0, ...totals, 10);
-  const hi = Math.ceil((top + (top - lo) * 0.08) / 10) * 10;
-  const pct = (value: number) =>
-    ((Math.max(lo, Math.min(hi, value)) - lo) / (hi - lo)) * 100;
-  const step = hi - lo > 80 ? 20 : 10;
-  const ticks: number[] = [];
-  for (let value = lo; value <= hi; value += step) {
-    if (target === null || Math.abs(value - target) >= step / 2)
-      ticks.push(value);
-  }
+  // 팀 칸의 얇은 막대 — 목표가 있으면 목표까지, 없으면 1위 점수까지
+  const barTop = Math.max(
+    target ?? 0,
+    ...views.map((v) => v.row.totalPoints),
+    1,
+  );
 
   return (
-    <Slide
-      title={target ? `목표 ${target}점 레이스` : "팀 순위"}
-      note={
-        target
-          ? `막대 = 지금 점수 · 노란 선 = 목표 ${target}점 · 감점이면 0 왼쪽으로`
-          : "막대 = 지금 점수 · 감점이면 0 왼쪽으로"
-      }
-    >
+    <Slide title={target ? `목표 ${target}점 레이스` : "팀 순위"}>
       {/* 맨 위: 지금 1위(또는 목표 달성 팀)와 남은 시간 */}
       <div className="m-keep-border mb-4 flex flex-col gap-3 rounded-lg border border-accent-primary/30 bg-accent-primary/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="min-w-0">
@@ -896,153 +818,73 @@ function StatusSlide({
         </div>
       </div>
 
-      {/* 팀별 레이스 — 눈금은 한 번만, 폰에서는 팀마다 세 줄로 쌓인다 */}
-      <div className="grid gap-x-4 px-3 sm:grid-cols-[2rem_minmax(8rem,12rem)_1fr_minmax(14rem,20rem)_6.5rem]">
-        <div className="col-span-full mb-1 grid sm:col-start-3 sm:col-end-4">
-          <div className="relative h-4">
-            {ticks.map((value) => (
-              <span
-                key={value}
-                className={`absolute -translate-x-1/2 whitespace-nowrap text-[11px] tabular-nums ${
-                  value === 0
-                    ? "font-bold text-text-secondary"
-                    : "text-text-tertiary"
-                }`}
-                style={{ left: `${pct(value)}%` }}
-              >
-                {value}
-              </span>
-            ))}
-            {target !== null && (
-              <span
-                className="absolute -translate-x-1/2 whitespace-nowrap text-[11px] font-extrabold text-accent-primary"
-                style={{ left: `${pct(target)}%` }}
-              >
-                목표 {target}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-      <ol className="flex flex-1 flex-col justify-around gap-1.5">
+      {/*
+        팀 칸 — 순위·점수와 팀원별 기록을 한 칸에. 예전에는 팀마다 긴 막대 줄과
+        「팀원 기록」 장이 따로 있어 네 팀이면 한 화면에 안 들어왔다.
+      */}
+      <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {views.map((view) => {
           const total = view.row.totalPoints;
-          const zero = pct(0);
-          const value = pct(total);
-          const [from, to] = total >= 0 ? [zero, value] : [value, zero];
           const isLead =
             lead?.key === view.key ||
             (scrim.targetWinner && view.teamId === scrim.targetWinner.teamId);
-          const perMatch =
-            view.matches.length > 0 ? total / view.matches.length : 0;
           return (
-            <li
+            <div
               key={view.key}
-              className={`grid grid-cols-[1.5rem_1fr_auto] items-center gap-x-3 gap-y-2 rounded-lg px-3 py-3 sm:grid-cols-[2rem_minmax(8rem,12rem)_1fr_minmax(14rem,20rem)_6.5rem] sm:gap-x-4 sm:py-4 ${
-                isLead ? "bg-accent-primary/[0.12]" : ""
+              className={`flex min-w-0 flex-col rounded-lg px-3 py-2.5 ${
+                isLead ? "bg-accent-primary/[0.12]" : "bg-bg-tertiary/40"
               }`}
             >
-              <span
-                className={`text-lg font-black tabular-nums ${isLead ? "text-accent-primary" : "text-text-tertiary"}`}
-              >
-                {scrim.rounds.length > 0 ? view.rank : "-"}
-              </span>
-              <span className="flex min-w-0 items-center text-base font-extrabold text-text-primary">
-                <TeamChip view={view} size={22} />
-                <span className="truncate">{view.name}</span>
-              </span>
-              {/* 막대 — 폰에서는 이름 아래 한 줄을 다 쓴다 */}
-              <div className="relative col-span-full row-start-2 h-6 bg-bg-tertiary sm:col-span-1 sm:col-start-3 sm:row-start-1">
-                <i
-                  className="absolute inset-y-0"
-                  style={{
-                    left: `${from}%`,
-                    width: `${to - from}%`,
-                    background: view.color,
-                    opacity: isLead ? 1 : 0.72,
-                  }}
-                />
-                <u
-                  className="absolute -inset-y-1 w-0.5 bg-text-tertiary"
-                  style={{ left: `${zero}%` }}
-                />
-                {target !== null && (
-                  <s
-                    className="absolute -inset-y-1.5 w-[3px] bg-accent-primary"
-                    style={{ left: `${pct(target)}%` }}
-                  />
-                )}
-                {/* 지금 점수 — 감점 팀은 0 선 오른쪽 빈칸에 둬서 화면 밖으로 안 나가게 */}
-                <em
-                  className={`absolute top-1/2 -translate-y-1/2 whitespace-nowrap px-2 text-[13px] font-black not-italic ${
-                    total < 0 ? "text-accent-danger" : "text-text-primary"
-                  }`}
-                  style={{ left: `${total >= 0 ? value : zero}%` }}
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className={`w-4 flex-none text-base font-black tabular-nums ${isLead ? "text-accent-primary" : "text-text-tertiary"}`}
                 >
-                  {total}점
-                </em>
-              </div>
-              <div className="col-span-full row-start-3 grid grid-cols-5 text-[11px] text-text-tertiary sm:col-span-1 sm:col-start-4 sm:row-start-1 sm:text-right">
-                {[
-                  [view.matches.length, "매치"],
-                  [view.row.totalKills, "킬"],
-                  [view.row.totalDeaths, "사망"],
-                  [view.chickens, "치킨"],
-                ].map(([num, label]) => (
-                  <span key={label as string}>
-                    <b
-                      className={`block text-base font-extrabold tabular-nums ${
-                        label === "치킨" && (num as number) > 0
-                          ? "text-accent-primary"
-                          : "text-text-primary"
-                      }`}
-                    >
-                      {num}
-                    </b>
-                    {label}
-                  </span>
-                ))}
-                <span>
-                  <b
-                    className={`block text-base font-extrabold tabular-nums ${perMatch < 0 ? "text-accent-danger" : "text-text-primary"}`}
-                  >
-                    {perMatch > 0 ? "+" : ""}
-                    {perMatch.toFixed(1)}
-                  </b>
-                  매치당
+                  {scrim.rounds.length > 0 ? view.rank : "-"}
                 </span>
-              </div>
-              <div className="col-start-3 row-start-1 text-right sm:col-start-5">
-                <b
-                  className={`block text-2xl font-black leading-none tabular-nums sm:text-3xl ${total < 0 ? "text-accent-danger" : "text-text-primary"}`}
+                <TeamChip view={view} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-text-primary">
+                    {view.name}
+                  </p>
+                  <p className="truncate text-xs text-text-tertiary">
+                    {view.matches.length}매치 · {view.row.totalKills}킬 ·{" "}
+                    {view.row.totalDeaths}사망
+                    {view.chickens > 0 ? ` · 치킨 ${view.chickens}` : ""}
+                    {view.hasProvisional ? " · 수기" : ""}
+                  </p>
+                </div>
+                <p
+                  className={`shrink-0 whitespace-nowrap text-xl font-black tabular-nums ${total < 0 ? "text-accent-danger" : "text-text-primary"}`}
                 >
                   {total}
-                </b>
-                <small className="whitespace-nowrap text-[11px] text-text-tertiary">
-                  {view.reached
-                    ? "목표 달성"
-                    : target !== null
-                      ? targetGapText(target, total, true)
-                      : `${view.matches.length}매치`}
-                </small>
+                  <span className="ml-0.5 text-xs text-text-tertiary">점</span>
+                </p>
               </div>
-            </li>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/40">
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${(Math.max(0, total) / barTop) * 100}%`,
+                    background: view.color,
+                  }}
+                />
+              </div>
+              <TeamMemberRows view={view} members={memberEntries} />
+            </div>
           );
         })}
-      </ol>
+      </div>
 
       {done ? (
         <p className="mt-3 break-keep text-xs text-text-tertiary">
-          방장이 확정한 최종 결과입니다 · 팀원·매치 기록과 점수 추이는 옆 장에서
-          볼 수 있습니다
+          방장이 확정한 최종 결과입니다
         </p>
       ) : (
         <p className="mt-3 break-keep text-xs text-text-tertiary">
           {scrim.lastCollectedAt
             ? `마지막 조회 ${new Date(scrim.lastCollectedAt).toLocaleTimeString("ko-KR")}`
             : "첫 매치 기록을 기다리고 있습니다."}{" "}
-          · 4명이 같은 스쿼드로 플레이한 매치만 셉니다 · 마지막 매치까지 반영된
-          뒤 방장이 확정해주세요
+          · 4명이 같은 스쿼드로 플레이한 매치만 셉니다
         </p>
       )}
       {!done && (!collectorEnabled || scrim.collectionError) && (
@@ -1076,167 +918,118 @@ function LeadName({
 }
 
 // ────────────────────────────────────────────────────────────────────────
-// 2. 팀원 기록
+// 팀원 줄 — 현황의 팀 칸 안에 들어간다(예전 「팀원 기록」 장을 합침)
 // ────────────────────────────────────────────────────────────────────────
 
-function MembersSlide({
-  scrim,
-  views,
-  teams,
-  coop,
-}: {
-  scrim: KillMatchScrim;
-  views: TeamView[];
-  teams: KillMatchRoomTeam[];
-  /** 벽킬내기 — 모두 한편이라 「N위」와 1위 강조를 뺀다 */
-  coop: boolean;
-}) {
+type MemberEntries = {
+  of: (teamId: string | null) => TeamMemberEntry[];
+  /** 사람별 감점이 있는 방에서만 — 죽으면 깎이는 점수(음수 또는 0). 아니면 null */
+  penaltyOf: (userId: string | null) => number | null;
+  /** 방의 기본 사망 감점 — 이것과 다른 사람만 이름 옆에 적는다 */
+  basePenalty: number;
+};
+
+/** 방의 팀원 명단에 경기 기록을 붙여 팀별로 꺼내 쓰게 한다 */
+function useMemberEntries(
+  scrim: KillMatchScrim,
+  teams: KillMatchRoomTeam[],
+): MemberEntries {
   const recordsByTeam = new Map(
     (scrim.teamPlayers ?? []).map((team) => [team.teamId, team.players]),
   );
   const membersByTeam = new Map(
     teams.map((team) => [team.id, team.members ?? []]),
   );
-  const started = scrim.rounds.length > 0;
   const rule = scrim.pointRule;
   // 사람별 사망 감점표 — 빈 표({})는 모두 기본값이라 없는 것으로 본다
   const byUser =
     rule.deathPointsByUser && Object.keys(rule.deathPointsByUser).length > 0
       ? rule.deathPointsByUser
       : null;
-  /** 이 사람이 죽으면 깎이는 점수(음수 또는 0). 표에 없으면 기본값 */
-  const penaltyOf = (userId: string | null) =>
-    (userId ? byUser?.[userId] : undefined) ?? rule.deathPoints ?? 0;
-  const deathNote = byUser
-    ? " · 사망 감점은 사람마다 달라요(이름 아래 표시)"
-    : (rule.deathPoints ?? 0) !== 0
-      ? ` · 사망 ${signed(rule.deathPoints ?? 0)}`
-      : "";
-  return (
-    <Slide
-      title="팀원 기록"
-      note={`킬/사망/어시스트 · 개인 점수 = 킬 ${signed(rule.killPoints)}${deathNote}${
-        rule.top10SurvivorNoDeathPenalty
-          ? " · 개인 생존 10명 안에서 죽으면 감점 없음"
-          : ""
-      } (치킨 보너스는 팀 점수에만)`}
-    >
-      <div className="grid flex-1 auto-rows-fr gap-3 lg:grid-cols-2">
-        {views
-          .filter((view) => !!view.teamId)
-          .map((view) => {
-            const entries = mergeTeamMembers(
-              membersByTeam.get(view.teamId!) ?? [],
-              recordsByTeam.get(view.teamId!) ?? [],
-            );
-            // 벽킬내기는 순위가 없다 — 1위 강조를 하지 않는다
-            const first = !coop && started && view.rank === 1;
-            return (
-              <div
-                key={view.key}
-                className={`m-keep-border flex flex-col rounded-lg border p-3 ${
-                  first
-                    ? "border-accent-primary/40 bg-accent-primary/[0.08]"
-                    : "border-transparent bg-bg-primary/40"
-                }`}
-              >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="flex min-w-0 items-center font-extrabold text-text-primary">
-                    {(!coop || !started) && (
-                      <span className="mr-1.5 whitespace-nowrap text-xs text-text-tertiary">
-                        {started ? `${view.rank}위` : "대기"}
-                      </span>
-                    )}
-                    <TeamChip view={view} />
-                    <span className="truncate">{view.name}</span>
-                  </p>
-                  <p className="whitespace-nowrap text-xs text-text-tertiary">
-                    {view.row.totalKills}킬 · {view.row.totalDeaths}사망 ·{" "}
-                    <b
-                      className={`text-sm ${view.row.totalPoints < 0 ? "text-accent-danger" : "text-text-primary"}`}
-                    >
-                      {view.row.totalPoints}점
-                    </b>
-                  </p>
-                </div>
-                <ul className="grid flex-1 auto-rows-fr gap-1">
-                  {entries.map((entry) => (
-                    <MemberRow
-                      key={entry.key}
-                      entry={entry}
-                      deathPenalty={byUser ? penaltyOf(entry.userId) : null}
-                    />
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-      </div>
-    </Slide>
-  );
+  return {
+    of: (teamId) =>
+      teamId
+        ? mergeTeamMembers(
+            membersByTeam.get(teamId) ?? [],
+            recordsByTeam.get(teamId) ?? [],
+          )
+        : [],
+    basePenalty: rule.deathPoints ?? 0,
+    penaltyOf: (userId) =>
+      byUser
+        ? ((userId ? byUser[userId] : undefined) ?? rule.deathPoints ?? 0)
+        : null,
+  };
 }
 
-function MemberRow({
-  entry,
-  deathPenalty,
+/**
+ * 한 팀의 팀원 줄 — 이름, 킬/사망/어시스트, 딜량, 개인 점수.
+ * 넓은 화면에서는 팀 칸의 남는 높이에 고르게 편다.
+ */
+function TeamMemberRows({
+  view,
+  members,
 }: {
-  entry: TeamMemberEntry;
-  /** 사람별 감점이 있는 방에서만 — 이 사람이 죽으면 깎이는 점수(음수 또는 0) */
-  deathPenalty: number | null;
+  view: TeamView;
+  members: MemberEntries;
 }) {
-  const player = entry.player;
-  const kda = player
-    ? (player.kills + player.assists) / Math.max(1, player.deaths)
-    : 0;
+  const entries = members.of(view.teamId);
+  if (entries.length === 0) return null;
   return (
-    <li className="grid grid-cols-[1fr_auto_2.75rem] items-center gap-3 rounded bg-black/20 px-3 py-2 sm:grid-cols-[1fr_auto_4.5rem_3rem]">
-      <span className="min-w-0">
-        <span className="block truncate">
-          <b className="text-sm text-text-primary">{entry.name}</b>
-          {entry.pubgName && entry.pubgName !== entry.name && (
-            <span className="ml-1.5 text-[11px] text-text-tertiary">
-              {entry.pubgName}
+    <ul className="mt-2 flex flex-1 flex-col justify-evenly gap-1.5 border-t border-white/5 pt-2">
+      {entries.map((entry) => {
+        const player = entry.player;
+        const penalty = members.penaltyOf(entry.userId);
+        return (
+          <li
+            key={entry.key}
+            className="grid grid-cols-[1fr_auto_3.25rem_2rem] items-center gap-2 text-sm"
+          >
+            <span className="min-w-0 truncate text-text-secondary">
+              {entry.name}
+              {/* 사람별 감점 — 기본값과 다른 사람만 이름 옆에 작게 */}
+              {penalty !== null && penalty !== members.basePenalty && (
+                <span className="ml-1.5 text-[11px] text-text-tertiary">
+                  데스 −{Math.abs(penalty)}
+                </span>
+              )}
             </span>
-          )}
-        </span>
-        {/* 사람별 감점 — 이름 아래 작은 글자로 「데스 −3」 */}
-        {deathPenalty !== null && (
-          <span className="block truncate text-[11px] leading-tight text-text-tertiary">
-            {deathPenalty === 0
-              ? "데스 감점 없음"
-              : `데스 −${Math.abs(deathPenalty)}`}
-          </span>
-        )}
-      </span>
-      <span className="whitespace-nowrap text-sm tabular-nums text-text-secondary">
-        {player ? (
-          <>
-            <b className="text-text-primary">{player.kills}</b>/
-            <span className="text-accent-danger">{player.deaths}</span>/
-            {player.assists}
-            <small className="ml-2 hidden text-[11px] text-text-tertiary sm:inline">
-              KDA {kda.toFixed(1)}
-            </small>
-          </>
-        ) : (
-          <span className="text-xs text-text-tertiary">기록 대기</span>
-        )}
-      </span>
-      <span className="hidden whitespace-nowrap text-right text-[11px] text-text-tertiary sm:block">
-        {player ? `딜 ${Math.round(player.damage).toLocaleString()}` : ""}
-      </span>
-      <b
-        className={`text-right text-sm font-black tabular-nums ${
-          !player
-            ? "text-text-tertiary"
-            : player.points < 0
-              ? "text-accent-danger"
-              : "text-accent-primary"
-        }`}
-      >
-        {player ? signed(player.points) : 0}
-      </b>
-    </li>
+            <span
+              className="whitespace-nowrap tabular-nums text-text-tertiary"
+              title="킬 / 사망 / 어시스트"
+            >
+              {player ? (
+                <>
+                  <b className="font-bold text-text-primary">{player.kills}</b>/
+                  <span
+                    className={player.deaths > 0 ? "text-accent-danger" : ""}
+                  >
+                    {player.deaths}
+                  </span>
+                  /{player.assists}
+                </>
+              ) : (
+                "–"
+              )}
+            </span>
+            <span className="whitespace-nowrap text-right text-[11px] tabular-nums text-text-tertiary">
+              {player ? Math.round(player.damage).toLocaleString() : ""}
+            </span>
+            <b
+              className={`text-right font-black tabular-nums ${
+                !player
+                  ? "text-text-tertiary"
+                  : player.points < 0
+                    ? "text-accent-danger"
+                    : "text-text-primary"
+              }`}
+            >
+              {player ? signed(player.points) : 0}
+            </b>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

@@ -782,7 +782,7 @@ export default function ScrimPage() {
         )}
         {/* 킬내기는 현황 장 맨 위 카드가 최종 결과를 보여주므로 시상대를 겹쳐 띄우지 않는다 */}
         {!scrim.ready && !isTimed && <FinalResultSummary scrim={scrim} />}
-        {/* 킬내기: 현황·팀원 기록·매치 기록·점수 추이를 좌우로 넘기는 화면 */}
+        {/* 킬내기: 현황·매치 기록·점수 추이를 좌우로 넘기는 화면 */}
         {/* 제한시간 뒤 팀장에게만 — 「마지막 판 끝남」 */}
         {!scrim.ready &&
           isTimed &&
