@@ -380,6 +380,7 @@ export function KillMatchBoard({
               scrim={scrim}
               coop={scrim.coop}
               views={views}
+              teams={teams}
               now={now}
             />
           ) : (
@@ -490,13 +491,22 @@ function CoopStatusSlide({
   scrim,
   coop,
   views,
+  teams,
   now,
 }: {
   scrim: KillMatchScrim;
   coop: KillMatchCoop;
   views: TeamView[];
+  teams: KillMatchRoomTeam[];
   now: number;
 }) {
+  // 팀 칸 안에 팀원별 기록을 같이 그린다 — 팀 한 줄만 두면 장 아래가 통째로 비었다
+  const recordsByTeam = new Map(
+    (scrim.teamPlayers ?? []).map((team) => [team.teamId, team.players]),
+  );
+  const membersByTeam = new Map(
+    teams.map((team) => [team.id, team.members ?? []]),
+  );
   const target = coop.targetPoints;
   const cutoffMs = scrim.cutoffAt ? Date.parse(scrim.cutoffAt) : null;
   const done = scrim.status === "COMPLETED";
@@ -633,32 +643,93 @@ function CoopStatusSlide({
         이름(왼쪽 끝)과 점수(오른쪽 끝)가 너무 멀어 눈으로 잇기 어려웠다(사용자 지적 2026-12-24).
         팀이 하나여도 칸 하나 너비만 쓴다.
       */}
-      <div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {views.map((view) => (
-            <div
-              key={view.key}
-              className="flex min-w-0 items-center gap-3 rounded-lg bg-bg-tertiary/40 px-3 py-2.5"
-            >
-              <TeamChip view={view} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-text-primary">
-                  {view.name}
-                </p>
-                {/* 한 줄로 두되 좁으면 말줄임 — 오른쪽 점수와 겹치지 않게 */}
-                <p className="truncate text-xs text-text-tertiary">
-                  {view.matches.length}매치 · {view.row.totalKills}킬 ·{" "}
-                  {view.row.totalDeaths}사망
-                  {view.hasProvisional ? " · 수기" : ""}
-                </p>
+      <div className="flex flex-1 flex-col">
+        <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {views.map((view) => {
+            const entries = view.teamId
+              ? mergeTeamMembers(
+                  membersByTeam.get(view.teamId) ?? [],
+                  recordsByTeam.get(view.teamId) ?? [],
+                )
+              : [];
+            return (
+              <div
+                key={view.key}
+                className="flex min-w-0 flex-col rounded-lg bg-bg-tertiary/40 px-3 py-2.5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <TeamChip view={view} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-text-primary">
+                      {view.name}
+                    </p>
+                    {/* 한 줄로 두되 좁으면 말줄임 — 오른쪽 점수와 겹치지 않게 */}
+                    <p className="truncate text-xs text-text-tertiary">
+                      {view.matches.length}매치 · {view.row.totalKills}킬 ·{" "}
+                      {view.row.totalDeaths}사망
+                      {view.chickens > 0 ? ` · 치킨 ${view.chickens}` : ""}
+                      {view.hasProvisional ? " · 수기" : ""}
+                    </p>
+                  </div>
+                  <p className="shrink-0 whitespace-nowrap text-lg font-black tabular-nums text-text-primary">
+                    {view.row.totalPoints > 0 ? "+" : ""}
+                    {view.row.totalPoints}
+                    <span className="ml-0.5 text-xs text-text-tertiary">
+                      점
+                    </span>
+                  </p>
+                </div>
+                {/* 팀원별 킬/사망과 개인 점수 — 넓은 화면에서는 남는 높이에 고르게 편다 */}
+                {entries.length > 0 && (
+                  <ul className="mt-2 flex flex-1 flex-col justify-evenly gap-1 border-t border-white/5 pt-2">
+                    {entries.map((entry) => (
+                      <li
+                        key={entry.key}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-text-secondary">
+                          {entry.name}
+                        </span>
+                        <span className="whitespace-nowrap tabular-nums text-text-tertiary">
+                          {entry.player ? (
+                            <>
+                              <b className="font-bold text-text-primary">
+                                {entry.player.kills}
+                              </b>
+                              킬 ·{" "}
+                              <span
+                                className={
+                                  entry.player.deaths > 0
+                                    ? "text-accent-danger"
+                                    : ""
+                                }
+                              >
+                                {entry.player.deaths}
+                              </span>
+                              사망
+                            </>
+                          ) : (
+                            "–"
+                          )}
+                        </span>
+                        <b
+                          className={`w-9 text-right font-black tabular-nums ${
+                            !entry.player
+                              ? "text-text-tertiary"
+                              : entry.player.points < 0
+                                ? "text-accent-danger"
+                                : "text-text-primary"
+                          }`}
+                        >
+                          {entry.player ? signed(entry.player.points) : 0}
+                        </b>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              <p className="shrink-0 whitespace-nowrap text-lg font-black tabular-nums text-text-primary">
-                {view.row.totalPoints > 0 ? "+" : ""}
-                {view.row.totalPoints}
-                <span className="ml-0.5 text-xs text-text-tertiary">점</span>
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
         {scrim.rounds.length === 0 && (
           <p className="px-1 pt-2 break-keep text-xs text-text-secondary">
