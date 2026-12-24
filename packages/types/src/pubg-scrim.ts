@@ -159,7 +159,7 @@ export interface KillMatchDraftPlayer {
  */
 export interface KillMatchDraft {
   teamId: string;
-  /** 팀 순위 (1이 치킨). 아직 안 적었으면 null */
+  /** 치킨이면 1, 아니면 null. 수기는 순위를 받지 않는다 */
   placement: number | null;
   /** 유저 ID → 그 사람 줄. 아직 아무도 안 건드린 사람은 없다(0킬·생존으로 본다) */
   players: Record<string, KillMatchDraftPlayer>;

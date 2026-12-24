@@ -139,8 +139,9 @@ export class KillMatchDraftService {
     const round = Number(hash.round);
     return {
       teamId,
-      placement:
-        Number.isInteger(placement) && placement >= 1 ? placement : null,
+      // 수기는 순위를 적지 않는다 — 치킨(1)인지만 받는다. 예전에 적어 둔 2위
+      // 이하 값이 남아 있어도 치킨 아님으로 읽는다.
+      placement: placement === 1 ? 1 : null,
       players,
       editingRound: Number.isInteger(round) && round >= 1 ? round : null,
       updatedBy: hash.by || null,
@@ -183,7 +184,7 @@ export class KillMatchDraftService {
     return { drafts, uploads };
   }
 
-  /** 한 칸 고치기 — 순위 또는 팀원 한 줄 */
+  /** 한 칸 고치기 — 치킨 여부 또는 팀원 한 줄 */
   async patch(
     userId: string,
     roomId: string,
@@ -269,7 +270,8 @@ export class KillMatchDraftService {
     const key = this.draftKey(ctx.scrim.id, team.id);
     const by = await this.username(userId, ctx.room.teams);
     await this.redis.del(key);
-    await this.redis.hset(key, "placement", String(result.placement));
+    // 치킨이었던 판만 치킨 버튼을 켠 채로 연다
+    if (result.placement === 1) await this.redis.hset(key, "placement", "1");
     await this.redis.hset(key, "round", String(roundNumber));
     await this.redis.hset(key, "by", by ?? "");
     const rows = round.playerResults.filter((p) => p.userId);
@@ -310,10 +312,10 @@ export class KillMatchDraftService {
     }
     try {
       const draft = await this.readDraft(ctx.scrim.id, team);
-      if (draft.placement === null) {
-        throw new BadRequestException("팀 순위를 적어주세요.");
-      }
-      const placement = draft.placement;
+      // 순위는 받지 않는다(2026-12-25 사용자 결정) — 점수를 바꾸는 건 치킨뿐이라
+      // 치킨 버튼만 둔다. 치킨이 아니면 「순위 모름」인 0 으로 남긴다.
+      // 진짜 순위는 PUBG 기록이 이 판을 대신할 때 들어온다.
+      const placement = draft.placement === 1 ? 1 : 0;
       const rule = isValidPointRule(ctx.scrim.pointRule)
         ? ctx.scrim.pointRule
         : DEFAULT_PUBG_POINT_RULE;

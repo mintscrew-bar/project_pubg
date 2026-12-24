@@ -158,11 +158,13 @@ describe("킬내기 같이 적는 수기 판", () => {
     ).toEqual(["t1", "t2"]);
   });
 
-  it("순위 없이는 올릴 수 없다", async () => {
+  it("치킨을 누르지 않고 올리면 순위 없는 판(0)으로 남고 순위 점수가 없다", async () => {
     const { service, db } = make();
     await service.patch("p1", "room", { playerUserId: "p1", kills: 3 });
-    await expect(service.submit("p1", "room")).rejects.toThrow("순위");
-    expect(db.scrimRound.create).not.toHaveBeenCalled();
+    await service.submit("p1", "room");
+    expect(
+      db.scrimRound.create.mock.calls[0][0].data.results.create[0],
+    ).toMatchObject({ placement: 0, kills: 3, deaths: 0, points: 3 });
   });
 
   it("올리면 사람별 감점까지 넣은 수기 라운드와 팀원별 줄이 생기고 판이 비워진다", async () => {
@@ -218,7 +220,7 @@ describe("킬내기 같이 적는 수기 판", () => {
 
   it("다른 팀원이 올리는 중이면 두 번째 올리기는 막는다", async () => {
     const { service, db, redis } = make();
-    await service.patch("p1", "room", { placement: 2 });
+    await service.patch("p1", "room", { placement: 1 });
     await redis.acquireLock("km:draft:s:t1:lock");
     await expect(service.submit("p1", "room")).rejects.toThrow("방금 올렸");
     expect(db.scrimRound.create).not.toHaveBeenCalled();
@@ -237,7 +239,8 @@ describe("킬내기 같이 적는 수기 판", () => {
       ],
     });
     const draft = await service.startEdit("p1", "room", 4);
-    expect(draft).toMatchObject({ placement: 4, editingRound: 4 });
+    // 치킨이 아니었던 판은 치킨 버튼이 꺼진 채로 열린다
+    expect(draft).toMatchObject({ placement: null, editingRound: 4 });
     expect(draft.players.p2).toMatchObject({ kills: 5, died: true });
 
     await service.patch("p1", "room", { playerUserId: "p2", died: false });

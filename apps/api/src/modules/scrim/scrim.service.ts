@@ -1436,11 +1436,14 @@ export class ScrimService {
           row.lastPlacement = result.placement;
           row.lastDamage = result.damage ?? 0;
         }
-        row.placementSum += result.placement;
-        row.bestPlacement =
-          row.bestPlacement === null
-            ? result.placement
-            : Math.min(row.bestPlacement, result.placement);
+        // 치킨이 아닌 수기 판은 순위를 모른다(0). 순위 합·최고 순위에 넣지 않는다.
+        if (result.placement >= 1) {
+          row.placementSum += result.placement;
+          row.bestPlacement =
+            row.bestPlacement === null
+              ? result.placement
+              : Math.min(row.bestPlacement, result.placement);
+        }
         if (result.placement === 1) row.wins += 1;
       }
     });

@@ -87,8 +87,6 @@ export function ProvisionalBoard({
   const [open, setOpen] = useState(false);
   const [teamId, setTeamId] = useState(myTeamId ?? teams[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
-  // 순위 칸은 글자를 치는 동안 서버 값으로 되돌아가면 안 되므로 따로 쥔다
-  const [rankText, setRankText] = useState<string | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const visible = useCallback(
@@ -293,7 +291,7 @@ export function ProvisionalBoard({
     );
 
   const submit = async () => {
-    if (!team || draft.placement === null) return;
+    if (!team) return;
     setBusy(true);
     try {
       await flush();
@@ -307,7 +305,6 @@ export function ProvisionalBoard({
           : "수기 결과를 올렸습니다. PUBG 기록이 오면 그 값으로 바뀝니다.",
         "success",
       );
-      setRankText(null);
       setOpen(false);
       await onSaved();
     } catch (err) {
@@ -326,7 +323,6 @@ export function ProvisionalBoard({
         isHost && team.id !== myTeamId ? team.id : undefined,
       );
       setDrafts((prev) => ({ ...prev, [team.id]: cleared }));
-      setRankText(null);
       setOpen(false);
     } catch (err) {
       fail(err, "비우지 못했습니다.");
@@ -345,7 +341,6 @@ export function ProvisionalBoard({
         );
         setDrafts((prev) => ({ ...prev, [next.teamId]: next }));
         setTeamId(next.teamId);
-        setRankText(null);
         setOpen(true);
       } catch (err: any) {
         addToast(
@@ -389,8 +384,6 @@ export function ProvisionalBoard({
 
   if (!team) return null;
 
-  const rankValue =
-    rankText ?? (draft.placement !== null ? String(draft.placement) : "");
   const penaltyOf = (userId: string) => pointRule.deathPointsByUser?.[userId];
   const pill =
     "flex h-9 items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-bold transition-colors";
@@ -429,10 +422,7 @@ export function ProvisionalBoard({
                 <button
                   key={option.id}
                   type="button"
-                  onClick={() => {
-                    setTeamId(option.id);
-                    setRankText(null);
-                  }}
+                  onClick={() => setTeamId(option.id)}
                   aria-pressed={option.id === team.id}
                   className={`h-8 whitespace-nowrap rounded-md px-2.5 text-xs font-extrabold ${
                     option.id === team.id
@@ -449,42 +439,19 @@ export function ProvisionalBoard({
               {team.name}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 text-xs text-text-secondary">
-              순위
-              <input
-                inputMode="numeric"
-                value={rankValue}
-                onChange={(event) => {
-                  const text = event.target.value
-                    .replace(/\D/g, "")
-                    .slice(0, 3);
-                  setRankText(text);
-                  const value = Number(text);
-                  if (!text) setPlacement(null);
-                  else if (value >= 1 && value <= 100) setPlacement(value);
-                }}
-                onBlur={() => setRankText(null)}
-                placeholder="#"
-                className="input h-9 w-14 text-center font-extrabold tabular-nums"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setRankText(null);
-                setPlacement(draft.placement === 1 ? null : 1);
-              }}
-              aria-pressed={draft.placement === 1}
-              className={`${pill} ${
-                draft.placement === 1
-                  ? "border-accent-primary bg-accent-primary text-accent-on"
-                  : pillOff
-              }`}
-            >
-              치킨
-            </button>
-          </div>
+          {/* 순위는 적지 않는다 — 점수를 바꾸는 건 치킨뿐이라 버튼 하나만 둔다 */}
+          <button
+            type="button"
+            onClick={() => setPlacement(draft.placement === 1 ? null : 1)}
+            aria-pressed={draft.placement === 1}
+            className={`${pill} ${
+              draft.placement === 1
+                ? "border-accent-primary bg-accent-primary text-accent-on"
+                : pillOff
+            }`}
+          >
+            치킨
+          </button>
 
           {/* 한 줄에 한 명 — 이름, 킬, 죽음만 */}
           <ul className="mt-3 divide-y divide-white/5">
@@ -563,7 +530,7 @@ export function ProvisionalBoard({
           <div className="mt-3 flex items-center gap-3">
             <p className="min-w-0 flex-1 truncate text-xs text-text-tertiary">
               <b className="mr-2 text-xl font-black tabular-nums text-text-primary">
-                {draft.placement !== null ? signed(total.points) : "–"}
+                {signed(total.points)}
               </b>
               {total.kills}킬 · {total.deaths}사망
             </p>
@@ -590,7 +557,7 @@ export function ProvisionalBoard({
             <Button
               type="button"
               onClick={submit}
-              disabled={busy || draft.placement === null}
+              disabled={busy}
               className="h-9 whitespace-nowrap px-6"
             >
               {editing ? "다시 올리기" : "올리기"}
@@ -612,7 +579,8 @@ export function ProvisionalBoard({
                     className="flex items-center gap-3 text-sm"
                   >
                     <span className="min-w-0 flex-1 truncate tabular-nums text-text-secondary">
-                      #{result.placement} · {result.kills}킬 · {result.deaths}
+                      {result.placement === 1 ? "치킨 · " : ""}
+                      {result.kills}킬 · {result.deaths}
                       사망
                       <b className="ml-2 font-black text-text-primary">
                         {signed(result.points)}

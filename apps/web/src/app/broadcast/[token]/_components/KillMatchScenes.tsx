@@ -1135,8 +1135,13 @@ export function KillMatchBoardScene({
                     />
                     <span className="truncate">{result.teamName}</span>
                     <span className="flex-none text-[15px] font-medium text-[#9A9A9A]">
-                      {result.placement === 1 ? "WWCD" : `#${result.placement}`}{" "}
-                      · {result.kills}K
+                      {/* 치킨이 아닌 수기 판은 순위를 모른다(0) — 킬만 보인다 */}
+                      {result.placement === 1
+                        ? "WWCD · "
+                        : result.placement >= 1
+                          ? `#${result.placement} · `
+                          : ""}
+                      {result.kills}K
                     </span>
                   </span>
                   <span

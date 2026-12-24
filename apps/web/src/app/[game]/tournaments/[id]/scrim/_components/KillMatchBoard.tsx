@@ -1263,7 +1263,8 @@ function MatchesSlide({
                             치킨
                           </span>
                         )}
-                        #{result.placement}
+                        {/* 치킨이 아닌 수기 판은 순위를 모른다(0) */}
+                        {result.placement >= 1 ? `#${result.placement}` : "–"}
                       </td>,
                       <td
                         key={`${view.key}-k`}

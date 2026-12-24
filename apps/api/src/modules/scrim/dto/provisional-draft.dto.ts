@@ -9,7 +9,7 @@ import {
 import { KeepRaw } from "../../../common/keep-raw.decorator";
 
 /**
- * 같이 적는 수기 판의 한 칸 고치기 — 순위 하나 또는 팀원 한 줄.
+ * 같이 적는 수기 판의 한 칸 고치기 — 치킨 여부 또는 팀원 한 줄.
  *
  * 한 번에 한 칸만 보낸다. 표 전체를 보내면 두 사람이 동시에 다른 줄을 고칠 때
  * 늦게 도착한 쪽이 남의 줄을 옛 값으로 덮어쓴다.
@@ -20,14 +20,14 @@ export class ProvisionalDraftPatchDto {
   @IsString()
   teamId?: string;
 
-  /** 팀 순위 (1이 치킨) */
+  /** 치킨이면 1. 수기는 순위를 받지 않아 다른 값은 없다 */
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(1)
   placement?: number;
 
-  /** 순위 칸을 비운다 */
+  /** 치킨을 끈다 */
   @KeepRaw()
   @IsOptional()
   @IsBoolean()
