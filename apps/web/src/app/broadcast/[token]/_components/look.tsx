@@ -18,8 +18,8 @@ import {
  * 컨텍스트 밖(옛 미리보기 등)에서 써도 기본값으로 그려지게 기본 컨텍스트를 둔다.
  */
 
-// DROP.ing 기본 강조색 — 배그 노랑. 예전 NEXUS 보라(#8B5CF6)에서 바꿨다(2026-12-21)
-const NEXUS_ACCENT = "#F2A900";
+// DROP.ing 기본 강조색 — 로고 주황(2026-12-24). 그 전 배그 노랑(#F2A900), 예전 NEXUS 보라(#8B5CF6)에서 바꿨다(2026-12-21)
+const NEXUS_ACCENT = "#F58B4C";
 
 export interface BroadcastLook {
   settings: BroadcastSettings;

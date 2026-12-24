@@ -145,7 +145,7 @@ function SquadGrid({
             key={squad.id}
             className={`flex min-h-0 flex-col overflow-hidden rounded-md ${compact ? "px-3 py-2" : "px-5 py-3.5"}`}
             style={{
-              background: hot ? "rgba(242,169,0,0.14)" : "#121212",
+              background: hot ? "rgba(245,139,76,0.14)" : "#121212",
               boxShadow: hot
                 ? `inset 0 0 0 2px ${YELLOW}`
                 : mine

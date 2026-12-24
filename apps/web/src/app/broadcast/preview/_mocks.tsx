@@ -101,8 +101,8 @@ const mockRps = (key: string): BroadcastRpsLive => {
  * 실제 씬 컴포넌트를 목 스냅샷으로 렌더한다. 배포/OBS와 무관한 개발 편의 페이지.
  */
 
-// 미리보기 클랜 강조색 — DROP.ing 배그 노랑
-const ACCENT = "#F2A900";
+// 미리보기 클랜 강조색 — DROP.ing 로고 주황
+const ACCENT = "#F58B4C";
 
 const THEME = {
   accentColor: ACCENT,

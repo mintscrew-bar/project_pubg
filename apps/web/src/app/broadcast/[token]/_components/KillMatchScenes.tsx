@@ -156,7 +156,8 @@ export function killMatchViewOf(
   return "lobby";
 }
 
-export const YELLOW = "#F2A900";
+// 이름은 YELLOW 지만 값은 DROP.ing 로고 주황(2026-12-24, 예전 배그 노랑 #F2A900)
+export const YELLOW = "#F58B4C";
 export const RED = "#ff5c5c";
 
 const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
@@ -587,7 +588,7 @@ export function KillMatchHud({
                 gridTemplateColumns: grid,
                 // 벽킬내기는 모두 한편 — 1위 줄 강조를 하지 않는다
                 background:
-                  index === 0 && !coop ? "rgba(242,169,0,0.16)" : undefined,
+                  index === 0 && !coop ? "rgba(245,139,76,0.16)" : undefined,
                 boxShadow: mine
                   ? "inset 0 0 0 2px rgba(255,255,255,0.7)"
                   : undefined,
@@ -639,7 +640,7 @@ export function KillMatchHud({
                             background: "rgba(255,92,92,0.18)",
                             color: "#ff7a7a",
                           }
-                        : { background: "rgba(242,169,0,0.2)", color: YELLOW }
+                        : { background: "rgba(245,139,76,0.2)", color: YELLOW }
                     }
                   >
                     {signed(delta)}
@@ -746,7 +747,7 @@ export function Stage({ children }: { children: React.ReactNode }) {
       className="absolute inset-0 overflow-hidden text-[#EDEDED]"
       style={{
         background:
-          "radial-gradient(1400px 800px at 80% -10%, rgba(242,169,0,0.13), transparent 60%), radial-gradient(1000px 700px at -10% 110%, rgba(242,169,0,0.06), transparent 60%), #0B0B0B",
+          "radial-gradient(1400px 800px at 80% -10%, rgba(245,139,76,0.13), transparent 60%), radial-gradient(1000px 700px at -10% 110%, rgba(245,139,76,0.06), transparent 60%), #0B0B0B",
         fontVariantNumeric: "tabular-nums",
       }}
     >
@@ -977,7 +978,7 @@ export function KillMatchBoardScene({
                   style={{
                     height: rowH,
                     background: top
-                      ? "linear-gradient(90deg, rgba(242,169,0,0.16), rgba(242,169,0,0.03))"
+                      ? "linear-gradient(90deg, rgba(245,139,76,0.16), rgba(245,139,76,0.03))"
                       : undefined,
                     boxShadow: mine
                       ? "inset 0 0 0 2px rgba(255,255,255,0.5)"
@@ -1262,7 +1263,7 @@ export function KillMatchResultScene({
           className="flex flex-col rounded-lg px-12 py-11"
           style={{
             background:
-              "linear-gradient(160deg, rgba(242,169,0,0.18), rgba(242,169,0,0.03) 60%), #121212",
+              "linear-gradient(160deg, rgba(245,139,76,0.18), rgba(245,139,76,0.03) 60%), #121212",
           }}
         >
           <p

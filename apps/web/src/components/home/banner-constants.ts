@@ -4,28 +4,28 @@
 
 /** AuctionBanner — 경매 드래프트의 긴장감 + 프리미엄 */
 export const AUCTION_COLORS = {
-  primary: "#8b5cf6",     // violet-500
-  glow: "#a78bfa",        // violet-400 (하이라이트)
-  accent: "#f59e0b",      // amber-500 (입찰가 강조)
-  bg: "#0d0820",          // 짙은 다크 퍼플
+  primary: "#8b5cf6", // violet-500
+  glow: "#a78bfa", // violet-400 (하이라이트)
+  accent: "#f58b4c", // 로고 주황 (입찰가 강조)
+  bg: "#0d0820", // 짙은 다크 퍼플
   teamBlue: "#3b82f6",
   teamRed: "#ef4444",
 } as const;
 
 /** StatsBanner — 데이터/분석 느낌의 차분한 인디고 */
 export const STATS_COLORS = {
-  primary: "#6366f1",     // indigo-500
-  dark: "#4f46e5",        // indigo-600
-  glow: "#818cf8",        // indigo-400 (하이라이트)
+  primary: "#6366f1", // indigo-500
+  dark: "#4f46e5", // indigo-600
+  glow: "#818cf8", // indigo-400 (하이라이트)
   bgLeft: "#0a0e1a",
   bgRight: "#0f1628",
 } as const;
 
 /** DiscordBanner — Discord 브랜드 블루 */
 export const DISCORD_COLORS = {
-  primary: "#5865F2",     // Discord blurple
-  light: "#7289DA",       // Discord light blue
-  accent: "#4338ca",      // 깊은 인디고
+  primary: "#5865F2", // Discord blurple
+  light: "#7289DA", // Discord light blue
+  accent: "#4338ca", // 깊은 인디고
   bgDark: "#1e1b4b",
 } as const;
 

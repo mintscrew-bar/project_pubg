@@ -15,13 +15,13 @@
   --ink: #111114;
   --soft: #55575f;
   --rule: #cfcdc6;
-  --night: #0c0c10; /* 검은 띠 */
+  --night: #13141c; /* 검은 띠 */
   --night-ink: #f2f2f0;
   --night-soft: #a9abb5;
   --night-rule: #2a2d3a;
-  /* DROP.ing 로고의 호박색. 밝은 바탕 위 글자·테두리용으로 조금 진하게 */
-  --accent: #b87800;
-  --gold: #f5b93a;
+  /* DROP.ing 로고의 주황. 밝은 바탕 위 글자·테두리용은 진하게(바탕 대비 4.6:1) */
+  --accent: #b3470f;
+  --gold: #f58b4c;
 
   background: var(--stone);
   color: var(--ink);

@@ -29,8 +29,8 @@ import {
  * 공통 언어: 검정 기반, 얇은 라인, 큰 숫자, 팀 컬러 포인트.
  */
 
-// DROP.ing 기본 강조색 — 배그 노랑 (look.tsx 와 같은 값)
-const DEFAULT_ACCENT = "#F2A900";
+// DROP.ing 기본 강조색 — 로고 주황 (look.tsx 와 같은 값)
+const DEFAULT_ACCENT = "#F58B4C";
 
 const broadcastBgCss = `
 @keyframes nexus-particle-rise {
