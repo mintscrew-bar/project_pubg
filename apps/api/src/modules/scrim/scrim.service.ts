@@ -297,20 +297,27 @@ export class ScrimService {
           // (실제 경기가 없으니 잡힐 것도 없다). 사람 참가자는 그대로 검사한다.
           if (isTestBotUser(member.user)) continue;
           const account = member.user.pubgAccounts[0];
-          if (
-            !account?.playerId ||
-            !account.lastMatchShard ||
-            account.lastMatchShard !== room.pubgPlatform
-          ) {
+          if (!account?.playerId) {
             throw new BadRequestException(
-              "모든 참가자의 대표 배그 계정과 방 플랫폼을 확인해주세요.",
+              `${member.user.username} 님의 대표 배그 계정이 없습니다. 프로필에서 계정을 등록해주세요.`,
+            );
+          }
+          // 플랫폼은 등록할 때 최근 경기가 나온 쪽을 보고 채운다. 최근 경기가
+          // 없던 계정은 비어 있는데, 그걸로 시작을 막으면 한동안 쉬었던 사람이나
+          // 새 계정은 방에 들어와 놓고도 경기를 못 한다(하루에 한 번만 다시
+          // 확인하므로 그 자리에서 풀 방법도 없다). 모르면 방 플랫폼으로 본다.
+          // 다른 플랫폼으로 확인된 계정만 막는다.
+          const platform = account.lastMatchShard ?? room.pubgPlatform;
+          if (!platform || platform !== room.pubgPlatform) {
+            throw new BadRequestException(
+              `${member.user.username} 님의 대표 배그 계정 플랫폼이 방 플랫폼과 다릅니다.`,
             );
           }
           roster.push({
             teamId: team.id,
             teamName: team.name,
             playerId: account.playerId,
-            platform: account.lastMatchShard,
+            platform,
             userId: member.userId,
           });
         }
