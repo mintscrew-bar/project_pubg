@@ -495,15 +495,16 @@ export default function BroadcastPage() {
   const killMatch = (snapshot.pubg ??
     snapshot.killMatch ??
     null) as KillMatchSnapshot | null;
-  const killMatchView = killMatch
-    ? killMatchViewOf(killMatch, controlScene, status)
-    : null;
+  const killMatchView = killMatch ? killMatchViewOf(killMatch) : null;
   const killMatchTitle =
     snapshot.settings?.title ||
     snapshot.room?.name ||
     pubgModeLabel(killMatch?.mode, killMatch?.rule?.winRule);
   const killMatchNode = killMatch ? (
-    killMatchView === "auction" && token && roomId ? (
+    killMatchView === "none" ? (
+      // 경기 중이 아니면 아무것도 그리지 않는다 — 방송 화면이 그대로 비친다
+      <div className="absolute inset-0" />
+    ) : killMatchView === "auction" && token && roomId ? (
       <PubgAuctionScene
         token={token}
         roomId={roomId}
@@ -619,10 +620,8 @@ export default function BroadcastPage() {
     <RoomScene snapshot={snapshot} />
   );
 
-  // 킬내기 진행 중(HUD)에는 왼쪽 패널만 — 공지·선수 카드도 띄우지 않는다
-  const hudOnly =
-    killMatchView === "hud" &&
-    (killMatch?.mode ?? "KILL_MATCH") === "KILL_MATCH";
+  // 배그 방은 HUD 만(또는 아무것도) — 공지·선수 카드도 띄우지 않는다
+  const hudOnly = killMatchView === "hud" || killMatchView === "none";
   const sceneOverlay = hudOnly ? null : killMatch ? (
     // 배그 방은 하단바를 쓰지 않는다(게임 화면을 덜 가리게). 공지만 띄운다
     <BroadcastAnnouncement text={snapshot?.broadcast?.announcement} />
@@ -687,9 +686,10 @@ export default function BroadcastPage() {
         settings={shellSettings}
         scene={sceneNode}
         persistent={persistent}
+        // 배그 방은 전환 효과를 쓰지 않는다 — HUD 가 뜨고 꺼질 때 화면 전체를 덮지 않게
         transitionKey={
           killMatchView
-            ? `kill-match-${killMatchView}`
+            ? undefined
             : rpsActive
               ? "rps"
               : draftActive
@@ -700,37 +700,7 @@ export default function BroadcastPage() {
         }
         transition={
           killMatchView
-            ? {
-                label:
-                  killMatchView === "result"
-                    ? "FINAL RESULT"
-                    : killMatchView === "board"
-                      ? "STANDINGS"
-                      : killMatchView === "lobby"
-                        ? "WAITING ROOM"
-                        : killMatchView === "auction"
-                          ? "LIVE AUCTION"
-                          : killMatchView === "draft"
-                            ? "SNAKE DRAFT"
-                            : "MATCH LIVE",
-                subLabel:
-                  killMatchView === "result"
-                    ? "최종 결과"
-                    : killMatchView === "board"
-                      ? "현황"
-                      : killMatchView === "lobby"
-                        ? "대기실"
-                        : killMatchView === "auction"
-                          ? "경매"
-                          : killMatchView === "draft"
-                            ? "스네이크 드래프트"
-                            : pubgModeLabel(
-                                killMatch?.mode,
-                                killMatch?.rule?.winRule,
-                              ),
-                eyebrow: "DROP.ing · PUBG",
-                tone: "phase" as const,
-              }
+            ? undefined
             : rpsActive
               ? rpsTransition
               : draftActive

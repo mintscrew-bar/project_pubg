@@ -105,7 +105,9 @@ export type KillMatchHudLook = {
   showMyTeam: boolean;
 };
 
-type KillMatchView = "lobby" | "auction" | "draft" | "hud" | "board" | "result";
+// none = 아무것도 그리지 않는다(완전 투명). 나머지 장면은 지금 고르지 않지만 컴포넌트는 남겨 둔다.
+type KillMatchView =
+  "none" | "lobby" | "auction" | "draft" | "hud" | "board" | "result";
 
 /** 모드 이름 — 화면 머리글에 쓴다 */
 /** 모드 이름 — 벽킬내기는 킬내기 방의 승부 방식이지만 화면에서는 따로 부른다 */
@@ -118,42 +120,15 @@ export function pubgModeLabel(mode: PubgMode | undefined, winRule?: string) {
       : "킬내기";
 }
 
-/** 지금 그릴 장면 — 조작 패널의 장면 선택(controlScene)을 배그 장면에 맞춰 읽는다 */
-export function killMatchViewOf(
-  km: KillMatchSnapshot,
-  controlScene: string,
-  roomStatus?: string,
-): KillMatchView {
-  const scrim = km.scrim;
-  // 킬내기는 시작하면 끝날 때까지 게임 위 왼쪽 패널(HUD)만 — 조작 패널에서 휴식·결과 등을
-  // 골라도 바꾸지 않는다(사용자 결정 2026-12-21). 경기 화면을 가리지 않는 게 먼저다.
-  if (
-    (km.mode ?? "KILL_MATCH") === "KILL_MATCH" &&
-    scrim?.status === "IN_PROGRESS"
-  ) {
-    return "hud";
-  }
-  // 팀 구성 중 — 경매·스네이크 드래프트는 실시간 화면으로
-  if (controlScene === "auction" && km.teamMode === "AUCTION") return "auction";
-  if (controlScene === "auto" || controlScene === "control") {
-    if (roomStatus === "DRAFT" && km.teamMode === "AUCTION") return "auction";
-    if (roomStatus === "DRAFT" && km.teamMode === "SNAKE_DRAFT") return "draft";
-  }
-  const status = scrim?.status ?? "PENDING";
-  // 집계된 매치가 하나라도 있어야 현황·결과를 그릴 수 있다
-  const hasRecords = (scrim?.leaderboard.length ?? 0) > 0;
-  // 조작 패널에서 결과·요약을 고르면 결과, 휴식·대진표를 고르면 전체 현황, 대기를 고르면 대기실
-  if ((controlScene === "result" || controlScene === "summary") && hasRecords) {
-    return "result";
-  }
-  if (["break", "bracket"].includes(controlScene) && hasRecords) {
-    return "board";
-  }
-  if (["idle", "room"].includes(controlScene)) return "lobby";
-  if (!scrim) return "lobby";
-  if (status === "COMPLETED") return hasRecords ? "result" : "lobby";
-  if (status === "IN_PROGRESS") return "hud";
-  return "lobby";
+/**
+ * 지금 그릴 장면 — 배그 방 오버레이는 경기가 진행 중일 때 왼쪽 HUD 만 띄운다.
+ *
+ * 그 외(대기·팀 짜기·끝난 뒤)에는 아무것도 그리지 않는다 — 대기실·경매·스네이크
+ * 드래프트·현황·결과 장면은 쓰지 않기로 했다(사용자 결정 2026-12-24). 조작 패널에서
+ * 무엇을 골라도 바뀌지 않는다. 장면 컴포넌트는 미리보기(/broadcast/sample)용으로 남아 있다.
+ */
+export function killMatchViewOf(km: KillMatchSnapshot): KillMatchView {
+  return km.scrim?.status === "IN_PROGRESS" ? "hud" : "none";
 }
 
 // 이름은 YELLOW 지만 값은 DROP.ing 로고 주황(2026-12-24, 예전 배그 노랑 #F2A900)
