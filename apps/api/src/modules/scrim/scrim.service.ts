@@ -241,6 +241,7 @@ export class ScrimService {
               killPoints: room.killMatchKillPoints,
               chickenPoints: room.killMatchChickenPoints,
               sanhokChickenPoints: room.killMatchSanhokChickenPoints,
+              top10Exempt: room.killMatchTop10Exempt,
             }),
             ...(coop && dto.pointRule?.deathPointsByUser
               ? { deathPointsByUser: dto.pointRule.deathPointsByUser }

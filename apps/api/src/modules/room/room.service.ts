@@ -78,6 +78,7 @@ export interface CreateRoomDto {
   killMatchKillPoints?: number | null;
   killMatchChickenPoints?: number | null;
   killMatchSanhokChickenPoints?: number | null;
+  killMatchTop10Exempt?: boolean;
   battleRoyaleRounds?: number;
   name: string;
   password?: string;
@@ -337,6 +338,7 @@ export class RoomService {
         killMatchKillPoints: room.killMatchKillPoints,
         killMatchChickenPoints: room.killMatchChickenPoints,
         killMatchSanhokChickenPoints: room.killMatchSanhokChickenPoints,
+        killMatchTop10Exempt: room.killMatchTop10Exempt,
         startedAt: room.startedAt,
         completedAt: room.completedAt ?? new Date(),
       },
@@ -1272,6 +1274,7 @@ export class RoomService {
             killMatchChickenPoints: dto.killMatchChickenPoints ?? null,
             killMatchSanhokChickenPoints:
               dto.killMatchSanhokChickenPoints ?? null,
+            killMatchTop10Exempt: dto.killMatchTop10Exempt ?? true,
             battleRoyaleRounds: dto.battleRoyaleRounds ?? 3,
 
             // Draft settings
@@ -2732,6 +2735,12 @@ export class RoomService {
           throw new BadRequestException("킬·치킨 점수가 올바르지 않습니다.");
         data[field] = value;
       }
+    }
+    // 벽킬내기 탑텐 면제 켜기/끄기
+    if (updates.killMatchTop10Exempt !== undefined) {
+      if (typeof updates.killMatchTop10Exempt !== "boolean")
+        throw new BadRequestException("탑텐 면제 설정이 올바르지 않습니다.");
+      data.killMatchTop10Exempt = updates.killMatchTop10Exempt;
     }
     if (updates.killMatchWinRule !== undefined) {
       if (!KILL_MATCH_WIN_RULES.includes(updates.killMatchWinRule))

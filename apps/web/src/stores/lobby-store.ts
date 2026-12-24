@@ -86,6 +86,7 @@ export interface Room {
   killMatchKillPoints?: number | null;
   killMatchChickenPoints?: number | null;
   killMatchSanhokChickenPoints?: number | null;
+  killMatchTop10Exempt?: boolean;
   battleRoyaleRounds?: number;
   /** 방이 속한 게임. 로비 링크·팀 인원·표시 항목이 여기서 갈린다. */
   gameTitle?: "LOL" | "PUBG";
@@ -132,6 +133,7 @@ export interface RoomSettingsDto {
   killMatchKillPoints?: number | null;
   killMatchChickenPoints?: number | null;
   killMatchSanhokChickenPoints?: number | null;
+  killMatchTop10Exempt?: boolean;
   battleRoyaleRounds?: number;
 }
 

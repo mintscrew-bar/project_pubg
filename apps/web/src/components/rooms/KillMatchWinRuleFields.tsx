@@ -41,6 +41,8 @@ export type KillMatchScoreInputs = {
   kill: string;
   chicken: string;
   sanhok: string;
+  /** 벽킬내기 탑텐 면제 — 개인 생존 10명 안에서 죽으면 사망 감점 없음 */
+  top10Exempt: boolean;
 };
 
 /** 승부 방식 기본 점수를 칸에 넣을 글자로 */
@@ -52,6 +54,7 @@ export function killMatchDefaultScoreInputs(
     kill: String(d.killPoints),
     chicken: String(d.chickenPoints),
     sanhok: String(d.sanhokChickenPoints),
+    top10Exempt: true,
   };
 }
 
@@ -91,6 +94,7 @@ export function killMatchScoreInputsOf(room: {
   killMatchKillPoints?: number | null;
   killMatchChickenPoints?: number | null;
   killMatchSanhokChickenPoints?: number | null;
+  killMatchTop10Exempt?: boolean;
 }): KillMatchScoreInputs {
   const d = killMatchDefaultScoreInputs(
     room.killMatchWinRule ?? "TARGET_OR_TIME",
@@ -101,6 +105,7 @@ export function killMatchScoreInputsOf(room: {
     kill: text(room.killMatchKillPoints, d.kill),
     chicken: text(room.killMatchChickenPoints, d.chicken),
     sanhok: text(room.killMatchSanhokChickenPoints, d.sanhok),
+    top10Exempt: room.killMatchTop10Exempt ?? true,
   };
 }
 
@@ -125,6 +130,7 @@ export function killMatchScorePayload(scores: KillMatchScoreInputs) {
     killMatchKillPoints: Number(scores.kill),
     killMatchChickenPoints: Number(scores.chicken),
     killMatchSanhokChickenPoints: Number(scores.sanhok),
+    killMatchTop10Exempt: scores.top10Exempt,
   };
 }
 
@@ -236,6 +242,45 @@ export function KillMatchWinRuleFields({
           </p>
         )}
       </div>
+      {/* 탑텐 면제 — 벽킬내기에만 있는 규칙이라 그 모드에서만 고른다 */}
+      {rule === "COOP" && (
+        <div>
+          <span className="mb-2 block text-sm font-semibold text-text-primary">
+            탑텐 면제
+          </span>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { value: true, label: "켜기" },
+              { value: false, label: "끄기" },
+            ].map((option) => {
+              const selected = scores.top10Exempt === option.value;
+              return (
+                <button
+                  key={option.label}
+                  type="button"
+                  onClick={() =>
+                    onScoresChange({ ...scores, top10Exempt: option.value })
+                  }
+                  aria-pressed={selected}
+                  className={cn(
+                    "rounded-lg border-2 px-3 py-2.5 text-center text-sm font-semibold text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
+                    selected
+                      ? "border-accent-primary bg-accent-primary/10"
+                      : "border-bg-tertiary bg-bg-tertiary/50 hover:border-bg-elevated",
+                  )}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
+            {scores.top10Exempt
+              ? "살아 있는 사람이 10명 이하일 때 죽으면 사망 감점이 없습니다."
+              : "언제 죽어도 사망 감점을 받습니다."}
+          </p>
+        </div>
+      )}
       {killMatchUsesTarget(rule) && (
         <label className="block">
           <span className="mb-2 block text-sm font-semibold text-text-primary">

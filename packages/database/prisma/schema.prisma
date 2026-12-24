@@ -530,6 +530,8 @@ model Room {
   killMatchKillPoints          Int?
   killMatchChickenPoints       Int?
   killMatchSanhokChickenPoints Int?
+  /// 벽킬내기 탑텐 면제 — 개인 생존 10명 안에서 죽으면 사망 감점 없음. 방장이 끌 수 있다
+  killMatchTop10Exempt         Boolean @default(true)
   battleRoyaleRounds       Int     @default(3)
   /// 이 방의 모집 공지를 연동된 다른 서버에도 보낼지.
   /// 비공개 방은 이 값과 무관하게 원 서버에만 공지한다.

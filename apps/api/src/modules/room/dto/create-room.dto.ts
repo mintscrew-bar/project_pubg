@@ -66,6 +66,11 @@ export class CreateRoomDto {
   @Min(0)
   @Max(100)
   killMatchSanhokChickenPoints?: number;
+  /** 벽킬내기 탑텐 면제(개인 생존 10명 안 사망은 감점 없음). 비우면 켜짐 */
+  @KeepRaw()
+  @IsOptional()
+  @IsBoolean()
+  killMatchTop10Exempt?: boolean;
   /** 방 이름은 플레인 텍스트만 허용 (모든 HTML 태그 제거) */
   @Transform(({ value }) => stripAllHtml(value))
   @IsString()

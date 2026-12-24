@@ -113,6 +113,11 @@ export class UpdateRoomDto {
   @Min(0)
   @Max(100)
   killMatchSanhokChickenPoints?: number | null;
+  /** 벽킬내기 탑텐 면제(개인 생존 10명 안 사망은 감점 없음) */
+  @KeepRaw()
+  @IsOptional()
+  @IsBoolean()
+  killMatchTop10Exempt?: boolean;
 
   @KeepRaw()
   @IsOptional()

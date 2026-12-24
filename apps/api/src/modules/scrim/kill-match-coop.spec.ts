@@ -288,3 +288,35 @@ describe("킬내기 점수표 (방 설정)", () => {
     expect(rule.placementPoints).toEqual([6]);
   });
 });
+
+describe("벽킬내기 탑텐 면제 설정", () => {
+  it("방에서 끄지 않으면 켜져 있다", () => {
+    expect(killMatchPointRule("COOP").top10SurvivorNoDeathPenalty).toBe(true);
+    expect(
+      killMatchPointRule("COOP", { top10Exempt: null })
+        .top10SurvivorNoDeathPenalty,
+    ).toBe(true);
+  });
+
+  it("방에서 끄면 탑텐 안에서 죽어도 감점한다", () => {
+    const rule = killMatchPointRule("COOP", { top10Exempt: false });
+    expect(rule.top10SurvivorNoDeathPenalty).toBeUndefined();
+    // 2등으로 끝난 판 — 마지막 한 명은 3명 남았을 때 죽었다
+    const lobby = Array.from({ length: 100 }, (_, i) => i);
+    const { points, penalizedDeaths } = calculateDetailedMatchPoints({
+      placement: 2,
+      kills: 16,
+      mapName: "Baltic_Main",
+      players: [
+        { userId: "a", died: true, survivedSec: 10 },
+        { userId: "b", died: true, survivedSec: 20 },
+        { userId: "c", died: true, survivedSec: 30 },
+        { userId: "d", died: true, survivedSec: 97 },
+      ],
+      everyoneSurvivedSec: lobby,
+      rule,
+    });
+    expect(penalizedDeaths).toBe(4);
+    expect(points).toBe(16 - 4);
+  });
+});

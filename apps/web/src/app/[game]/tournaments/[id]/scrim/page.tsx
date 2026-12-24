@@ -482,6 +482,7 @@ export default function ScrimPage() {
                 killPoints: room?.killMatchKillPoints,
                 chickenPoints: room?.killMatchChickenPoints,
                 sanhokChickenPoints: room?.killMatchSanhokChickenPoints,
+                top10Exempt: room?.killMatchTop10Exempt,
               })
             : null
         }

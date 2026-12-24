@@ -292,6 +292,8 @@ export interface KillMatchScoreSettings {
   /** 사녹 말고 나머지 맵 치킨 점수 */
   chickenPoints?: number | null;
   sanhokChickenPoints?: number | null;
+  /** 벽킬내기 탑텐 면제 — false 일 때만 끈다(비어 있으면 켜짐) */
+  top10Exempt?: boolean | null;
 }
 
 /** 킬내기 점수 기본값 — 겨루기는 치킨 +8(사녹 +5), 벽킬내기는 +12(사녹 +10) */
@@ -329,6 +331,8 @@ export function killMatchPointRule(
   delete rule.chickenPointsByMap;
   if (sanhok !== chicken)
     rule.chickenPointsByMap = { [PUBG_SANHOK_MAP]: sanhok };
+  // 탑텐 면제는 벽킬내기 기본 규칙에 들어 있다. 방장이 껐을 때만 뺀다.
+  if (settings.top10Exempt === false) delete rule.top10SurvivorNoDeathPenalty;
   return rule;
 }
 
