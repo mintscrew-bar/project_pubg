@@ -121,16 +121,28 @@ export function HoldToEndButton({
       <Power
         className={cn("relative", size === "md" ? "h-4 w-4" : "h-3.5 w-3.5")}
       />
-      {text ? (
-        <span className="relative">{text}</span>
-      ) : shortLabel ? (
-        <>
-          <span className="relative hidden sm:inline">{label}</span>
-          <span className="relative sm:hidden">{shortLabel}</span>
-        </>
-      ) : (
-        <span className="relative">{label}</span>
-      )}
+      {/* 글자를 한 칸에 겹쳐 둔다 — 누르는 동안 「놓으면 취소」로 바뀌어도 버튼 폭이
+          그대로라, 옆 버튼과 아래 화면이 들썩이지 않는다(폭은 평소 글자가 정한다). */}
+      <span className="relative grid">
+        <span
+          className={cn("col-start-1 row-start-1", text && "invisible")}
+          aria-hidden={text ? true : undefined}
+        >
+          {shortLabel ? (
+            <>
+              <span className="hidden sm:inline">{label}</span>
+              <span className="sm:hidden">{shortLabel}</span>
+            </>
+          ) : (
+            label
+          )}
+        </span>
+        {text && (
+          <span className="col-start-1 row-start-1 whitespace-nowrap text-center">
+            {text}
+          </span>
+        )}
+      </span>
     </button>
   );
 }

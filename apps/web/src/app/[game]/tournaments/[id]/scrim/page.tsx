@@ -788,6 +788,9 @@ export default function ScrimPage() {
           isTimed &&
           myCaptainTeamId &&
           scrim.finish &&
+          // 서버는 진행 중이면 늘 finish 를 준다 — 제한시간이 실제로 지난 뒤에만 띠를 보인다
+          !!scrim.cutoffAt &&
+          now >= Date.parse(scrim.cutoffAt) &&
           !scrim.finish.finishedTeamIds.includes(myCaptainTeamId) && (
             <div className="m-keep-border flex flex-col gap-3 rounded-lg border border-accent-primary/40 bg-accent-primary/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="break-keep text-sm text-text-secondary">
