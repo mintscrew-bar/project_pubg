@@ -6,6 +6,7 @@ import {
   Max,
   Min,
 } from "class-validator";
+import { KeepRaw } from "../../../common/keep-raw.decorator";
 
 /**
  * 같이 적는 수기 판의 한 칸 고치기 — 순위 하나 또는 팀원 한 줄.
@@ -27,6 +28,7 @@ export class ProvisionalDraftPatchDto {
   placement?: number;
 
   /** 순위 칸을 비운다 */
+  @KeepRaw()
   @IsOptional()
   @IsBoolean()
   clearPlacement?: boolean;
@@ -42,6 +44,7 @@ export class ProvisionalDraftPatchDto {
   @Max(99)
   kills?: number;
 
+  @KeepRaw()
   @IsOptional()
   @IsBoolean()
   died?: boolean;
