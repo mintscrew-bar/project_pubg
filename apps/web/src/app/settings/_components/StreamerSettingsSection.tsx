@@ -106,6 +106,7 @@ export function StreamerSettingsSection() {
   // SOOP 안내 카드에서 "채널 등록"을 누르면 아래 폼으로 시선을 옮기기 위한 참조
   const channelUrlRef = useRef<HTMLInputElement>(null);
 
+  const multiGame = enabledGames().length > 1;
   const availablePlatforms = PLATFORMS.filter(
     (item) => !profiles.some((profile) => profile.platform === item.value),
   );
@@ -275,37 +276,40 @@ export function StreamerSettingsSection() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <fieldset className="flex flex-wrap gap-4 rounded-lg border border-bg-elevated p-3">
-            <legend className="px-1 text-sm font-semibold">
-              연결할 채널의 방송 게임
-            </legend>
-            {enabledGames().map((game) => (
-              <label
-                key={game.title}
-                className="flex items-center gap-2 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  checked={games.includes(game.title)}
-                  disabled={saving}
-                  onChange={() =>
-                    setGames((current) =>
-                      current.includes(game.title)
-                        ? current.length > 1
-                          ? current.filter((item) => item !== game.title)
-                          : current
-                        : [...current, game.title],
-                    )
-                  }
-                />
-                {game.label}
-              </label>
-            ))}
-            <p className="w-full text-xs text-text-muted">
-              두 게임 모두 선택할 수 있습니다. 선택한 게임의 스트리머 목록에
-              노출됩니다.
-            </p>
-          </fieldset>
+          {/* 게임이 하나뿐인 사이트에서는 고를 게 없다 — 칸을 아예 안 그린다 */}
+          {multiGame && (
+            <fieldset className="flex flex-wrap gap-4 rounded-lg border border-bg-elevated p-3">
+              <legend className="px-1 text-sm font-semibold">
+                연결할 채널의 방송 게임
+              </legend>
+              {enabledGames().map((game) => (
+                <label
+                  key={game.title}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={games.includes(game.title)}
+                    disabled={saving}
+                    onChange={() =>
+                      setGames((current) =>
+                        current.includes(game.title)
+                          ? current.length > 1
+                            ? current.filter((item) => item !== game.title)
+                            : current
+                          : [...current, game.title],
+                      )
+                    }
+                  />
+                  {game.label}
+                </label>
+              ))}
+              <p className="w-full text-xs text-text-muted">
+                두 게임 모두 선택할 수 있습니다. 선택한 게임의 스트리머 목록에
+                노출됩니다.
+              </p>
+            </fieldset>
+          )}
           {/*
             플랫폼별 인증 경로 안내. 치지직은 OAuth 한 번으로 끝나지만
             SOOP은 OAuth를 쓸 수 없어 코드 대조를 거친다.
@@ -313,26 +317,23 @@ export function StreamerSettingsSection() {
           */}
           <div className="grid gap-3 md:grid-cols-2">
             <div className="flex flex-col rounded-xl border border-[#00ffa3]/25 bg-[#00ffa3]/5 p-4">
-              <p className="font-semibold text-text-primary">
-                치지직 공식 계정 연결
-              </p>
+              <p className="font-semibold text-text-primary">치지직</p>
               <p className="mt-1 text-xs text-text-muted">
-                채널 소개 수정 없이 로그인 한 번으로 소유권을 인증합니다.
+                로그인 한 번으로 인증됩니다.
               </p>
               <Button
                 onClick={connectChzzk}
                 disabled={saving}
-                className="mt-3 w-full sm:mt-auto sm:w-auto sm:self-start"
+                className="mt-3 w-full sm:w-auto sm:self-start"
               >
                 치지직으로 연결
               </Button>
             </div>
 
             <div className="flex flex-col rounded-xl border border-[#2b6fff]/25 bg-[#2b6fff]/5 p-4">
-              <p className="font-semibold text-text-primary">SOOP 채널 인증</p>
+              <p className="font-semibold text-text-primary">SOOP</p>
               <p className="mt-1 text-xs text-text-muted">
-                방송국 제목에 인증 코드를 붙여넣어 소유권을 확인합니다. 인증
-                후에는 코드를 지워도 됩니다.
+                방송국 제목에 인증 코드를 붙여넣어 확인합니다.
               </p>
               {soopProfile?.verifiedAt ? (
                 <span className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#00d68f] sm:mt-auto">
@@ -345,7 +346,7 @@ export function StreamerSettingsSection() {
                     soopProfile ? setVerifying("SOOP") : beginSoopRegister()
                   }
                   disabled={saving}
-                  className="mt-3 w-full sm:mt-auto sm:w-auto sm:self-start"
+                  className="mt-3 w-full sm:w-auto sm:self-start"
                 >
                   {soopProfile ? "SOOP 채널 인증하기" : "SOOP 채널 등록"}
                 </Button>
@@ -394,26 +395,28 @@ export function StreamerSettingsSection() {
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
-                <div className="flex w-full flex-wrap gap-4 border-t border-bg-elevated pt-2">
-                  {enabledGames().map((game) => (
-                    <label
-                      key={game.title}
-                      className="flex items-center gap-2 text-xs text-text-secondary"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={activeGames(profile.games).includes(
-                          game.title,
-                        )}
-                        disabled={saving}
-                        onChange={() =>
-                          void toggleChannelGame(profile, game.title)
-                        }
-                      />
-                      {game.label}
-                    </label>
-                  ))}
-                </div>
+                {multiGame && (
+                  <div className="flex w-full flex-wrap gap-4 border-t border-bg-elevated pt-2">
+                    {enabledGames().map((game) => (
+                      <label
+                        key={game.title}
+                        className="flex items-center gap-2 text-xs text-text-secondary"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={activeGames(profile.games).includes(
+                            game.title,
+                          )}
+                          disabled={saving}
+                          onChange={() =>
+                            void toggleChannelGame(profile, game.title)
+                          }
+                        />
+                        {game.label}
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

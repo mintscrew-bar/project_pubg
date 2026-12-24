@@ -140,23 +140,15 @@ function StreamingWorkspace() {
               </Link>
             </div>
           ) : (
-            <div className="mx-auto max-w-5xl space-y-4">
-              <div className="mb-5">
-                <h2 className="text-lg font-semibold text-text-primary">
-                  채널·OBS 연결
-                </h2>
-                <p className="mt-2 text-sm text-text-secondary">
-                  방송 채널을 등록하고 방송 주소를 OBS 브라우저 소스에
-                  연결하세요.
-                </p>
-                <p className="mt-1.5 text-sm text-text-tertiary">
-                  킬내기는 참가자 누구나 자기 방송 주소를 띄우면 됩니다 — 내가
-                  들어간 방을 따라가고, 내 팀 기준 순위판(HUD)이 나옵니다.
-                  자리·크기는 「꾸미기」에서 맞추세요.
-                </p>
-              </div>
-              <StreamerSettingsSection />
+            <div className="mx-auto max-w-3xl space-y-4">
+              {/* 할 일은 둘 — 채널 등록, 방송 주소를 OBS에 넣기. 긴 안내는 걷어냈다 */}
+              <p className="break-keep text-sm text-text-secondary">
+                방송 주소를 OBS에 넣고, 방송 채널을 등록하면 끝입니다. 화면
+                자리·크기는 「꾸미기」에서 맞춥니다.
+              </p>
+              {/* 가장 자주 찾는 방송 주소를 맨 위에 */}
               <BroadcastTokenSection />
+              <StreamerSettingsSection />
             </div>
           ))}
       </div>
