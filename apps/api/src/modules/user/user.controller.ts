@@ -15,6 +15,7 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Logger,
 } from "@nestjs/common";
 import { GameTitle } from "@nexus/database";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -23,6 +24,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { UserService } from "./user.service";
 import { UserSettingsService } from "./user-settings.service";
+import { StreamerService } from "../streamer/streamer.service";
 import {
   UpdateSettingsDto,
   UpdateProfileDto,
@@ -41,7 +43,10 @@ export class UserController {
     private readonly userService: UserService,
     private readonly userSettingsService: UserSettingsService,
     private readonly uploadService: UploadService,
+    private readonly streamerService: StreamerService,
   ) {}
+
+  private readonly logger = new Logger(UserController.name);
 
   // ========================================
   // 정적 경로 먼저 (동적 :id 경로보다 앞에)
@@ -91,7 +96,22 @@ export class UserController {
     @CurrentUser("sub") userId: string,
     @Body() data: UpsertStreamerProfileDto,
   ) {
-    return this.userService.upsertStreamerProfile(userId, data);
+    const profile = await this.userService.upsertStreamerProfile(userId, data);
+
+    // 숲(SOOP)은 등록하면 바로 인증된 것으로 처리한다(운영자 결정 2026-12-24).
+    // 숲은 OAuth 연동이 없어 소개글에 코드를 넣거나 관리자가 하나씩 켜 줘야 했다.
+    // 소유 확인 없이 붙는 표시라는 점은 감수한다 — 같은 채널을 다른 계정이 이미
+    // 인증했으면 setVerified 가 막고, 그때는 등록만 된 상태(인증 전)로 남긴다.
+    if (profile.platform === StreamerPlatform.SOOP && !profile.verifiedAt) {
+      try {
+        return await this.streamerService.setVerified(profile.id, true);
+      } catch (error) {
+        this.logger.warn(
+          `숲 자동 인증 실패 (${userId}): ${(error as Error).message}`,
+        );
+      }
+    }
+    return profile;
   }
 
   @Patch("me/streamer-profile/:platform/games")
