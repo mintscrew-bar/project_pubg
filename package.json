@@ -1,6 +1,6 @@
 {
   "name": "nexus",
-  "version": "1.146.1",
+  "version": "1.147.0",
   "private": true,
   "workspaces": [
     "apps/*",
