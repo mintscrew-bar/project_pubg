@@ -629,6 +629,7 @@ export default function SettingsPage() {
                   계정 연결 — 예전 「내전 참여 준비」 3단계(한 단계마다 큰 줄) + 「게임 계정」 카드를
                   줄마다 상태·버튼 하나로 합쳤다(2026-12-10, 시안 S1). 다 끝나면 제목 옆 「3/3 ✓」.
                   설정은 게임 무관 화면이라 롤·배그 계정을 같이 둔다(롤은 모달, 배그는 닉네임 조회 화면).
+                  꺼 둔 게임의 줄은 보이지 않는다 — 배그 전용 사이트에 라이엇 줄이 남아 있었다.
                 */}
                 {(() => {
                   const hasDiscord = !!user?.authProviders?.some(
@@ -637,11 +638,11 @@ export default function SettingsPage() {
                   const primaryRiot = user?.riotAccounts?.[0];
                   const hasRiot = !!primaryRiot;
                   const hasRoles = !!primaryRiot?.mainRole;
-                  const doneCount = [hasDiscord, hasRiot, hasRoles].filter(
-                    Boolean,
-                  ).length;
                   const pubgEnabled = enabledGames().some(
                     (g) => g.title === "PUBG",
+                  );
+                  const lolEnabled = enabledGames().some(
+                    (g) => g.title === "LOL",
                   );
                   const rows: {
                     key: string;
@@ -688,52 +689,56 @@ export default function SettingsPage() {
                         </Button>
                       ),
                     },
-                    {
-                      key: "riot",
-                      title: "라이엇(롤)",
-                      desc: hasRiot
-                        ? `${primaryRiot.gameName}#${primaryRiot.tagLine}`
-                        : "소환사명으로 계정 인증",
-                      done: hasRiot,
-                      action: (
-                        <Button
-                          size="sm"
-                          variant={hasRiot ? "outline" : "primary"}
-                          onClick={() => {
-                            if (hasRiot) {
-                              router.push(gameAccountSettingsPath("LOL"));
-                              return;
-                            }
-                            setShowRiotModal(true);
-                          }}
-                        >
-                          {hasRiot ? "계정 관리" : "연동하기"}
-                        </Button>
-                      ),
-                    },
-                    {
-                      key: "roles",
-                      title: "역할·선호 챔피언",
-                      desc: hasRoles
-                        ? `주 ${getRoleLabel(primaryRiot?.mainRole) ?? primaryRiot?.mainRole}${
-                            primaryRiot?.subRole
-                              ? ` · 부 ${getRoleLabel(primaryRiot.subRole) ?? primaryRiot.subRole}`
-                              : ""
-                          }`
-                        : "주/부 역할과 선호 챔피언",
-                      done: hasRoles,
-                      action: !hasRiot ? null : (
-                        <Button
-                          size="sm"
-                          variant={hasRoles ? "outline" : "primary"}
-                          onClick={() =>
-                            router.push(gameAccountSettingsPath("LOL"))
-                          }
-                        >
-                          {hasRoles ? "수정" : "설정하기"}
-                        </Button>
-                      ),
-                    },
+                    ...(lolEnabled
+                      ? [
+                          {
+                            key: "riot",
+                            title: "라이엇(롤)",
+                            desc: hasRiot
+                              ? `${primaryRiot.gameName}#${primaryRiot.tagLine}`
+                              : "소환사명으로 계정 인증",
+                            done: hasRiot,
+                            action: (
+                              <Button
+                                size="sm"
+                                variant={hasRiot ? "outline" : "primary"}
+                                onClick={() => {
+                                  if (hasRiot) {
+                                    router.push(gameAccountSettingsPath("LOL"));
+                                    return;
+                                  }
+                                  setShowRiotModal(true);
+                                }}
+                              >
+                                {hasRiot ? "계정 관리" : "연동하기"}
+                              </Button>
+                            ),
+                          },
+                          {
+                            key: "roles",
+                            title: "역할·선호 챔피언",
+                            desc: hasRoles
+                              ? `주 ${getRoleLabel(primaryRiot?.mainRole) ?? primaryRiot?.mainRole}${
+                                  primaryRiot?.subRole
+                                    ? ` · 부 ${getRoleLabel(primaryRiot.subRole) ?? primaryRiot.subRole}`
+                                    : ""
+                                }`
+                              : "주/부 역할과 선호 챔피언",
+                            done: hasRoles,
+                            action: !hasRiot ? null : (
+                              <Button
+                                size="sm"
+                                variant={hasRoles ? "outline" : "primary"}
+                                onClick={() =>
+                                  router.push(gameAccountSettingsPath("LOL"))
+                                }
+                              >
+                                {hasRoles ? "수정" : "설정하기"}
+                              </Button>
+                            ),
+                          },
+                        ]
+                      : []),
                     ...(pubgEnabled
                       ? [
                           {
@@ -763,6 +768,9 @@ export default function SettingsPage() {
                         ]
                       : []),
                   ];
+                  // 준비 단계 수는 보이는 줄 수를 따른다(꺼 둔 게임은 세지 않는다)
+                  const doneCount = rows.filter((row) => row.done).length;
+                  const allDone = doneCount === rows.length;
                   return (
                     <Card>
                       <CardHeader>
@@ -770,16 +778,16 @@ export default function SettingsPage() {
                           <CardTitle>계정 연결</CardTitle>
                           <span
                             className={`ml-auto whitespace-nowrap text-xs font-bold ${
-                              doneCount === 3
+                              allDone
                                 ? "text-accent-success"
                                 : "text-accent-warning"
                             }`}
                           >
-                            내전 참여 준비 {doneCount}/3
-                            {doneCount === 3 ? " ✓" : ""}
+                            내전 참여 준비 {doneCount}/{rows.length}
+                            {allDone ? " ✓" : ""}
                           </span>
                         </div>
-                        {!hasRiot && (
+                        {lolEnabled && !hasRiot && (
                           <p className="mt-1 text-sm text-text-secondary">
                             처음이면 라이엇 계정부터 — 소환사명 입력 → 역할·선호
                             챔피언 선택까지 1~2분이면 끝나요.
@@ -1110,40 +1118,46 @@ export default function SettingsPage() {
                           aria-label="온라인 상태 표시"
                         />
                       </div>
-                      <div className="flex items-center justify-between gap-4 border-b border-bg-tertiary py-2.5 last:border-b-0">
-                        <div>
-                          <p className="font-medium text-text-primary">
-                            Riot 계정 공개
-                          </p>
-                          <p className="text-sm text-text-secondary">
-                            연동된 Riot 계정 정보를 다른 사용자에게 공개합니다
-                          </p>
-                        </div>
-                        <Switch
-                          checked={settings.showRiotAccounts}
-                          onCheckedChange={(on) =>
-                            handleSettingChange("showRiotAccounts", on)
-                          }
-                          aria-label="Riot 계정 공개"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-4 border-b border-bg-tertiary py-2.5 last:border-b-0">
-                        <div>
-                          <p className="font-medium text-text-primary">
-                            챔피언 통계 공개
-                          </p>
-                          <p className="text-sm text-text-secondary">
-                            선호 챔피언 및 내전 모스트 챔피언을 공개합니다
-                          </p>
-                        </div>
-                        <Switch
-                          checked={settings.showChampionStats}
-                          onCheckedChange={(on) =>
-                            handleSettingChange("showChampionStats", on)
-                          }
-                          aria-label="챔피언 통계 공개"
-                        />
-                      </div>
+                      {/* 롤 공개 설정 — 롤을 꺼 둔 사이트에서는 보이지 않는다 */}
+                      {enabledGames().some((g) => g.title === "LOL") && (
+                        <>
+                          <div className="flex items-center justify-between gap-4 border-b border-bg-tertiary py-2.5 last:border-b-0">
+                            <div>
+                              <p className="font-medium text-text-primary">
+                                Riot 계정 공개
+                              </p>
+                              <p className="text-sm text-text-secondary">
+                                연동된 Riot 계정 정보를 다른 사용자에게
+                                공개합니다
+                              </p>
+                            </div>
+                            <Switch
+                              checked={settings.showRiotAccounts}
+                              onCheckedChange={(on) =>
+                                handleSettingChange("showRiotAccounts", on)
+                              }
+                              aria-label="Riot 계정 공개"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-4 border-b border-bg-tertiary py-2.5 last:border-b-0">
+                            <div>
+                              <p className="font-medium text-text-primary">
+                                챔피언 통계 공개
+                              </p>
+                              <p className="text-sm text-text-secondary">
+                                선호 챔피언 및 내전 모스트 챔피언을 공개합니다
+                              </p>
+                            </div>
+                            <Switch
+                              checked={settings.showChampionStats}
+                              onCheckedChange={(on) =>
+                                handleSettingChange("showChampionStats", on)
+                              }
+                              aria-label="챔피언 통계 공개"
+                            />
+                          </div>
+                        </>
+                      )}
                       <div className="flex items-center justify-between py-3">
                         <div>
                           <p className="font-medium text-text-primary">
