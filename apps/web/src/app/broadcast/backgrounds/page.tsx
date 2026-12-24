@@ -77,7 +77,7 @@ function ConceptStage({ index }: { index: number }) {
         </>
       )}
       <div className="absolute left-[5%] top-[7%] text-[1.4cqw] font-black text-white/45">
-        제1회 스쿼드업 내전 리그
+        제1회 DROP.ing 내전 리그
       </div>
       <div className="absolute inset-x-0 top-[35%] text-center">
         <div className="flex items-center justify-center gap-[1.4cqw]">

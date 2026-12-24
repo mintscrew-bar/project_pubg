@@ -13,14 +13,14 @@ const COPY = {
   LOL: {
     title: "롤 내전 전적 검색",
     description:
-      "롤 내전 전적을 검색하고 확인하세요. 소환사별 매치 기록, 팀 구성, 챔피언 픽, KDA, 승패까지 리그 오브 레전드 내전 전적을 SQUADUP에서 한눈에.",
+      "롤 내전 전적을 검색하고 확인하세요. 소환사별 매치 기록, 팀 구성, 챔피언 픽, KDA, 승패까지 리그 오브 레전드 내전 전적을 DROP.ing에서 한눈에.",
     ogDescription:
       "롤 내전 전적을 검색하세요. 소환사별 매치 기록, 팀 구성, 챔피언 픽, KDA, 승패를 전부 확인할 수 있습니다.",
   },
   PUBG: {
     title: "배그 내전 전적",
     description:
-      "SQUADUP에서 치른 배틀로얄 스크림과 킬내기 기록입니다. 라운드별 순위와 킬, 누적 포인트를 확인하세요.",
+      "DROP.ing에서 치른 배틀로얄 스크림과 킬내기 기록입니다. 라운드별 순위와 킬, 누적 포인트를 확인하세요.",
     ogDescription:
       "배그 내전 전적. 라운드별 순위·킬과 팀별 누적 포인트를 확인할 수 있습니다.",
   },
@@ -50,7 +50,7 @@ export async function generateMetadata({
     alternates: { canonical: url },
     openGraph: {
       images: DEFAULT_OG_IMAGES,
-      title: `${copy.title} | SQUADUP`,
+      title: `${copy.title} | DROP.ing`,
       description: copy.ogDescription,
       url,
     },

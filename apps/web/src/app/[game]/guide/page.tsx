@@ -30,15 +30,15 @@ export async function generateMetadata({
   const game = guideGame((await params).game);
   const label = game === "PUBG" ? "배그" : "롤";
   return {
-    title: `${label} 내전 가이드와 운영 자료 — SQUADUP`,
+    title: `${label} 내전 가이드와 운영 자료 — DROP.ing`,
     description:
       game === "PUBG"
         ? "배그 내전의 계정 연동, 방 개설, 팀 구성, 라운드 진행과 결과 기록 방법을 주제별로 확인하세요."
-        : "SQUADUP의 방 생성, 팀 구성, 역할 선택, 대진표, Discord 연동 사용법과 실제 내전 운영 자료를 주제별로 확인하세요.",
+        : "DROP.ing의 방 생성, 팀 구성, 역할 선택, 대진표, Discord 연동 사용법과 실제 내전 운영 자료를 주제별로 확인하세요.",
     alternates: { canonical: guideUrl("/guide", game) },
     openGraph: {
       images: DEFAULT_OG_IMAGES,
-      title: `${label} 내전 가이드와 운영 자료 — SQUADUP`,
+      title: `${label} 내전 가이드와 운영 자료 — DROP.ing`,
       description:
         "기능 사용법과 실제 운영 자료를 주제별 페이지에서 확인하세요.",
       url: guideUrl("/guide", game),
@@ -71,7 +71,7 @@ const CATEGORY_COPY = {
     start:
       "PUBG 계정 연동부터 플랫폼·경기 모드 고르기, 방 열기까지의 순서입니다.",
     teams:
-      "4인 스쿼드가 한 팀입니다. 편성 네 가지와 SQUADUP 편성 점수를 설명합니다.",
+      "4인 스쿼드가 한 팀입니다. 편성 네 가지와 DROP.ing 편성 점수를 설명합니다.",
     match:
       "킬내기 시간제와 배틀로얄 라운드, 결과를 넣는 두 가지 방법을 안내합니다.",
     discord:

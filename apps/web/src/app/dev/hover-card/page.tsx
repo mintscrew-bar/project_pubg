@@ -86,7 +86,7 @@ const MOCK_PROFILES: Array<{
     kda: { kills: 5.2, deaths: 3.1, assists: 7.8 },
     rating: 4.2,
     ratingCount: 17,
-    clan: { tag: "NXS", name: "SQUADUP 공식" },
+    clan: { tag: "NXS", name: "DROP.ing 공식" },
   },
   {
     tier: "GOLD",

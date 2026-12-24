@@ -12,7 +12,7 @@ import { DashboardHero } from "@/components/home/DashboardContent";
  */
 const ROOMS = [{ id: "1" }, { id: "2" }, { id: "3" }] as never[];
 const STATS = { gamesPlayed: 42, winRate: 57.3 } as never;
-const CLAN = { tag: "NXS", name: "스쿼드업", _count: { members: 12 } } as never;
+const CLAN = { tag: "NXS", name: "DROP.ing", _count: { members: 12 } } as never;
 
 export default function DevGameHome() {
   return (

@@ -434,7 +434,7 @@ const EMPTY_TEXT: Record<RecentTab, string> = {
   flexRanked: "자유 랭크 전적이 없습니다",
   normal: "일반 게임 전적이 없습니다",
   aram: "칼바람 전적이 없습니다",
-  nexus: "스쿼드업 내전 전적이 없습니다",
+  nexus: "DROP.ing 내전 전적이 없습니다",
 };
 
 export default function RecentStatsSummary({

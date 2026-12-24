@@ -81,7 +81,7 @@ export function LandingMobileNav({ links }: { links: NavLink[] }) {
             onClick={() => setIsOpen(false)}
           >
             <Logo size="sm" variant="icon-only" />
-            <span className="text-xl font-bold text-text-primary">SQUADUP</span>
+            <span className="text-xl font-bold text-text-primary">DROP.ing</span>
           </Link>
           <button
             onClick={() => setIsOpen(false)}

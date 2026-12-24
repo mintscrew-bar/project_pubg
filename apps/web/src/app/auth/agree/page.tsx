@@ -140,7 +140,7 @@ function AgreePageContent() {
             서비스 이용 약관 동의
           </h1>
           <p className="text-sm text-text-tertiary">
-            SQUADUP 서비스를 이용하려면 아래 약관에 동의해야 합니다.
+            DROP.ing 서비스를 이용하려면 아래 약관에 동의해야 합니다.
           </p>
         </div>
 
@@ -224,7 +224,7 @@ function AgreePageContent() {
         </button>
 
         <p className="mt-4 text-center text-xs text-text-tertiary">
-          동의를 완료하면 SQUADUP 계정이 생성됩니다.
+          동의를 완료하면 DROP.ing 계정이 생성됩니다.
         </p>
       </div>
     </div>

@@ -5,7 +5,7 @@ import { absoluteUrl } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "이용약관",
   description:
-    "SQUADUP 내전 매칭, 클랜, 커뮤니티, 채팅 기능 이용 조건과 사용자 의무, 신고와 제재 기준을 안내합니다.",
+    "DROP.ing 내전 매칭, 클랜, 커뮤니티, 채팅 기능 이용 조건과 사용자 의무, 신고와 제재 기준을 안내합니다.",
   alternates: {
     canonical: absoluteUrl("/terms"),
   },
@@ -21,7 +21,7 @@ export default function TermsPage() {
 
       <Section title="제1조 (목적)">
         <p>
-          이 약관은 SQUADUP(이하 &quot;서비스&quot;)가 제공하는 배틀그라운드
+          이 약관은 DROP.ing(이하 &quot;서비스&quot;)가 제공하는 배틀그라운드
           내전(커스텀 게임) 매칭 및 커뮤니티 서비스의 이용 조건과 절차, 이용자와
           서비스 간의 권리·의무 및 책임 사항을 규정함을 목적으로 합니다.
         </p>
@@ -30,7 +30,7 @@ export default function TermsPage() {
       <Section title="제2조 (정의)">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            &quot;서비스&quot;란 SQUADUP이 운영하는 내전 매칭, 클랜, 커뮤니티,
+            &quot;서비스&quot;란 DROP.ing이 운영하는 내전 매칭, 클랜, 커뮤니티,
             채팅 등 일체의 기능을 말합니다.
           </li>
           <li>
@@ -198,7 +198,7 @@ export default function TermsPage() {
             서비스 중단에 대해 책임을 지지 않습니다.
           </li>
           <li>
-            SQUADUP isn&apos;t endorsed by KRAFTON, Inc. and doesn&apos;t
+            DROP.ing isn&apos;t endorsed by KRAFTON, Inc. and doesn&apos;t
             reflect the views or opinions of KRAFTON or anyone officially
             involved in producing or managing PUBG: BATTLEGROUNDS. PUBG:
             BATTLEGROUNDS and KRAFTON are trademarks or registered trademarks of

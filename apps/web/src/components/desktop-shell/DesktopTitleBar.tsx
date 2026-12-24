@@ -53,7 +53,7 @@ export function DesktopTitleBar() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icon.png" alt="" className="h-[22px] w-[22px] rounded-md" />
       <span className="ml-2.5 text-[13px] font-black tracking-[0.08em] text-text-primary">
-        SQUADUP
+        DROP.ing
       </span>
       <span
         title={error ?? undefined}

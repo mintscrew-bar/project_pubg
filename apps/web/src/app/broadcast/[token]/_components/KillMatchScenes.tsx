@@ -497,7 +497,7 @@ export function KillMatchHud({
             className="inline-block h-2.5 w-2.5 rounded-full"
             style={{ background: YELLOW }}
           />
-          SQUADUP
+          DROP.ing
         </div>
       </div>
 

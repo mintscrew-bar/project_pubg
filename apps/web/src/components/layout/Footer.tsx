@@ -17,7 +17,7 @@ export function Footer() {
       <div className="max-w-7xl mx-auto flex flex-col gap-3 text-sm text-text-tertiary">
         {/* 상단: 저작권 + 링크 */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>&copy; {new Date().getFullYear()} SQUADUP</p>
+          <p>&copy; {new Date().getFullYear()} DROP.ing</p>
           <nav className="flex flex-wrap justify-center gap-x-4 gap-y-2 sm:justify-end">
             <Link
               href="/about"
@@ -60,7 +60,7 @@ export function Footer() {
 
         {/* 상표 고지 — 이 사이트는 배그 전용이라 KRAFTON 고지를 단다(예전 Riot 고지에서 바꿈) */}
         <p className="text-xs text-text-tertiary/70 text-center sm:text-left leading-relaxed">
-          SQUADUP isn&apos;t endorsed by KRAFTON, Inc. and doesn&apos;t reflect
+          DROP.ing isn&apos;t endorsed by KRAFTON, Inc. and doesn&apos;t reflect
           the views or opinions of KRAFTON or anyone officially involved in
           producing or managing PUBG: BATTLEGROUNDS. PUBG: BATTLEGROUNDS and
           KRAFTON are trademarks or registered trademarks of KRAFTON, Inc.

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Play, Trophy } from "lucide-react";
 
-const teams = ["SQUADUP", "BLUE", "NOVA", "RUSH", "ORBIT", "TIGER"];
+const teams = ["DROP.ing", "BLUE", "NOVA", "RUSH", "ORBIT", "TIGER"];
 
 export default function PubgScrimFlowPreview() {
   const [mode, setMode] = useState<"KILL_MATCH" | "BATTLE_ROYALE">(
@@ -19,7 +19,7 @@ export default function PubgScrimFlowPreview() {
       <div className="mx-auto max-w-6xl space-y-7">
         <header>
           <p className="text-sm font-semibold text-accent-primary">
-            SQUADUP · PUBG FLOW PREVIEW
+            DROP.ing · PUBG FLOW PREVIEW
           </p>
           <h1 className="mt-2 text-3xl font-black">팀 편성 후 화면 흐름</h1>
           <p className="mt-2 text-sm text-text-secondary">
@@ -203,7 +203,7 @@ function Match({ mode, next }: { mode: string; next: () => void }) {
 }
 const battleRoyaleStats = [
   {
-    team: "SQUADUP",
+    team: "DROP.ing",
     points: 96,
     kills: 34,
     deaths: 7,
@@ -277,7 +277,7 @@ const battleRoyaleStats = [
 ] as const;
 
 const killMatchStats = [
-  { team: "SQUADUP", win: 30, kill: 34, penalty: 2, total: 62 },
+  { team: "DROP.ing", win: 30, kill: 34, penalty: 2, total: 62 },
   { team: "BLUE", win: 22, kill: 29, penalty: 3, total: 48 },
   { team: "NOVA", win: 18, kill: 25, penalty: 4, total: 39 },
   { team: "RUSH", win: 12, kill: 22, penalty: 5, total: 29 },
@@ -340,7 +340,7 @@ function Ranking({ mode, next }: { mode: string; next: () => void }) {
             <div className="rounded-xl border border-bg-tertiary bg-bg-primary p-4">
               <p className="text-xs text-text-tertiary">팀 K/D 기록</p>
               <p className="mt-2 text-sm font-semibold">
-                SQUADUP <span className="text-accent-primary">34 / 7</span>
+                DROP.ing <span className="text-accent-primary">34 / 7</span>
               </p>
               <p className="mt-1 text-xs text-text-secondary">
                 A는 선수 통계로만 표시되고 총점에는 반영하지 않습니다.
@@ -525,9 +525,9 @@ function Final({ mode }: { mode: string }) {
       <p className="text-sm font-semibold text-accent-primary">
         {mode === "KILL_MATCH" ? "킬내기 최종 결과" : "배틀로얄 최종 결과"}
       </p>
-      <h2 className="text-3xl font-black">SQUADUP 우승</h2>
+      <h2 className="text-3xl font-black">DROP.ing 우승</h2>
       <div className="grid gap-3 md:grid-cols-3">
-        {["SQUADUP", "BLUE", "NOVA"].map((team, i) => (
+        {["DROP.ing", "BLUE", "NOVA"].map((team, i) => (
           <div
             key={team}
             className="rounded-xl border border-accent-warning/30 bg-accent-warning/5 p-5"

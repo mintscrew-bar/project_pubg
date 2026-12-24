@@ -83,7 +83,7 @@ export default function TransitionConceptsPage() {
         >
           <div className="absolute inset-[4%] border border-white/10" />
           <div className="absolute left-[6%] top-[9%] text-[1.6cqw] font-bold text-white/50">
-            제1회 스쿼드업 내전 리그 · 결승
+            제1회 DROP.ing 내전 리그 · 결승
           </div>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <p className="text-[2cqw] font-black text-white/60">
@@ -126,7 +126,7 @@ export default function TransitionConceptsPage() {
                 className="tx-effect absolute inset-0 flex items-center justify-center text-[5cqw] font-black tracking-wider"
                 style={motion("tx-caption")}
               >
-                SQUADUP
+                DROP.ing
               </div>
             </div>
           )}

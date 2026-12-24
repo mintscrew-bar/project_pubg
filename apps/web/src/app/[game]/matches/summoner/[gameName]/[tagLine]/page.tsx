@@ -552,11 +552,11 @@ export default function SummonerStatsPage() {
         { key: "aram", label: "칼바람" },
         { key: "custom", label: "내전" },
         { key: "all", label: "전체" },
-        { key: "nexus", label: "SQUADUP" },
+        { key: "nexus", label: "DROP.ing" },
       ]
     : [
         { key: "ranked", label: "랭크" },
-        { key: "nexus", label: "SQUADUP" },
+        { key: "nexus", label: "DROP.ing" },
       ];
   // 랭크 탭은 시즌 누적(등록 무관)이 목표지만, 그건 Riot 매치를 하나씩 받아
   // 합산하는 백그라운드 스캔이라 첫 조회에서는 비어 있다.
@@ -940,7 +940,7 @@ export default function SummonerStatsPage() {
                   champStatTab === "ranked" && isSeasonScanning
                     ? "전적 수집 중입니다… 잠시만 기다려주세요"
                     : champStatTab === "nexus"
-                      ? "SQUADUP 챔피언 통계가 없습니다"
+                      ? "DROP.ing 챔피언 통계가 없습니다"
                       : "해당 큐 챔피언 통계가 없습니다";
 
                 if (isChampionTabLoading) {

@@ -227,7 +227,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
               </p>
             </div>
             <p className="truncate text-xs font-semibold text-text-secondary">
-              {room.discordGuildId ? "Discord 서버" : "스쿼드업 서버"}
+              {room.discordGuildId ? "Discord 서버" : "DROP.ing 서버"}
             </p>
           </div>
           <div className="rounded-xl border border-bg-elevated/30 bg-bg-elevated/20 px-3.5 py-4">

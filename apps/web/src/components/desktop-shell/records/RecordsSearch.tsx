@@ -188,8 +188,8 @@ export function RecordsSearch() {
           aria-expanded={showList}
           aria-controls="records-search-list"
           aria-autocomplete="list"
-          aria-label="소환사·스쿼드업 닉네임 검색"
-          placeholder="소환사 이름#태그 또는 스쿼드업 닉네임"
+          aria-label="소환사·DROP.ing 닉네임 검색"
+          placeholder="소환사 이름#태그 또는 DROP.ing 닉네임"
           className="min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
         />
       </label>
@@ -201,7 +201,7 @@ export function RecordsSearch() {
           className="absolute inset-x-0 top-11 z-30 max-h-[420px] overflow-y-auto rounded-lg bg-bg-elevated p-1.5 shadow-2xl"
         >
           {riotOptions.length > 0 && (
-            <Group label="스쿼드업에 등록된 롤 계정">
+            <Group label="DROP.ing에 등록된 롤 계정">
               {riotOptions.map((o) => {
                 if (o.kind !== "riot") return null;
                 const idx = options.indexOf(o);
@@ -236,7 +236,7 @@ export function RecordsSearch() {
           )}
 
           {userOptions.length > 0 && (
-            <Group label="스쿼드업 회원">
+            <Group label="DROP.ing 회원">
               {userOptions.map((o) => {
                 if (o.kind !== "user") return null;
                 const idx = options.indexOf(o);
@@ -273,7 +273,7 @@ export function RecordsSearch() {
                 ? "찾는 중…"
                 : splitRiotId(query.trim()).name.length < 2
                   ? "두 글자 이상 입력하세요"
-                  : "스쿼드업에서 찾은 결과가 없어요"}
+                  : "DROP.ing에서 찾은 결과가 없어요"}
             </p>
           )}
 

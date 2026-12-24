@@ -82,7 +82,7 @@ const FEATURE_CARDS: Array<{
   {
     icon: Swords,
     index: "04",
-    title: "SQUADUP 내전 기록",
+    title: "DROP.ing 내전 기록",
     description: "토너먼트 참가 이력과 팀 성적을 계정 기록과 연결합니다.",
     tone: "text-emerald-300 bg-emerald-300/[0.08] border-emerald-300/10",
   },
@@ -274,14 +274,14 @@ function LolMatchesPage() {
         <div className="container mx-auto max-w-[1480px] px-4 py-12 text-center md:px-6 md:py-20">
           <div className="mx-auto mb-5 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-violet-200/75">
             <Sparkles className="h-3.5 w-3.5" />
-            SQUADUP match intelligence
+            DROP.ing match intelligence
           </div>
           <h1 className="mx-auto max-w-4xl text-4xl font-black leading-[1.05] tracking-[-0.05em] text-white sm:text-5xl md:text-6xl">
             기록에서 다음 승리의
             <br className="hidden sm:block" /> 단서를 찾으세요
           </h1>
           <p className="mx-auto mb-8 mt-6 max-w-2xl text-sm leading-6 text-white/45 md:text-base md:leading-7">
-            Riot ID 또는 SQUADUP 유저를 검색하고 경기 흐름, 챔피언 성적과 내전
+            Riot ID 또는 DROP.ing 유저를 검색하고 경기 흐름, 챔피언 성적과 내전
             기록을 한곳에서 확인하세요.
           </p>
 
@@ -322,7 +322,7 @@ function LolMatchesPage() {
                 }`}
               >
                 <Users className="h-4 w-4" />
-                SQUADUP 유저 검색
+                DROP.ing 유저 검색
               </button>
             </div>
 
@@ -334,12 +334,12 @@ function LolMatchesPage() {
                   aria-label={
                     searchType === "summoner"
                       ? "소환사 검색"
-                      : "SQUADUP 유저 검색"
+                      : "DROP.ing 유저 검색"
                   }
                   placeholder={
                     searchType === "summoner"
                       ? "소환사 이름 + #태그 (예: Hide on bush#KR1)"
-                      : "SQUADUP 유저명 검색"
+                      : "DROP.ing 유저명 검색"
                   }
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
@@ -423,7 +423,7 @@ function LolMatchesPage() {
               {searchType === "summoner" ? (
                 <>게임명과 태그를 함께 입력하세요 · 예: Hide on bush#KR1</>
               ) : (
-                <>두 글자 이상 입력하면 SQUADUP 유저가 자동으로 검색됩니다.</>
+                <>두 글자 이상 입력하면 DROP.ing 유저가 자동으로 검색됩니다.</>
               )}
             </p>
           </div>
@@ -497,7 +497,7 @@ function LolMatchesPage() {
                         <p className="mt-0.5 text-[11px] text-text-tertiary">
                           {search.type === "summoner"
                             ? "Riot ID"
-                            : "SQUADUP 유저"}{" "}
+                            : "DROP.ing 유저"}{" "}
                           · {formatRecentTime(search.timestamp)}
                         </p>
                       </div>

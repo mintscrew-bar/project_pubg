@@ -69,7 +69,7 @@ const SCENE_TRANSITIONS: Record<
   idle: {
     label: "STANDBY",
     subLabel: "방송 대기",
-    eyebrow: "SQUADUP LIVE",
+    eyebrow: "DROP.ing LIVE",
     tone: "phase",
   },
   break: {
@@ -728,7 +728,7 @@ export default function BroadcastPage() {
                                 killMatch?.mode,
                                 killMatch?.rule?.winRule,
                               ),
-                eyebrow: "SQUADUP · PUBG",
+                eyebrow: "DROP.ing · PUBG",
                 tone: "phase" as const,
               }
             : rpsActive

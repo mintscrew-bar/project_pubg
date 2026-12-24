@@ -236,7 +236,7 @@ export function SummonerHeader({
               className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm text-accent-primary hover:text-accent-hover"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              SQUADUP 프로필
+              DROP.ing 프로필
             </Link>
           )}
         </div>
@@ -310,7 +310,7 @@ export function SummonerHeader({
           }
         />
         <Stat
-          label="SQUADUP 내전"
+          label="DROP.ing 내전"
           value={nexusRanking?.globalRank ? `#${nexusRanking.globalRank}` : "—"}
           valueClassName={cn(
             valueSize,
@@ -323,7 +323,7 @@ export function SummonerHeader({
                 }`
               : isNexusUser
                 ? "기록 부족"
-                : "스쿼드업 미가입"
+                : "DROP.ing 미가입"
           }
         />
         <Stat

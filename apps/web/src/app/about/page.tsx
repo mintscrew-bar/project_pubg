@@ -16,17 +16,17 @@ import { DEFAULT_GAME_PREFIX } from "@/lib/game-links";
 import { jsonLdHtml } from "@/lib/json-ld";
 
 export const metadata: Metadata = {
-  title: "SQUADUP 소개 — 배그 내전 운영과 전적 기록을 연결하는 서비스",
+  title: "DROP.ing 소개 — 배그 내전 운영과 전적 기록을 연결하는 서비스",
   description:
-    "SQUADUP이 배그 내전 모집, 팀 구성, 디스코드 연동, 경기 결과 기록, 내전 전적 분석을 어떤 방식으로 제공하는지 안내합니다.",
+    "DROP.ing이 배그 내전 모집, 팀 구성, 디스코드 연동, 경기 결과 기록, 내전 전적 분석을 어떤 방식으로 제공하는지 안내합니다.",
   alternates: {
     canonical: absoluteUrl("/about"),
   },
   openGraph: {
     images: DEFAULT_OG_IMAGES,
-    title: "SQUADUP 소개 — 배그 내전 운영과 전적 기록",
+    title: "DROP.ing 소개 — 배그 내전 운영과 전적 기록",
     description:
-      "배그 내전 운영자가 반복하던 모집, 팀 구성, 결과 기록을 SQUADUP이 어떻게 정리하는지 확인하세요.",
+      "배그 내전 운영자가 반복하던 모집, 팀 구성, 결과 기록을 DROP.ing이 어떻게 정리하는지 확인하세요.",
     url: absoluteUrl("/about"),
   },
 };
@@ -34,14 +34,14 @@ export const metadata: Metadata = {
 const aboutJsonLd = {
   "@context": "https://schema.org",
   "@type": "AboutPage",
-  name: "SQUADUP 소개",
+  name: "DROP.ing 소개",
   url: absoluteUrl("/about"),
   inLanguage: "ko-KR",
   description:
-    "SQUADUP은 배틀그라운드 내전 운영, 전적 기록, 스크림 준비를 돕는 커뮤니티 플랫폼입니다.",
+    "DROP.ing은 배틀그라운드 내전 운영, 전적 기록, 스크림 준비를 돕는 커뮤니티 플랫폼입니다.",
   mainEntity: {
     "@type": "WebApplication",
-    name: "SQUADUP",
+    name: "DROP.ing",
     applicationCategory: "GameApplication",
     operatingSystem: "Web",
     url: absoluteUrl("/"),
@@ -104,11 +104,11 @@ export default function AboutPage() {
             서비스 소개
           </p>
           <h1 className="mt-3 text-3xl font-bold leading-tight text-text-primary md:text-5xl">
-            SQUADUP은 배그 내전을 운영 가능한 기록으로 바꾸는 서비스입니다.
+            DROP.ing은 배그 내전을 운영 가능한 기록으로 바꾸는 서비스입니다.
           </h1>
           <p className="mt-5 max-w-3xl text-sm leading-relaxed text-text-secondary md:text-lg">
             많은 내전은 디스코드 공지, 채팅 투표, 엑셀 표, 수동 대진표를 오가며
-            진행됩니다. SQUADUP은 그 과정을 한곳에 모아 참가자 모집, 팀 구성,
+            진행됩니다. DROP.ing은 그 과정을 한곳에 모아 참가자 모집, 팀 구성,
             역할 선택, 경기 결과 기록까지 이어지도록 만든 배틀그라운드 커뮤니티
             플랫폼입니다.
           </p>
@@ -128,7 +128,7 @@ export default function AboutPage() {
             무엇을 제공하나요?
           </h2>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-text-secondary">
-            SQUADUP은 내전을 시작하는 순간부터 끝난 뒤 기록을 확인하는 순간까지
+            DROP.ing은 내전을 시작하는 순간부터 끝난 뒤 기록을 확인하는 순간까지
             필요한 기능을 연결합니다. 각 기능은 내전 방 안에서 사용되는 실제
             운영 단계를 기준으로 설계되어 있습니다.
           </p>
@@ -163,13 +163,13 @@ export default function AboutPage() {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-text-primary">
-                SQUADUP이 해결하려는 운영 문제
+                DROP.ing이 해결하려는 운영 문제
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-text-secondary md:text-base">
                 내전은 참가자 수가 많아질수록 운영자가 확인해야 할 항목이
                 늘어납니다. 누가 준비했는지, 팀장이 누구인지, 어떤 포지션이
                 비었는지, 다음 라운드가 어디인지가 흩어지면 경기 시작이
-                늦어집니다. SQUADUP은 이 정보를 방 단위로 묶고, 로비에서 다음
+                늦어집니다. DROP.ing은 이 정보를 방 단위로 묶고, 로비에서 다음
                 단계로 넘어갈 때 필요한 조건을 화면에 드러내는 방식으로 운영
                 부담을 줄입니다.
               </p>
@@ -207,9 +207,9 @@ export default function AboutPage() {
               확인, 편성 등급 기반 팀 구성, 내전 전적 표시를 위해 사용됩니다.
             </p>
             <p>
-              SQUADUP은 KRAFTON의 공식 서비스가 아니며 KRAFTON의 보증을 받지
+              DROP.ing은 KRAFTON의 공식 서비스가 아니며 KRAFTON의 보증을 받지
               않습니다. PUBG: BATTLEGROUNDS와 KRAFTON 관련 상표 및 게임 데이터는
-              KRAFTON, Inc.의 자산이며, SQUADUP은 PUBG Developer API 정책 범위
+              KRAFTON, Inc.의 자산이며, DROP.ing은 PUBG Developer API 정책 범위
               안에서 게임 데이터를 활용합니다.
             </p>
           </div>

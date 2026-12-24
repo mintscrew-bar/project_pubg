@@ -35,9 +35,9 @@ const MATCHES_STEPS: GuidedTourStep[] = [
   {
     selector: '[data-tour="matches-search"]',
     eyebrow: "내전 전적 가이드",
-    title: "소환사 또는 SQUADUP 유저를 검색하세요",
+    title: "소환사 또는 DROP.ing 유저를 검색하세요",
     description:
-      "Riot ID는 게임명#태그 형식으로 입력하세요. SQUADUP 유저 검색으로 플랫폼 내 참가자를 바로 찾을 수도 있습니다.",
+      "Riot ID는 게임명#태그 형식으로 입력하세요. DROP.ing 유저 검색으로 플랫폼 내 참가자를 바로 찾을 수도 있습니다.",
   },
   {
     selector: '[data-tour="matches-recent"]',
@@ -51,7 +51,7 @@ const MATCHES_STEPS: GuidedTourStep[] = [
     eyebrow: "내전 전적 가이드",
     title: "내전 기록을 상세하게 분석하세요",
     description:
-      "검색 결과에서는 경기별 지표, 챔피언 통계, 포지션 성적과 SQUADUP 내전 기록을 확인할 수 있습니다.",
+      "검색 결과에서는 경기별 지표, 챔피언 통계, 포지션 성적과 DROP.ing 내전 기록을 확인할 수 있습니다.",
   },
 ];
 
@@ -100,7 +100,7 @@ const STREAMERS_STEPS: GuidedTourStep[] = [
   {
     selector: '[data-tour="streamers-intro"]',
     eyebrow: "스트리머 가이드",
-    title: "SQUADUP 스트리머를 한곳에서 만나보세요",
+    title: "DROP.ing 스트리머를 한곳에서 만나보세요",
     description:
       "등록된 파트너와 클랜 방송을 확인하고 현재 라이브 중인 스트리머를 먼저 찾을 수 있습니다.",
   },

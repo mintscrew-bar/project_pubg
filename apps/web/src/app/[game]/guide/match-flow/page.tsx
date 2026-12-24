@@ -23,8 +23,8 @@ export async function generateMetadata({
   return {
     title:
       game === "PUBG"
-        ? "경기 진행 가이드 (배그) — SQUADUP"
-        : "경기 진행 가이드 — SQUADUP",
+        ? "경기 진행 가이드 (배그) — DROP.ing"
+        : "경기 진행 가이드 — DROP.ing",
     description:
       "역할 선택, 대진표 생성, 경기 시작과 결과 기록 순서를 안내합니다.",
     alternates: { canonical: guideUrl("/guide/match-flow", game) },

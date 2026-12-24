@@ -185,7 +185,7 @@ export default function AudioReviewPage() {
       <div className="mx-auto max-w-6xl">
         <header className="mb-10 max-w-2xl">
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.28em] text-violet-300">
-            SQUADUP · AUDIO REVIEW
+            DROP.ing · AUDIO REVIEW
           </p>
           <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
             게임 흐름에 붙여볼 효과음

@@ -205,7 +205,7 @@ export function HeroBanner({ isAuthenticated = false }: HeroBannerProps) {
                 backgroundImage: `linear-gradient(135deg, ${INDIGO}, ${PURPLE})`,
               }}
             >
-              SQUADUP
+              DROP.ing
             </span>
           </motion.h1>
 
@@ -449,7 +449,7 @@ export function HeroBanner({ isAuthenticated = false }: HeroBannerProps) {
               backgroundImage: `linear-gradient(135deg, ${INDIGO}, ${PURPLE})`,
             }}
           >
-            SQUADUP
+            DROP.ing
           </span>
         </motion.h1>
 

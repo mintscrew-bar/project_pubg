@@ -144,7 +144,7 @@ function TopBar({
       ))}
       <div className="order-2 text-center">
         <p className="text-[18px] font-black tracking-[0.3em] text-white/55">
-          {title ? title : "SQUADUP · DRAFT"}
+          {title ? title : "DROP.ing · DRAFT"}
         </p>
         <p className="mt-1 text-[34px] font-black leading-none tracking-[0.12em] text-white">
           {phaseLabel}

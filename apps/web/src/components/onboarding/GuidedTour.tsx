@@ -276,7 +276,7 @@ export function GuidedTour({
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <p className="mb-1 text-xs font-bold text-accent-primary">
-              {step.eyebrow ?? "SQUADUP 사용 가이드"} · {stepIndex + 1}/
+              {step.eyebrow ?? "DROP.ing 사용 가이드"} · {stepIndex + 1}/
               {steps.length}
             </p>
             <h2 className="text-lg font-bold text-text-primary">

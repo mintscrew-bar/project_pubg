@@ -171,7 +171,7 @@ export function OnboardingGuideModal() {
                     Discord 음성 진행
                   </h3>
                   <p className="mb-3 text-xs leading-relaxed text-text-secondary">
-                    내전 공지와 팀 음성 채널 이동은 SQUADUP Discord에서
+                    내전 공지와 팀 음성 채널 이동은 DROP.ing Discord에서
                     진행됩니다.
                   </p>
                   <Button

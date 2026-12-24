@@ -34,8 +34,8 @@ export async function generateMetadata({
   return {
     title:
       game === "PUBG"
-        ? "빠른 시작 가이드 (배그) — SQUADUP"
-        : "빠른 시작 가이드 — SQUADUP",
+        ? "빠른 시작 가이드 (배그) — DROP.ing"
+        : "빠른 시작 가이드 — DROP.ing",
     description:
       "내전 방 생성부터 참가 확인, 준비 완료, 시작까지 필요한 순서를 안내합니다.",
     alternates: { canonical: guideUrl("/guide/start", game) },

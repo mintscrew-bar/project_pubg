@@ -128,7 +128,7 @@ function LoginPageContent() {
           </div>
           <h1 className="text-3xl md:text-4xl font-bold mb-2">
             <span className="text-text-primary">Project</span>{" "}
-            <span className="text-accent-primary">SQUADUP</span>
+            <span className="text-accent-primary">DROP.ing</span>
           </h1>
           <p className="text-text-secondary">
             롤과 배그 내전 운영 플랫폼에 오신 것을 환영합니다
@@ -142,7 +142,7 @@ function LoginPageContent() {
                 로그인
               </h2>
               <p className="text-text-secondary text-sm">
-                SQUADUP은 Discord 계정으로만 로그인합니다. 별도 회원가입은
+                DROP.ing은 Discord 계정으로만 로그인합니다. 별도 회원가입은
                 없습니다.
               </p>
             </div>

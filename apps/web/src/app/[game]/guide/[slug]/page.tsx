@@ -64,7 +64,7 @@ export default async function GuideArticlePage({
 
         <header className="mt-7 pb-8">
           <p className="text-sm font-semibold text-accent-primary">
-            SQUADUP 운영 문서
+            DROP.ing 운영 문서
           </p>
           <h1 className="mt-3 text-3xl font-black leading-tight text-text-primary md:text-5xl">
             {article.title}
@@ -73,7 +73,7 @@ export default async function GuideArticlePage({
             {article.intro}
           </p>
           <div className="mt-6 flex flex-wrap gap-4 text-sm text-text-tertiary">
-            <span>작성 SQUADUP 운영팀</span>
+            <span>작성 DROP.ing 운영팀</span>
             <span className="inline-flex items-center gap-1.5">
               <CalendarDays className="h-4 w-4" /> 업데이트 {article.updatedAt}
             </span>

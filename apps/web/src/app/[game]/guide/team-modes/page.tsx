@@ -33,8 +33,8 @@ export async function generateMetadata({
   return {
     title:
       game === "PUBG"
-        ? "팀 구성 모드 가이드 (배그) — SQUADUP"
-        : "팀 구성 모드 가이드 — SQUADUP",
+        ? "팀 구성 모드 가이드 (배그) — DROP.ing"
+        : "팀 구성 모드 가이드 — DROP.ing",
     description:
       "경매, 스네이크, 자동 밸런스, 자유 팀 선택의 차이와 진행 방법을 비교합니다.",
     alternates: { canonical: guideUrl("/guide/team-modes", game) },

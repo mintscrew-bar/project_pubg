@@ -101,14 +101,14 @@ const mockRps = (key: string): BroadcastRpsLive => {
  * 실제 씬 컴포넌트를 목 스냅샷으로 렌더한다. 배포/OBS와 무관한 개발 편의 페이지.
  */
 
-// 미리보기 클랜 강조색 — SQUADUP 배그 노랑
+// 미리보기 클랜 강조색 — DROP.ing 배그 노랑
 const ACCENT = "#F2A900";
 
 const THEME = {
   accentColor: ACCENT,
   logo: null as string | null,
   banner: null as string | null,
-  clanName: "스쿼드업 클랜",
+  clanName: "DROP.ing 클랜",
   clanTag: "SQ",
 };
 
@@ -288,7 +288,7 @@ const WAITING_PARTICIPANTS = Array.from({ length: 30 }).map((_, index) => {
 const common = (status: string) => ({
   room: {
     id: "room1",
-    name: "제1회 스쿼드업 내전 리그",
+    name: "제1회 DROP.ing 내전 리그",
     status,
     teamMode: status === "DRAFT" ? "AUCTION" : "SNAKE_DRAFT",
     participantCount: 10,
@@ -1390,7 +1390,7 @@ export const PREVIEW_TRANSITIONS: Record<
   idle: {
     label: "STANDBY",
     subLabel: "방송 대기",
-    eyebrow: "SQUADUP LIVE",
+    eyebrow: "DROP.ing LIVE",
     tone: "phase",
   },
 };

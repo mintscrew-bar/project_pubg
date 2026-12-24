@@ -121,7 +121,7 @@ export function Header() {
       {/* Left: Logo + Mobile Menu */}
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <MobileMenu />
-        <Link href="/" className="flex items-center" aria-label="SQUADUP 홈">
+        <Link href="/" className="flex items-center" aria-label="DROP.ing 홈">
           <Logo className="h-8 w-auto" textClassName="hidden sm:inline" />
         </Link>
         <GameSwitcher className="hidden sm:flex" />

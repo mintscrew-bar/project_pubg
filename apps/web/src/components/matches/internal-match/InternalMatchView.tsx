@@ -144,7 +144,7 @@ function UnlinkedBadge({ participant }: { participant: MatchParticipant }) {
   return (
     <span
       className="px-1 py-0.5 rounded bg-bg-tertiary text-text-tertiary text-[9px] font-medium flex-shrink-0"
-      title={`${participant.riotIdSnapshot ?? "Riot 계정"} — SQUADUP 계정에 아직 연결되지 않음. 이 Riot 계정을 등록하면 전적에 잡힙니다.`}
+      title={`${participant.riotIdSnapshot ?? "Riot 계정"} — DROP.ing 계정에 아직 연결되지 않음. 이 Riot 계정을 등록하면 전적에 잡힙니다.`}
     >
       미연동
     </span>

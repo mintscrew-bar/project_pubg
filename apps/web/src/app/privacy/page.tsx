@@ -5,7 +5,7 @@ import { absoluteUrl } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "개인정보처리방침",
   description:
-    "SQUADUP이 수집하는 개인정보 항목, 이용 목적, 보유 기간, 외부 서비스 연동, 이용자 권리와 문의 방법을 안내합니다.",
+    "DROP.ing이 수집하는 개인정보 항목, 이용 목적, 보유 기간, 외부 서비스 연동, 이용자 권리와 문의 방법을 안내합니다.",
   alternates: {
     canonical: absoluteUrl("/privacy"),
   },
@@ -20,7 +20,7 @@ export default function PrivacyPage() {
       </p>
 
       <Section title="1. 수집하는 개인정보 항목">
-        <p>SQUADUP(이하 &quot;서비스&quot;)는 다음의 개인정보를 수집합니다.</p>
+        <p>DROP.ing(이하 &quot;서비스&quot;)는 다음의 개인정보를 수집합니다.</p>
         <Table
           headers={["구분", "항목", "수집 방법"]}
           rows={[

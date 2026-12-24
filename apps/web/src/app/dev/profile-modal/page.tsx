@@ -26,7 +26,7 @@ const MOCK_PROFILE = {
   username: "mintscrew",
   createdAt: "2025-11-12T12:00:00Z",
   avatar: null as string | null,
-  clan: { tag: "NXS", name: "SQUADUP 공식" },
+  clan: { tag: "NXS", name: "DROP.ing 공식" },
   riot: {
     gameName: "진혁",
     tagLine: "진혁",

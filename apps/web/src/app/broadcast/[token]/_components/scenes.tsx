@@ -29,7 +29,7 @@ import {
  * 공통 언어: 검정 기반, 얇은 라인, 큰 숫자, 팀 컬러 포인트.
  */
 
-// SQUADUP 기본 강조색 — 배그 노랑 (look.tsx 와 같은 값)
+// DROP.ing 기본 강조색 — 배그 노랑 (look.tsx 와 같은 값)
 const DEFAULT_ACCENT = "#F2A900";
 
 const broadcastBgCss = `
@@ -415,7 +415,7 @@ export function IdleScene({ snapshot }: { snapshot: any }) {
   const accent = accentOf(snapshot);
   const theme = snapshot?.theme;
   const { settings, logo, mark } = useBroadcastLook();
-  const title = theme?.clanName || snapshot?.streamer?.name || "SQUADUP";
+  const title = theme?.clanName || snapshot?.streamer?.name || "DROP.ing";
 
   return (
     <StageFrame accent={accent}>
@@ -438,7 +438,7 @@ export function IdleScene({ snapshot }: { snapshot: any }) {
               </div>
             )}
             <div>
-              <HudLabel color={accent}>SQUADUP LIVE</HudLabel>
+              <HudLabel color={accent}>DROP.ing LIVE</HudLabel>
               <p className="mt-2 text-2xl font-black text-white/72">{title}</p>
             </div>
           </div>
@@ -467,7 +467,7 @@ export function BreakScene({ snapshot }: { snapshot: any }) {
   const accent = accentOf(snapshot);
   const theme = snapshot?.theme;
   const { settings, logo, mark } = useBroadcastLook();
-  const title = theme?.clanName || snapshot?.room?.name || "SQUADUP";
+  const title = theme?.clanName || snapshot?.room?.name || "DROP.ing";
 
   return (
     <StageFrame accent={accent}>
@@ -611,7 +611,7 @@ export function WaitingScene({ snapshot }: { snapshot: any }) {
               {room.name ?? "내전 대기 중"}
             </h1>
             <p className="mt-8 text-2xl font-black uppercase tracking-[0.32em] text-white/38">
-              SQUADUP Custom Match
+              DROP.ing Custom Match
             </p>
           </div>
 

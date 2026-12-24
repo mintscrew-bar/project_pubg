@@ -49,7 +49,7 @@ export function NexusMatchHistoryList({ userId }: { userId: string }) {
     <div className="min-w-0 self-start rounded-xl border border-bg-tertiary bg-bg-secondary p-3 sm:p-6">
       <h2 className="mb-4 flex items-center gap-2 text-xl font-bold text-text-primary">
         <Trophy className="h-5 w-5 text-accent-primary" />
-        스쿼드업 내전 기록
+        DROP.ing 내전 기록
       </h2>
 
       {history.isLoading ? (

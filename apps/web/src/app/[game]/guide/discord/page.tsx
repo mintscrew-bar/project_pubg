@@ -32,8 +32,8 @@ export async function generateMetadata({
   return {
     title:
       game === "PUBG"
-        ? "Discord 연동 가이드 (배그) — SQUADUP"
-        : "Discord 연동 가이드 — SQUADUP",
+        ? "Discord 연동 가이드 (배그) — DROP.ing"
+        : "Discord 연동 가이드 — DROP.ing",
     description:
       "SQUADUP Discord 봇 추가, 서버 승인, 음성 채널 이동과 주요 명령어를 안내합니다.",
     alternates: { canonical: guideUrl("/guide/discord", game) },
@@ -43,7 +43,7 @@ export async function generateMetadata({
 /** 모든 멤버가 쓰는 명령어 — 봇 등록(discord-bot.service registerCommands)과 맞춘다 */
 const commands = [
   ["/nexus help", "사용 가능한 명령어 보기"],
-  ["/nexus link", "SQUADUP 계정 연결"],
+  ["/nexus link", "DROP.ing 계정 연결"],
   ["/nexus verify", "서버 기본 역할 받기 (채널 접근 열기)"],
   ["/nexus profile [@유저]", "연결된 프로필 확인"],
   ["/nexus rooms", "참가 가능한 방 목록 · 바로 참가 버튼"],
@@ -111,7 +111,7 @@ function LolDiscordGuidePage() {
       <GuideSection title="서버 연결하기">
         <ol className="grid gap-3 lg:grid-cols-3">
           <GuideStep number={1} title="봇 추가">
-            SQUADUP 설정에서 Discord 봇을 내 서버에 추가합니다.
+            DROP.ing 설정에서 Discord 봇을 내 서버에 추가합니다.
           </GuideStep>
           <GuideStep number={2} title="서버 승인">
             관리자가 연동을 승인하고, 봇에 채널 보기·메시지·음성 이동 권한이
@@ -158,7 +158,7 @@ function LolDiscordGuidePage() {
           <InfoCard
             icon={ArrowRightLeft}
             title="이동이 안 될 때"
-            description="참가자가 대기실에 있는지, Discord 계정이 SQUADUP 계정과 연결됐는지, 봇에 멤버 이동 권한이 있는지 순서대로 확인합니다."
+            description="참가자가 대기실에 있는지, Discord 계정이 DROP.ing 계정과 연결됐는지, 봇에 멤버 이동 권한이 있는지 순서대로 확인합니다."
           />
         </div>
       </GuideSection>
@@ -226,7 +226,7 @@ function LolDiscordGuidePage() {
           <InfoCard
             icon={Shield}
             title="/nexus linkclan"
-            description="이 Discord 서버를 내 SQUADUP 클랜과 연결합니다."
+            description="이 Discord 서버를 내 DROP.ing 클랜과 연결합니다."
           />
         </div>
       </GuideSection>
