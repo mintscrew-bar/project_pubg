@@ -14,6 +14,7 @@ import {
   type PubgPointRule,
   type ScrimLeaderboardRow,
 } from "@nexus/types";
+import { Avatar } from "@/components/ui/Avatar";
 import { SERIES_COLORS } from "./ScrimProgressChart";
 
 /**
@@ -54,6 +55,8 @@ export type KillMatchPlayer = {
   playerId: string;
   playerName: string;
   userId: string | null;
+  /** 사이트 프로필 사진 — 유저를 못 찾은 기록은 없다 */
+  avatar?: string | null;
   kills: number;
   assists: number;
   damage: number;
@@ -97,7 +100,12 @@ export type KillMatchRoomTeam = {
   members?: {
     id: string;
     userId?: string;
-    user?: { id?: string; username?: string; nickname?: string };
+    user?: {
+      id?: string;
+      username?: string;
+      nickname?: string;
+      avatar?: string | null;
+    };
   }[];
 };
 
@@ -109,6 +117,7 @@ export type TeamMemberEntry<P extends KillMatchPlayer = KillMatchPlayer> = {
   userId: string | null;
   /** 경기 당시 배그 닉네임 */
   pubgName?: string;
+  avatar?: string | null;
   player: P | null;
 };
 
@@ -139,6 +148,7 @@ export function mergeTeamMembers<P extends KillMatchPlayer>(
         player?.playerName ??
         "참가자",
       pubgName: player?.playerName,
+      avatar: member.user?.avatar ?? player?.avatar ?? null,
       player,
     };
   });
@@ -148,6 +158,7 @@ export function mergeTeamMembers<P extends KillMatchPlayer>(
       userId: record.userId,
       name: record.playerName,
       pubgName: undefined,
+      avatar: record.avatar ?? null,
       player: record,
     });
   }
@@ -446,15 +457,18 @@ function Slide({
   note,
   children,
   className = "",
+  fit = false,
 }: {
   title: string;
   note?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** 내용 높이만큼만 — 화면 높이에 맞춰 늘리면 줄 사이가 벌어져 어색한 장에 쓴다 */
+  fit?: boolean;
 }) {
   return (
     <div
-      className={`flex flex-col rounded-xl border border-bg-tertiary bg-bg-secondary p-3 sm:p-4 ${SLIDE_HEIGHT} ${className}`}
+      className={`flex flex-col rounded-xl border border-bg-tertiary bg-bg-secondary p-3 sm:p-4 ${fit ? "" : SLIDE_HEIGHT} ${className}`}
     >
       <div className="mb-3 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
         <h3 className="text-base font-extrabold text-text-primary">{title}</h3>
@@ -516,6 +530,7 @@ function CoopStatusSlide({
 
   return (
     <Slide
+      fit
       title={target ? `벽킬내기 · 목표 ${target}점` : "벽킬내기"}
       note={`모든 스쿼드 점수를 합칩니다${
         scrim.pointRule.top10SurvivorNoDeathPenalty
@@ -630,7 +645,7 @@ function CoopStatusSlide({
         팀이 하나여도 칸 하나 너비만 쓴다.
       */}
       <div className="flex flex-1 flex-col">
-        <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {views.map((view) => {
             return (
               <div
@@ -706,7 +721,7 @@ function StatusSlide({
   );
 
   return (
-    <Slide title={target ? `목표 ${target}점 레이스` : "팀 순위"}>
+    <Slide fit title={target ? `목표 ${target}점 레이스` : "팀 순위"}>
       {/* 맨 위: 지금 1위(또는 목표 달성 팀)와 남은 시간 */}
       <div className="m-keep-border mb-4 flex flex-col gap-3 rounded-lg border border-accent-primary/30 bg-accent-primary/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="min-w-0">
@@ -822,7 +837,7 @@ function StatusSlide({
         팀 칸 — 순위·점수와 팀원별 기록을 한 칸에. 예전에는 팀마다 긴 막대 줄과
         「팀원 기록」 장이 따로 있어 네 팀이면 한 화면에 안 들어왔다.
       */}
-      <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {views.map((view) => {
           const total = view.row.totalPoints;
           const isLead =
@@ -963,8 +978,8 @@ function useMemberEntries(
 }
 
 /**
- * 한 팀의 팀원 줄 — 이름, 킬/사망/어시스트, 딜량, 개인 점수.
- * 넓은 화면에서는 팀 칸의 남는 높이에 고르게 편다.
+ * 한 팀의 팀원 줄 — 프로필 사진, 이름·배그 닉네임, 킬/사망/어시스트, 딜량, 개인 점수.
+ * 줄 높이는 고정 — 화면 높이에 맞춰 펴면 큰 모니터에서 줄 사이가 벌어졌다.
  */
 function TeamMemberRows({
   view,
@@ -976,23 +991,30 @@ function TeamMemberRows({
   const entries = members.of(view.teamId);
   if (entries.length === 0) return null;
   return (
-    <ul className="mt-2 flex flex-1 flex-col justify-evenly gap-1.5 border-t border-white/5 pt-2">
+    <ul className="mt-2.5 space-y-1">
       {entries.map((entry) => {
         const player = entry.player;
         const penalty = members.penaltyOf(entry.userId);
         return (
           <li
             key={entry.key}
-            className="grid grid-cols-[1fr_auto_3.25rem_2rem] items-center gap-2 text-sm"
+            className="grid grid-cols-[auto_1fr_auto_3.25rem_2rem] items-center gap-2 rounded bg-black/25 px-2 py-1.5 text-sm"
           >
-            <span className="min-w-0 truncate text-text-secondary">
-              {entry.name}
-              {/* 사람별 감점 — 기본값과 다른 사람만 이름 옆에 작게 */}
-              {penalty !== null && penalty !== members.basePenalty && (
-                <span className="ml-1.5 text-[11px] text-text-tertiary">
-                  데스 −{Math.abs(penalty)}
-                </span>
-              )}
+            <Avatar src={entry.avatar} alt={entry.name} size="sm" />
+            <span className="min-w-0">
+              <span className="block truncate font-bold text-text-primary">
+                {entry.name}
+                {/* 사람별 감점 — 기본값과 다른 사람만 이름 옆에 작게 */}
+                {penalty !== null && penalty !== members.basePenalty && (
+                  <span className="ml-1.5 text-[11px] font-normal text-text-tertiary">
+                    데스 −{Math.abs(penalty)}
+                  </span>
+                )}
+              </span>
+              {/* 배그 닉네임 — 기록이 들어온 뒤에만 안다 */}
+              <span className="block truncate text-[11px] leading-tight text-text-tertiary">
+                {entry.pubgName ?? "기록 대기"}
+              </span>
             </span>
             <span
               className="whitespace-nowrap tabular-nums text-text-tertiary"
