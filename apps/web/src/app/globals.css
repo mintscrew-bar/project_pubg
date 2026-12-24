@@ -128,32 +128,30 @@
   }
 
   .game-pubg {
-    /* 무채색 베이스 — R=G=B 라 색 기울기가 없다.
-       이전에는 G 가 R·B 보다 높아(#141612) 국방색으로 읽혔다. */
-    --color-bg-primary: 11 11 11; /* #0B0B0B */
-    --color-bg-secondary: 20 20 20; /* #141414 */
-    --color-bg-tertiary: 31 31 31; /* #1F1F1F */
-    --color-bg-elevated: 42 42 42; /* #2A2A2A */
+    /* DROP.ing 로고 색에 맞춘다(2026-12-24) — 로고 바탕의 남색 기운 도는 어두운 면
+       위에 로고 그라디언트(빨강 #F2474F → 주황 #F58B4C)의 주황 쪽을 포인트로. */
+    --color-bg-primary: 19 20 28; /* #13141C 로고 바탕 */
+    --color-bg-secondary: 27 28 39; /* #1B1C27 */
+    --color-bg-tertiary: 37 39 53; /* #252735 */
+    --color-bg-elevated: 49 51 68; /* #313344 */
 
-    --color-text-primary: 237 237 237; /* #EDEDED */
-    --color-text-secondary: 180 180 180; /* #B4B4B4 */
-    --color-text-tertiary: 154 154 154; /* #9A9A9A */
-    /* 가장 밝은 면(bg-elevated)에서도 4.5:1 을 지키는 하한.
-       #909090 은 4.496 으로 아슬아슬하게 걸쳐서 한 단계 올렸다. */
-    --color-text-muted: 148 148 148; /* #949494 — bg-elevated 4.73:1 */
+    --color-text-primary: 238 238 242; /* #EEEEF2 */
+    --color-text-secondary: 184 185 196; /* #B8B9C4 */
+    --color-text-tertiary: 160 161 174; /* #A0A1AE */
+    /* 가장 밝은 면(bg-elevated)에서도 4.5:1 을 지키는 하한 */
+    --color-text-muted: 160 161 174; /* #A0A1AE — bg-elevated 4.9:1 */
 
-    /* 노랑은 포인트 하나다. accent 면 위 글자를 검정으로 돌려서
-       배그 노랑을 그대로 쓴다 — 흰 글자로는 2.01:1 이라 못 쓴다. */
-    --color-accent-primary: 242 169 0; /* #F2A900 검은 글자 9.80:1 */
-    --color-accent-hover: 255 185 43; /* #FFB92B */
-    --color-accent-active: 209 143 0; /* #D18F00 */
-    --color-accent-on: 11 11 11; /* 노랑 위에는 배경색 검정을 얹는다 */
-    --color-accent-gold: 255 209 102; /* #FFD166 배지·하이라이트용 밝은 노랑 */
+    /* 포인트는 그라디언트의 주황 끝. 빨강 끝(#F2474F)을 쓰면 위험색(danger)과
+       구분이 안 된다. 주황 위 글자는 어두운 바탕색을 얹는다(7.9:1). */
+    --color-accent-primary: 245 139 76; /* #F58B4C */
+    --color-accent-hover: 249 162 108; /* #F9A26C */
+    --color-accent-active: 221 115 56; /* #DD7338 */
+    --color-accent-on: 19 20 28; /* 주황 위에는 바탕색을 얹는다 */
+    --color-accent-gold: 251 186 140; /* #FBBA8C 배지·하이라이트용 밝은 주황 */
 
-    /* 그라디언트 끝색과 info 도 무채색으로 내린다. 보라·시안이 남으면
-       "흑백 + 노랑 하나" 라는 규칙이 그 자리에서만 깨진다. */
-    --color-accent-purple: 122 122 122;
-    --color-accent-info: 154 154 154;
+    /* 그라디언트 끝색은 로고의 빨강, info 는 무채색 */
+    --color-accent-purple: 242 71 79; /* #F2474F 로고 빨강 */
+    --color-accent-info: 160 161 174;
 
     /* 형태. 배그는 각지고 딱 떨어지는 쪽이다 — 색을 빼고 봐도 롤과
        구분되게 하는 게 이 토큰의 목적이다. 0 이 아니라 2px 인 이유는
