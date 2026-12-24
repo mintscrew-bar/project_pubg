@@ -463,12 +463,15 @@ function Slide({
   note?: ReactNode;
   children: ReactNode;
   className?: string;
-  /** 내용 높이만큼만 — 화면 높이에 맞춰 늘리면 줄 사이가 벌어져 어색한 장에 쓴다 */
+  /** 현황 장 — 바깥 상자·제목 없이 내용 높이만큼만 */
   fit?: boolean;
 }) {
+  // 현황 — 바깥 상자와 제목 줄을 두지 않는다. 상자 안에 상자가 세 겹으로 쌓여 답답했다
+  if (fit)
+    return <div className={`flex flex-col ${className}`}>{children}</div>;
   return (
     <div
-      className={`flex flex-col rounded-xl border border-bg-tertiary bg-bg-secondary p-3 sm:p-4 ${fit ? "" : SLIDE_HEIGHT} ${className}`}
+      className={`flex flex-col rounded-xl border border-bg-tertiary bg-bg-secondary p-3 sm:p-4 ${SLIDE_HEIGHT} ${className}`}
     >
       <div className="mb-3 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
         <h3 className="text-base font-extrabold text-text-primary">{title}</h3>
@@ -539,14 +542,15 @@ function CoopStatusSlide({
       }`}
     >
       <div
-        className={`m-keep-border mb-4 rounded-lg border p-4 sm:p-5 ${
+        className={`m-keep-border mb-3 rounded-xl border px-4 py-5 sm:py-6 ${
           coop.outcome === "FAIL"
             ? "border-accent-danger/40 bg-accent-danger/[0.08]"
             : "border-accent-primary/30 bg-accent-primary/[0.07]"
         }`}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
+        {/* 점수와 시간이 이 화면의 주인공 — 양 끝에 떨어뜨리지 않고 가운데에 나란히 */}
+        <div className="mx-auto grid max-w-2xl grid-cols-2 items-center divide-x divide-white/10 text-center">
+          <div className="min-w-0 px-3">
             <p
               className={`text-xs font-extrabold ${
                 coop.outcome === "FAIL"
@@ -557,27 +561,25 @@ function CoopStatusSlide({
               {headline}
             </p>
             <p className="mt-1 whitespace-nowrap font-black tabular-nums text-text-primary">
-              <span className="text-4xl sm:text-5xl">{coop.totalPoints}</span>
+              <span className="text-4xl sm:text-6xl">{coop.totalPoints}</span>
               {target !== null && (
-                <span className="ml-1 text-xl text-text-tertiary">
+                <span className="ml-1 text-base text-text-tertiary sm:text-xl">
                   / {target}점
                 </span>
               )}
             </p>
-            <p className="mt-1 break-keep text-xs text-text-secondary sm:text-sm">
+            <p className="mt-1 break-keep text-xs text-text-tertiary">
               {coop.totalKills}킬 · {coop.totalDeaths}사망
-              {coop.reachedAt &&
-                ` · ${clockTime(coop.reachedAt)}에 끝난 매치에서 목표 돌파`}
-              {provisional && " · 수기 점수 포함(PUBG 확인 전)"}
+              {provisional && " · 수기 포함"}
             </p>
           </div>
-          <div className="flex flex-none items-baseline gap-3 rounded-md bg-black/30 px-4 py-2.5 sm:block sm:text-right">
+          <div className="min-w-0 px-3">
             {done ? (
               <>
                 <p className="whitespace-nowrap text-xs text-text-tertiary">
                   상태
                 </p>
-                <p className="text-2xl font-black text-text-primary">
+                <p className="mt-1 text-3xl font-black text-text-primary sm:text-5xl">
                   집계 확정
                 </p>
               </>
@@ -586,10 +588,10 @@ function CoopStatusSlide({
                 <p className="whitespace-nowrap text-xs text-text-tertiary">
                   남은 시간
                 </p>
-                <p className="text-3xl font-black tabular-nums text-text-primary sm:text-4xl">
+                <p className="mt-1 text-4xl font-black tabular-nums text-text-primary sm:text-6xl">
                   {formatRemaining(cutoffMs! - now)}
                 </p>
-                <p className="text-xs text-text-tertiary">
+                <p className="mt-1 text-xs text-text-tertiary">
                   {clockTime(scrim.cutoffAt!)} 전에 시작한 매치까지
                 </p>
               </>
@@ -598,7 +600,7 @@ function CoopStatusSlide({
                 <p className="whitespace-nowrap text-xs text-text-tertiary">
                   최종 집계 · 자동 확정까지
                 </p>
-                <p className="text-3xl font-black tabular-nums text-text-primary sm:text-4xl">
+                <p className="mt-1 text-4xl font-black tabular-nums text-text-primary sm:text-6xl">
                   {formatRemaining(
                     Math.max(0, Date.parse(scrim.finish.finalizeAt) - now),
                   )}
@@ -612,7 +614,7 @@ function CoopStatusSlide({
                 <p className="whitespace-nowrap text-xs text-text-tertiary">
                   마감
                 </p>
-                <p className="text-2xl font-black text-text-primary sm:text-3xl">
+                <p className="mt-1 text-3xl font-black text-text-primary sm:text-5xl">
                   {scrim.cutoffAt ? clockTime(scrim.cutoffAt) : "-"}
                 </p>
               </>
@@ -621,7 +623,7 @@ function CoopStatusSlide({
         </div>
         {target !== null && (
           <div
-            className="mt-4 h-3 overflow-hidden rounded-full bg-black/30"
+            className="mx-auto mt-5 h-2 max-w-2xl overflow-hidden rounded-full bg-black/30"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={target}
@@ -650,7 +652,7 @@ function CoopStatusSlide({
             return (
               <div
                 key={view.key}
-                className="flex min-w-0 flex-col rounded-lg bg-bg-tertiary/40 px-3 py-2.5"
+                className="flex min-w-0 flex-col rounded-xl bg-bg-secondary px-3 pb-1 pt-3"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <TeamChip view={view} />
@@ -723,113 +725,117 @@ function StatusSlide({
   return (
     <Slide fit title={target ? `목표 ${target}점 레이스` : "팀 순위"}>
       {/* 맨 위: 지금 1위(또는 목표 달성 팀)와 남은 시간 */}
-      <div className="m-keep-border mb-4 flex flex-col gap-3 rounded-lg border border-accent-primary/30 bg-accent-primary/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="min-w-0">
-          {scrim.targetWinner ? (
-            <>
-              <p className="text-xs font-extrabold text-accent-primary">
-                {done ? "최종 우승 · " : ""}목표 {target}점 먼저 달성
-              </p>
-              <LeadName
-                view={views.find(
-                  (view) => view.teamId === scrim.targetWinner!.teamId,
-                )}
-                fallback={scrim.targetWinner.teamName}
-              />
-              <p className="mt-1 break-keep text-xs text-text-secondary sm:text-sm">
-                {clockTime(scrim.targetWinner.reachedAt)}에 끝난 매치에서 목표
-                돌파 · 이후 시작한 매치는 점수 제외
-                {!done &&
-                  " · 그 전에 시작한 매치가 남았으면 반영을 기다린 뒤 확정"}
-              </p>
-            </>
-          ) : lead ? (
-            <>
-              <p className="text-xs font-extrabold text-text-secondary">
-                {done ? "최종 우승" : "지금 1위"}
-              </p>
-              <LeadName view={lead} />
-              <p className="mt-1 break-keep text-xs text-text-secondary sm:text-sm">
-                {[
-                  target !== null && !lead.reached
-                    ? targetGapText(target, lead.row.totalPoints)
-                    : null,
-                  `${lead.matches.length}매치`,
-                  `${lead.row.totalKills}킬 ${lead.row.totalDeaths}사망`,
-                  second
-                    ? `2위와 ${lead.row.totalPoints - second.row.totalPoints}점 차`
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-xs font-extrabold text-text-secondary">
-                지금 1위
-              </p>
-              <p className="mt-1 text-xl font-black text-text-primary">
-                아직 기록된 매치가 없습니다
-              </p>
-              <p className="mt-1 text-xs text-text-secondary sm:text-sm">
-                4명이 같은 스쿼드로 플레이한 매치를 1분마다 자동으로 가져옵니다.
-                PUBG 반영에 10~15분 걸립니다.
-              </p>
-            </>
-          )}
-        </div>
-        <div className="flex flex-none items-baseline gap-3 rounded-md bg-black/30 px-4 py-2.5 sm:block sm:text-right">
-          {done ? (
-            <>
-              <p className="whitespace-nowrap text-xs text-text-tertiary">
-                상태
-              </p>
-              <p className="text-2xl font-black text-text-primary">집계 확정</p>
-            </>
-          ) : running && !scrim.targetWinner ? (
-            <>
-              <p className="whitespace-nowrap text-xs text-text-tertiary">
-                {winRule === "TARGET" ? "최대 남은 시간" : "남은 시간"}
-              </p>
-              <p className="text-3xl font-black tabular-nums text-text-primary sm:text-4xl">
-                {formatRemaining(cutoffMs! - now)}
-              </p>
-              <p className="text-xs text-text-tertiary">
-                {clockTime(scrim.cutoffAt!)} 전에 시작한 매치까지
-              </p>
-            </>
-          ) : scrim.finish ? (
-            // 제한시간 뒤 — 마지막 판이 PUBG 에 올라올 때까지 받고 자동 확정한다
-            <>
-              <p className="whitespace-nowrap text-xs text-text-tertiary">
-                최종 집계 · 자동 확정까지
-              </p>
-              <p className="text-3xl font-black tabular-nums text-text-primary sm:text-4xl">
-                {formatRemaining(
-                  Math.max(0, Date.parse(scrim.finish.finalizeAt) - now),
-                )}
-              </p>
-              <p className="whitespace-nowrap text-xs text-text-tertiary">
-                {clockTime(scrim.finish.finalizeAt)} 확정 · 팀장 끝남{" "}
-                {scrim.finish.finishedTeamIds.length}/{views.length}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="whitespace-nowrap text-xs text-text-tertiary">
-                마감
-              </p>
-              <p className="text-2xl font-black text-text-primary sm:text-3xl">
-                {scrim.cutoffAt ? clockTime(scrim.cutoffAt) : "-"}
-              </p>
-              <p className="text-xs text-text-tertiary">
-                {scrim.targetWinner
-                  ? "목표 달성으로 일찍 마감"
-                  : "마지막 매치 결과 수집 중"}
-              </p>
-            </>
-          )}
+      <div className="m-keep-border mb-3 rounded-xl border border-accent-primary/30 bg-accent-primary/[0.07] px-4 py-5 sm:py-6">
+        <div className="mx-auto grid max-w-3xl grid-cols-2 items-center divide-x divide-white/10 text-center">
+          <div className="min-w-0 px-3">
+            {scrim.targetWinner ? (
+              <>
+                <p className="text-xs font-extrabold text-accent-primary">
+                  {done ? "최종 우승 · " : ""}목표 {target}점 먼저 달성
+                </p>
+                <LeadName
+                  view={views.find(
+                    (view) => view.teamId === scrim.targetWinner!.teamId,
+                  )}
+                  fallback={scrim.targetWinner.teamName}
+                />
+                <p className="mt-1 break-keep text-xs text-text-secondary sm:text-sm">
+                  {clockTime(scrim.targetWinner.reachedAt)}에 끝난 매치에서 목표
+                  돌파 · 이후 시작한 매치는 점수 제외
+                  {!done &&
+                    " · 그 전에 시작한 매치가 남았으면 반영을 기다린 뒤 확정"}
+                </p>
+              </>
+            ) : lead ? (
+              <>
+                <p className="text-xs font-extrabold text-text-secondary">
+                  {done ? "최종 우승" : "지금 1위"}
+                </p>
+                <LeadName view={lead} />
+                <p className="mt-1 break-keep text-xs text-text-secondary sm:text-sm">
+                  {[
+                    target !== null && !lead.reached
+                      ? targetGapText(target, lead.row.totalPoints)
+                      : null,
+                    `${lead.matches.length}매치`,
+                    `${lead.row.totalKills}킬 ${lead.row.totalDeaths}사망`,
+                    second
+                      ? `2위와 ${lead.row.totalPoints - second.row.totalPoints}점 차`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-xs font-extrabold text-text-secondary">
+                  지금 1위
+                </p>
+                <p className="mt-1 text-xl font-black text-text-primary">
+                  아직 기록된 매치가 없습니다
+                </p>
+                <p className="mt-1 text-xs text-text-secondary sm:text-sm">
+                  4명이 같은 스쿼드로 플레이한 매치를 1분마다 자동으로
+                  가져옵니다. PUBG 반영에 10~15분 걸립니다.
+                </p>
+              </>
+            )}
+          </div>
+          <div className="min-w-0 px-3">
+            {done ? (
+              <>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  상태
+                </p>
+                <p className="mt-1 text-3xl font-black text-text-primary sm:text-5xl">
+                  집계 확정
+                </p>
+              </>
+            ) : running && !scrim.targetWinner ? (
+              <>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  {winRule === "TARGET" ? "최대 남은 시간" : "남은 시간"}
+                </p>
+                <p className="mt-1 text-4xl font-black tabular-nums text-text-primary sm:text-6xl">
+                  {formatRemaining(cutoffMs! - now)}
+                </p>
+                <p className="mt-1 text-xs text-text-tertiary">
+                  {clockTime(scrim.cutoffAt!)} 전에 시작한 매치까지
+                </p>
+              </>
+            ) : scrim.finish ? (
+              // 제한시간 뒤 — 마지막 판이 PUBG 에 올라올 때까지 받고 자동 확정한다
+              <>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  최종 집계 · 자동 확정까지
+                </p>
+                <p className="mt-1 text-4xl font-black tabular-nums text-text-primary sm:text-6xl">
+                  {formatRemaining(
+                    Math.max(0, Date.parse(scrim.finish.finalizeAt) - now),
+                  )}
+                </p>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  {clockTime(scrim.finish.finalizeAt)} 확정 · 팀장 끝남{" "}
+                  {scrim.finish.finishedTeamIds.length}/{views.length}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="whitespace-nowrap text-xs text-text-tertiary">
+                  마감
+                </p>
+                <p className="mt-1 text-3xl font-black text-text-primary sm:text-5xl">
+                  {scrim.cutoffAt ? clockTime(scrim.cutoffAt) : "-"}
+                </p>
+                <p className="text-xs text-text-tertiary">
+                  {scrim.targetWinner
+                    ? "목표 달성으로 일찍 마감"
+                    : "마지막 매치 결과 수집 중"}
+                </p>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -846,8 +852,8 @@ function StatusSlide({
           return (
             <div
               key={view.key}
-              className={`flex min-w-0 flex-col rounded-lg px-3 py-2.5 ${
-                isLead ? "bg-accent-primary/[0.12]" : "bg-bg-tertiary/40"
+              className={`flex min-w-0 flex-col rounded-xl px-3 pb-1 pt-3 ${
+                isLead ? "bg-accent-primary/[0.12]" : "bg-bg-secondary"
               }`}
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -920,7 +926,7 @@ function LeadName({
   fallback?: string;
 }) {
   return (
-    <p className="mt-1 flex min-w-0 items-center text-2xl font-black text-text-primary sm:text-3xl">
+    <p className="mt-1 flex min-w-0 items-center justify-center text-xl font-black text-text-primary sm:text-4xl">
       {view && <TeamChip view={view} size={28} />}
       <span className="truncate">{view?.name ?? fallback}</span>
       {view && (
@@ -991,14 +997,14 @@ function TeamMemberRows({
   const entries = members.of(view.teamId);
   if (entries.length === 0) return null;
   return (
-    <ul className="mt-2.5 space-y-1">
+    <ul className="mt-2 divide-y divide-white/5 border-t border-white/5">
       {entries.map((entry) => {
         const player = entry.player;
         const penalty = members.penaltyOf(entry.userId);
         return (
           <li
             key={entry.key}
-            className="grid grid-cols-[auto_1fr_auto_3.25rem_2rem] items-center gap-2 rounded bg-black/25 px-2 py-1.5 text-sm"
+            className="grid grid-cols-[auto_1fr_auto_3.25rem_2rem] items-center gap-2 py-1.5 text-sm"
           >
             <Avatar src={entry.avatar} alt={entry.name} size="sm" />
             <span className="min-w-0">
