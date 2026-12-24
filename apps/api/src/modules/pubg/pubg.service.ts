@@ -88,7 +88,7 @@ export class PubgService {
    * 보여준다. 소유권은 검증되지 않는다는 사실도 여기서 함께 알린다.
    */
   async lookupPlayer(playerName: string) {
-    const found = await this.pubgApi.lookupPlayer(playerName);
+    const found = await this.lookupIgnoringCase(playerName);
     if (!found) {
       return {
         found: false as const,
@@ -116,13 +116,47 @@ export class PubgService {
   }
 
   /**
+   * 대소문자를 틀리게 적어도 찾아 준다 — 단, 우리가 한 번이라도 본 닉네임에 한해서다.
+   *
+   * PUBG API 의 닉네임 조회는 대소문자를 가리고, 무시하고 찾는 방법을 주지 않는다.
+   * 가능한 표기를 전부 찔러 보는 것은 전역 예산(10 req/분)으로 불가능하다.
+   * 그래서 입력 그대로 먼저 찾고, 없으면 사이트에 남아 있는 표기(등록된 계정,
+   * 내전 결과에 찍힌 닉네임)를 대소문자 무시로 찾아 그 표기로 한 번 더 조회한다.
+   * 처음 보는 닉네임은 여전히 정확히 적어야 한다.
+   */
+  private async lookupIgnoringCase(playerName: string) {
+    const typed = playerName.trim();
+    const exact = await this.pubgApi.lookupPlayer(playerName);
+    if (exact || !typed) return exact;
+
+    const where = { equals: typed, mode: "insensitive" as const };
+    const known =
+      (
+        await this.prisma.pubgAccount.findFirst({
+          where: { playerName: where },
+          select: { playerName: true },
+        })
+      )?.playerName ??
+      (
+        await this.prisma.scrimPlayerResult.findFirst({
+          where: { playerName: where },
+          select: { playerName: true },
+        })
+      )?.playerName;
+
+    // 같은 표기면 방금 못 찾은 그 이름이다. 다시 부르지 않는다.
+    if (!known || known === typed) return null;
+    return this.pubgApi.lookupPlayer(known);
+  }
+
+  /**
    * 계정 등록.
    *
    * 조회에 성공한 계정만 등록한다 — 손으로 적은 식별자를 그대로 받으면
    * 오타든 사칭이든 걸러낼 방법이 전혀 없어진다.
    */
   async registerAccount(userId: string, dto: RegisterPubgAccountDto) {
-    const found = await this.pubgApi.lookupPlayer(dto.playerName);
+    const found = await this.lookupIgnoringCase(dto.playerName);
     if (!found) {
       throw new NotFoundException(
         "해당 닉네임의 PUBG 계정을 찾지 못했습니다. 대소문자까지 정확히 입력해주세요.",

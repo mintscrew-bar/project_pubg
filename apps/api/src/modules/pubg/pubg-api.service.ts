@@ -117,7 +117,10 @@ export class PubgApiService {
     const trimmed = nickname.trim();
     if (!trimmed) return null;
 
-    const cacheKey = `pubg:player:${trimmed.toLowerCase()}`;
+    // PUBG 닉네임 조회는 대소문자를 가린다. 키를 소문자로 뭉치면 대소문자를 틀리게
+    // 넣어 「못 찾음」이 캐시된 뒤, 맞게 고쳐 넣어도 10분 동안 계속 못 찾음이 나온다.
+    // 입력한 표기 그대로를 키로 쓴다.
+    const cacheKey = `pubg:player:${trimmed}`;
     const cached = await this.redis.get(cacheKey);
     // 못 찾음도 캐시한다. 빈 문자열이 그 표시다.
     // `if (cached)` 로 보면 빈 문자열이 거짓이라 못 찾음 캐시가 한 번도 맞지 않는다 —

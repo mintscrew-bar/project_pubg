@@ -34,6 +34,8 @@ describe("PubgService 계정 등록", () => {
       updateMany: jest.fn(),
       delete: jest.fn(),
     },
+    // 대소문자 무시 조회가 내전 결과에 찍힌 닉네임도 본다
+    scrimPlayerResult: { findFirst: jest.fn().mockResolvedValue(null) },
     $transaction: jest.fn(),
   });
 
@@ -46,6 +48,50 @@ describe("PubgService 계정 등록", () => {
   const makeApi = (lookup: PubgPlayerLookup | null) =>
     ({ lookupPlayer: jest.fn().mockResolvedValue(lookup) }) as unknown as
       PubgApiService | any;
+
+  it("대소문자를 틀려도 사이트에 남은 표기로 다시 찾는다", async () => {
+    const prisma = makePrisma();
+    prisma.scrimPlayerResult.findFirst.mockResolvedValue({
+      playerName: "Psycho_AWM",
+    });
+    const api = {
+      lookupPlayer: jest
+        .fn()
+        .mockImplementation(async (name: string) =>
+          name === "Psycho_AWM"
+            ? lookupResult({ playerName: "Psycho_AWM" })
+            : null,
+        ),
+    };
+    const service = new PubgService(
+      prisma as any,
+      api as any,
+      makeHistory(),
+      makeRedis(),
+    );
+
+    const result = await service.lookupPlayer("psycho_awm");
+
+    expect(api.lookupPlayer).toHaveBeenNthCalledWith(1, "psycho_awm");
+    expect(api.lookupPlayer).toHaveBeenNthCalledWith(2, "Psycho_AWM");
+    expect(result.found).toBe(true);
+  });
+
+  it("처음 보는 닉네임은 한 번만 조회하고 못 찾음으로 끝낸다", async () => {
+    const prisma = makePrisma();
+    const api = makeApi(null);
+    const service = new PubgService(
+      prisma as any,
+      api,
+      makeHistory(),
+      makeRedis(),
+    );
+
+    const result = await service.lookupPlayer("nobody");
+
+    expect(api.lookupPlayer).toHaveBeenCalledTimes(1);
+    expect(result.found).toBe(false);
+  });
 
   it("조회로 확정한 계정 ID·샤드를 저장한다 (샤드를 사용자에게 묻지 않는다)", async () => {
     const prisma = makePrisma();
