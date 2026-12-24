@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ScrimProgressChart } from "./_components/ScrimProgressChart";
 import { KillMatchBoard, mergeTeamMembers } from "./_components/KillMatchBoard";
+import { ProvisionalBoard } from "./_components/ProvisionalBoard";
 import { motion } from "framer-motion";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -157,6 +158,11 @@ export default function ScrimPage() {
   const [busy, setBusy] = useState(false);
   const [ending, setEnding] = useState(false);
   const [editingRound, setEditingRound] = useState<number | null>(null);
+  // 매치 기록 표에서 누른 수기 판 — 위 입력창이 받아 고치기로 연다
+  const [provisionalEdit, setProvisionalEdit] = useState<{
+    roundNumber: number;
+    nonce: number;
+  } | null>(null);
   // 자동 수집은 커스텀 매치 판별이 실측되기 전까지 서버에서 꺼둔다.
   const [collectorEnabled, setCollectorEnabled] = useState(false);
   const [ruleOpen, setRuleOpen] = useState(false);
@@ -765,12 +771,16 @@ export default function ScrimPage() {
           isTimed &&
           scrim.status === "IN_PROGRESS" &&
           (myTeamId || isHost) && (
-            <ProvisionalEntry
+            <ProvisionalBoard
               roomId={roomId}
               teams={teams}
               myTeamId={myTeamId}
               isHost={isHost}
+              meId={user?.id}
+              rounds={scrim.rounds}
+              pointRule={scrim.pointRule}
               coop={coopRule}
+              editRequest={provisionalEdit}
               onSaved={load}
             />
           )}
@@ -805,24 +815,17 @@ export default function ScrimPage() {
             canEdit={isHost && scrim.status !== "COMPLETED"}
             onRemoveProvisional={
               scrim.status === "IN_PROGRESS"
-                ? async (teamId, roundNumber) => {
+                ? (teamId, roundNumber) => {
                     if (!isHost && teamId !== myTeamId) {
                       addToast(
-                        "자기 팀 수기 결과만 지울 수 있습니다.",
+                        "자기 팀 수기 결과만 고칠 수 있습니다.",
                         "error",
                       );
                       return;
                     }
-                    if (!window.confirm("이 수기 결과를 지울까요?")) return;
-                    try {
-                      await scrimApi.removeProvisional(roomId, roundNumber);
-                      await load();
-                    } catch (err: any) {
-                      addToast(
-                        err?.response?.data?.message || "지우지 못했습니다.",
-                        "error",
-                      );
-                    }
+                    // 수기 칸을 누르면 위 입력창이 그 판을 채운 채로 열린다(지우기도 거기서)
+                    setProvisionalEdit({ roundNumber, nonce: Date.now() });
+                    window.scrollTo({ top: 0, behavior: "smooth" });
                   }
                 : undefined
             }
@@ -2295,155 +2298,5 @@ function ResultReturnCountdown({
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * 킬내기 수기 결과 입력 — 판이 끝나자마자 순위·킬·사망을 적는다.
- *
- * PUBG 공개 API 는 판이 끝나고 10~15분 뒤에야 기록을 줘서, 그동안 점수가 멈춰
- * 보였다. 적은 값은 「수기 · 확인 대기」로 바로 점수에 오르고, PUBG 기록이 들어오면
- * 그 값으로 바뀐다. 끝까지 확인되지 않은 수기 결과는 확정 때 빠지고, 목표 선착·동점
- * 판정에는 쓰지 않는다(PUBG 기록 시각으로만 가린다).
- */
-function ProvisionalEntry({
-  roomId,
-  teams,
-  myTeamId,
-  isHost,
-  coop = false,
-  onSaved,
-}: {
-  roomId: string;
-  teams: { id: string; name: string }[];
-  myTeamId: string | null;
-  isHost: boolean;
-  /** 벽킬내기 — 수기 점수가 어림값이라는 안내를 붙인다 */
-  coop?: boolean;
-  onSaved: () => Promise<unknown> | void;
-}) {
-  const { addToast } = useToast();
-  const [teamId, setTeamId] = useState(myTeamId ?? teams[0]?.id ?? "");
-  const [placement, setPlacement] = useState("");
-  const [kills, setKills] = useState("");
-  const [deaths, setDeaths] = useState("0");
-  const [saving, setSaving] = useState(false);
-  const valid =
-    /^\d+$/.test(placement) &&
-    Number(placement) >= 1 &&
-    Number(placement) <= 100 &&
-    /^\d+$/.test(kills) &&
-    Number(kills) <= 100;
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!valid) return;
-    setSaving(true);
-    try {
-      await scrimApi.addProvisional(roomId, {
-        // 방장이 다른 팀을 고른 경우만 팀을 보낸다 — 팀원은 서버가 내 팀으로 잡는다
-        ...(isHost && teamId !== myTeamId ? { teamId } : {}),
-        placement: Number(placement),
-        kills: Number(kills),
-        deaths: Number(deaths),
-      });
-      addToast(
-        "수기 결과를 올렸습니다. PUBG 기록이 오면 그 값으로 바뀝니다.",
-        "success",
-      );
-      setPlacement("");
-      setKills("");
-      setDeaths("0");
-      await onSaved();
-    } catch (err: any) {
-      addToast(err?.response?.data?.message || "올리지 못했습니다.", "error");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const field = "input h-10 w-full text-center tabular-nums sm:w-20";
-  return (
-    <form
-      onSubmit={submit}
-      className="m-keep-border flex flex-col gap-3 rounded-lg border border-bg-tertiary bg-bg-secondary p-4 lg:flex-row lg:items-end lg:justify-between"
-    >
-      <div className="min-w-0">
-        <p className="text-sm font-bold text-text-primary">
-          방금 끝난 판 바로 올리기
-        </p>
-        <p className="mt-0.5 break-keep text-xs text-text-tertiary">
-          PUBG 기록은 10~15분 뒤에 들어옵니다. 먼저 적으면 점수에 바로 오르고,
-          기록이 오면 그 값으로 바뀝니다. 확인되지 않은 수기 결과는 확정 때
-          빠집니다.
-        </p>
-        {/* 벽킬내기 수기 점수는 서버가 「치킨 기본 점수 + 킬 − 사망×1」로만 어림한다 */}
-        {coop && (
-          <p className="mt-1 break-keep text-xs text-accent-warning">
-            수기 점수는 어림값이에요. PUBG 기록이 오면 사람별 감점·탑텐
-            면제·사녹 치킨을 반영해 바뀌어요.
-          </p>
-        )}
-      </div>
-      <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-end">
-        {isHost && (
-          <label className="col-span-3 flex flex-col text-xs text-text-secondary sm:col-span-1">
-            팀
-            <select
-              value={teamId}
-              onChange={(e) => setTeamId(e.target.value)}
-              className="input mt-1 h-10 w-full sm:w-40"
-            >
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="flex flex-col text-xs text-text-secondary">
-          순위
-          <input
-            inputMode="numeric"
-            value={placement}
-            onChange={(e) => setPlacement(e.target.value.replace(/\D/g, ""))}
-            placeholder="#"
-            className={`mt-1 ${field}`}
-          />
-        </label>
-        <label className="flex flex-col text-xs text-text-secondary">
-          팀 킬
-          <input
-            inputMode="numeric"
-            value={kills}
-            onChange={(e) => setKills(e.target.value.replace(/\D/g, ""))}
-            placeholder="0"
-            className={`mt-1 ${field}`}
-          />
-        </label>
-        <label className="flex flex-col text-xs text-text-secondary">
-          사망
-          <select
-            value={deaths}
-            onChange={(e) => setDeaths(e.target.value)}
-            className={`mt-1 ${field}`}
-          >
-            {[0, 1, 2, 3, 4].map((n) => (
-              <option key={n} value={n}>
-                {n}명
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button
-          type="submit"
-          disabled={!valid || saving}
-          className="col-span-3 h-10 whitespace-nowrap sm:col-span-1"
-        >
-          올리기
-        </Button>
-      </div>
-    </form>
   );
 }

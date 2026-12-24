@@ -7,12 +7,15 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import {
   CreateScrimDto,
+  ProvisionalDraftPatchDto,
+  ProvisionalDraftTeamDto,
   ProvisionalResultDto,
   SubmitRoundResultDto,
 } from "./dto";
@@ -20,6 +23,7 @@ import { PointRuleDto } from "./dto/create-scrim.dto";
 import { ScrimService } from "./scrim.service";
 import { ScrimGateway } from "./scrim.gateway";
 import { ScrimCollectorService } from "./scrim-collector.service";
+import { KillMatchDraftService } from "./kill-match-draft.service";
 
 @Controller("rooms/:roomId/scrim")
 @UseGuards(JwtAuthGuard)
@@ -28,6 +32,7 @@ export class ScrimController {
     private readonly scrimService: ScrimService,
     private readonly scrimGateway: ScrimGateway,
     private readonly collector: ScrimCollectorService,
+    private readonly draft: KillMatchDraftService,
   ) {}
 
   /** 자동 수집을 쓸 수 있는 상태인지. 화면에서 버튼을 띄울지 판단한다. */
@@ -127,6 +132,78 @@ export class ScrimController {
     );
     this.scrimGateway.broadcastScrimUpdate(roomId, "round-completed", scrim);
     return scrim;
+  }
+
+  // ── 같이 적는 수기 판 ──────────────────────────────────────────────
+  // `provisional/draft` 는 아래 `provisional/:roundNumber` 보다 먼저 선언해야 한다.
+  // 뒤에 두면 DELETE provisional/draft 가 :roundNumber 로 잡혀 400 이 난다.
+
+  /** 작성 중인 판과 올린 사람 표시 — 화면이 처음 열릴 때 */
+  @Get("provisional/draft")
+  getProvisionalDraft(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+  ) {
+    return this.draft.getState(userId, roomId);
+  }
+
+  /** 한 칸 고치기 — 같은 방 사람 화면에 바로 보인다 */
+  @Patch("provisional/draft")
+  async patchProvisionalDraft(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+    @Body() dto: ProvisionalDraftPatchDto,
+  ) {
+    const draft = await this.draft.patch(userId, roomId, dto);
+    this.scrimGateway.broadcastScrimUpdate(roomId, "provisional-draft", {
+      draft,
+    });
+    return draft;
+  }
+
+  /** 작성 중인 판 비우기 */
+  @Delete("provisional/draft")
+  async clearProvisionalDraft(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+    @Query("teamId") teamId?: string,
+  ) {
+    const draft = await this.draft.clear(userId, roomId, teamId || undefined);
+    this.scrimGateway.broadcastScrimUpdate(roomId, "provisional-draft", {
+      draft,
+    });
+    return draft;
+  }
+
+  /** 올리기 — 작성 중인 판을 점수에 올린다(고치는 중이면 그 판을 고쳐 쓴다) */
+  @Post("provisional/draft/submit")
+  async submitProvisionalDraft(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+    @Body() dto: ProvisionalDraftTeamDto,
+  ) {
+    const done = await this.draft.submit(userId, roomId, dto.teamId);
+    const scrim = await this.scrimService.getScrimByRoom(roomId);
+    this.scrimGateway.broadcastScrimUpdate(roomId, "provisional-draft", {
+      draft: done.draft,
+      uploaded: { roundNumber: done.roundNumber, ...done.upload },
+    });
+    this.scrimGateway.broadcastScrimUpdate(roomId, "round-completed", scrim);
+    return scrim;
+  }
+
+  /** 올린 수기 판 다시 열기 — 올렸던 값이 작성 중인 판에 채워진다 */
+  @Post("provisional/:roundNumber/edit")
+  async editProvisional(
+    @CurrentUser("sub") userId: string,
+    @Param("roomId") roomId: string,
+    @Param("roundNumber", ParseIntPipe) roundNumber: number,
+  ) {
+    const draft = await this.draft.startEdit(userId, roomId, roundNumber);
+    this.scrimGateway.broadcastScrimUpdate(roomId, "provisional-draft", {
+      draft,
+    });
+    return draft;
   }
 
   /** 킬내기 수기 결과 — 판이 끝나자마자 팀원(또는 방장)이 적는다 */

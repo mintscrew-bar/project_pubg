@@ -1748,6 +1748,53 @@ export const scrimApi = {
     );
     return response.data;
   },
+  /** 같이 적는 수기 판 — 작성 중인 값과 올린 사람 표시 */
+  getProvisionalDraft: async (roomId: string) => {
+    const response = await apiClient.get(
+      `/rooms/${roomId}/scrim/provisional/draft`,
+    );
+    return response.data;
+  },
+  /** 한 칸 고치기 — 같은 방 사람 화면에 바로 보인다 */
+  patchProvisionalDraft: async (
+    roomId: string,
+    data: {
+      teamId?: string;
+      placement?: number;
+      clearPlacement?: boolean;
+      playerUserId?: string;
+      kills?: number;
+      died?: boolean;
+    },
+  ) => {
+    const response = await apiClient.patch(
+      `/rooms/${roomId}/scrim/provisional/draft`,
+      data,
+    );
+    return response.data;
+  },
+  clearProvisionalDraft: async (roomId: string, teamId?: string) => {
+    const response = await apiClient.delete(
+      `/rooms/${roomId}/scrim/provisional/draft`,
+      { params: teamId ? { teamId } : undefined },
+    );
+    return response.data;
+  },
+  /** 올리기 — 작성 중인 판을 점수에 올린다 */
+  submitProvisionalDraft: async (roomId: string, teamId?: string) => {
+    const response = await apiClient.post(
+      `/rooms/${roomId}/scrim/provisional/draft/submit`,
+      teamId ? { teamId } : {},
+    );
+    return response.data;
+  },
+  /** 올린 수기 판 다시 열기 */
+  editProvisional: async (roomId: string, roundNumber: number) => {
+    const response = await apiClient.post(
+      `/rooms/${roomId}/scrim/provisional/${roundNumber}/edit`,
+    );
+    return response.data;
+  },
   removeProvisional: async (roomId: string, roundNumber: number) => {
     const response = await apiClient.delete(
       `/rooms/${roomId}/scrim/provisional/${roundNumber}`,

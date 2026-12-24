@@ -329,6 +329,7 @@ export {
   killMatchScoreDefaults,
   killMatchPointRule,
   KILL_MATCH_SCORE_MAX,
+  calculateProvisionalPoints,
 } from "./pubg-scrim";
 
 export type {
@@ -337,6 +338,9 @@ export type {
   ScrimLeaderboardRow,
   KillMatchWinRule,
   KillMatchScoreSettings,
+  KillMatchDraft,
+  KillMatchDraftPlayer,
+  KillMatchDraftState,
 } from "./pubg-scrim";
 
 export {

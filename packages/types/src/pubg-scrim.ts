@@ -142,6 +142,74 @@ export function calculateDetailedMatchPoints(input: {
   };
 }
 
+/**
+ * 수기로 같이 적는 판(작성 중) — 팀원 한 명의 줄.
+ * 사망은 숫자가 아니라 죽었는지 여부만 받는다(스쿼드에서 한 사람은 한 번만 죽는다).
+ */
+export interface KillMatchDraftPlayer {
+  kills: number;
+  died: boolean;
+  /** 이 줄을 마지막으로 고친 사람 닉네임 */
+  by?: string | null;
+}
+
+/**
+ * 팀이 같이 적는 수기 판 — 올리기 전까지는 점수에 들어가지 않는다.
+ * 누가 한 칸을 고치면 같은 방 사람 화면에 바로 반영된다.
+ */
+export interface KillMatchDraft {
+  teamId: string;
+  /** 팀 순위 (1이 치킨). 아직 안 적었으면 null */
+  placement: number | null;
+  /** 유저 ID → 그 사람 줄. 아직 아무도 안 건드린 사람은 없다(0킬·생존으로 본다) */
+  players: Record<string, KillMatchDraftPlayer>;
+  /** 이미 올린 수기 판을 고치는 중이면 그 라운드 번호 */
+  editingRound: number | null;
+  /** 마지막으로 고친 사람 닉네임 */
+  updatedBy: string | null;
+}
+
+/** 수기 입력 화면이 처음 받아 가는 상태 */
+export interface KillMatchDraftState {
+  /** 팀 ID → 작성 중인 판. 팀원은 자기 팀만, 방장은 모든 팀 */
+  drafts: Record<string, KillMatchDraft>;
+  /** 라운드 번호 → 올린 수기 판을 누가 올렸고 고쳤는지 */
+  uploads: Record<string, { by: string | null; edited: boolean }>;
+}
+
+/**
+ * 수기 판의 어림 점수 — 화면 미리보기와 서버 저장이 같은 식을 쓴다.
+ *
+ * 누가 죽었는지 알기 때문에 사람별 감점은 그대로 반영한다. 다만 맵(사녹 치킨)과
+ * 탑텐 면제는 PUBG 기록이 와야 알 수 있어 기본 치킨 점수·감점 그대로 계산한다.
+ */
+export function calculateProvisionalPoints(
+  placement: number,
+  players: { userId?: string | null; kills: number; died: boolean }[],
+  rule: PubgPointRule,
+): { kills: number; deaths: number; deathPoints: number; points: number } {
+  const placementPoint =
+    placement >= 1 ? (rule.placementPoints[placement - 1] ?? 0) : 0;
+  let kills = 0;
+  let deaths = 0;
+  let deathPoints = 0;
+  for (const player of players) {
+    kills += player.kills;
+    if (!player.died) continue;
+    deaths += 1;
+    deathPoints +=
+      (player.userId ? rule.deathPointsByUser?.[player.userId] : undefined) ??
+      rule.deathPoints ??
+      0;
+  }
+  return {
+    kills,
+    deaths,
+    deathPoints,
+    points: placementPoint + kills * rule.killPoints + deathPoints,
+  };
+}
+
 /** 이 규칙이 팀원 기록까지 봐야 하는지 — 아니면 예전 `calculateScrimPoints` 로 충분하다 */
 export function needsDetailedPoints(rule: PubgPointRule): boolean {
   return (
