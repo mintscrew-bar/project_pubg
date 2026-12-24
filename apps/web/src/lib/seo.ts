@@ -9,7 +9,9 @@ export function getSiteUrl(): URL {
     process.env.NEXT_PUBLIC_SITE_URL ||
     process.env.NEXTAUTH_URL ||
     process.env.APP_URL ||
-    "https://labs-nexus.com";
+    // 환경변수가 없을 때의 기본값. 넥서스(labs-nexus.com)로 두면 링크 미리보기
+    // 그림·대표 주소가 전부 넥서스 도메인을 가리켜 옛 넥서스 배너가 떴다.
+    "https://pubg.labs-nexus.com";
 
   return new URL(rawUrl);
 }
