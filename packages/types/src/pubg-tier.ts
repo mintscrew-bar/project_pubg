@@ -65,3 +65,50 @@ export function pubgTierGap(
  * 한 단계 차이는 자기 평가의 오차로 보고 그대로 받는다.
  */
 export const PUBG_CLAIM_REVIEW_GAP = 2;
+
+/**
+ * 등급이 확확 바뀌지 않게 하는 장치 (사용자 결정 2026-12-26).
+ *
+ * 점수는 내전 한두 판으로도 1~2점씩 움직인다. 경계에 걸린 사람이 재계산할 때마다
+ * 7티어 ↔ 8티어를 오가면 등급을 믿을 수 없다. 그래서
+ *  1. 경계를 `PUBG_TIER_CHANGE_MARGIN` 점 넘게 지나야 등급이 바뀌고(버티는 구간),
+ *  2. 한 번 재계산에 한 단계만 움직인다.
+ * 등급이 처음 정해질 때는 점수 그대로 낸다.
+ */
+export const PUBG_TIER_CHANGE_MARGIN = 2;
+
+/** 그 등급이 되려면 넘어야 하는 점수. 배린이는 바닥이라 0 */
+function tierFloor(tier: number): number {
+  return tier >= 1 && tier <= PUBG_TIER_CUTOFFS.length
+    ? PUBG_TIER_CUTOFFS[tier - 1]
+    : 0;
+}
+
+export function stabilizePubgTier(input: {
+  previousTier: string | null | undefined;
+  score: number | null | undefined;
+}): PubgTier | null {
+  const raw = pubgTierFromScore(input.score);
+  const previous = Number(input.previousTier);
+  if (raw === null || input.score === null || input.score === undefined)
+    return raw;
+  // 처음 정해지는 등급은 점수 그대로
+  if (!input.previousTier || !Number.isInteger(previous) || previous < 1)
+    return raw;
+  const target = Number(raw);
+  if (target === previous) return raw;
+
+  const lowest = Number(PUBG_NEWBIE_TIER);
+  if (target < previous) {
+    // 올라가는 쪽 — 한 단계 위 등급의 기준을 여유 있게 넘어야 한다
+    const next = previous - 1;
+    return input.score >= tierFloor(next) + PUBG_TIER_CHANGE_MARGIN
+      ? (String(next) as PubgTier)
+      : (String(previous) as PubgTier);
+  }
+  // 내려가는 쪽 — 지금 등급의 기준보다 여유 있게 낮아야 한다
+  const next = Math.min(lowest, previous + 1);
+  return input.score < tierFloor(previous) - PUBG_TIER_CHANGE_MARGIN
+    ? (String(next) as PubgTier)
+    : (String(previous) as PubgTier);
+}

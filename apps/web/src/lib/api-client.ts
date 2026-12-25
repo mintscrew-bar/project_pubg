@@ -3623,8 +3623,10 @@ export interface PubgEvaluationRow {
   balanceAdjustedAt: string | null;
   user: { id: string; username: string; avatar: string | null };
   evaluation: import("@nexus/types").PubgDetailedBalanceResult;
-  /** 평가 점수로 나오는 등급. 지금 등급과 다를 수 있다 */
+  /** 「적용」하면 되는 등급 — 자동 산정된 등급은 경계를 여유 있게 넘어야 바뀌고 한 단계씩 움직인다 */
   evaluatedTier: string | null;
+  /** 점수만으로 본 등급 */
+  scoreTier?: string | null;
   /** 스트리머 평가 요약(같이 내전한 사람들의 별점). 없으면 null — 점수에는 안 들어간다 */
   reviewSummary?: StreamerReviewSummary | null;
 }

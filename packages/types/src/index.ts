@@ -381,6 +381,8 @@ export {
   PUBG_TIER_CUTOFFS,
   PUBG_TIERS,
   pubgTierFromScore,
+  stabilizePubgTier,
+  PUBG_TIER_CHANGE_MARGIN,
   pubgTierGap,
   pubgTierLabel,
 } from "./pubg-tier";

@@ -11,6 +11,7 @@ import {
   PUBG_EVAL_ITEMS,
   PUBG_EVAL_NEWBIE_RULE,
   PUBG_EVAL_PENALTIES,
+  PUBG_TIER_CHANGE_MARGIN,
   pubgTierLabel,
   type PubgEvalAdjustKey,
   type PubgEvalAdjustments,
@@ -426,6 +427,15 @@ function EvalDetail({
             </span>
           </div>
         </>
+      )}
+
+      {/* 점수로는 다른 등급인데 변화 제한 때문에 덜 움직이는 경우를 알려 준다 */}
+      {row.scoreTier && row.scoreTier !== row.evaluatedTier && (
+        <p className="break-keep rounded-lg bg-bg-secondary/70 px-3 py-2 text-xs text-text-secondary">
+          점수로는 {pubgTierLabel(row.scoreTier)}이지만, 등급이 확확 바뀌지 않게
+          기준을 {PUBG_TIER_CHANGE_MARGIN}점 넘게 지나야 바뀌고 한 번에 한
+          단계만 움직여서 이번에는 {pubgTierLabel(row.evaluatedTier)}입니다.
+        </p>
       )}
 
       {/* 스트리머 평가 — 점수에는 들어가지 않는다. 보정을 넣을 때 참고한다 */}

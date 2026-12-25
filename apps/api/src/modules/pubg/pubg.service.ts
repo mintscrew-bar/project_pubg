@@ -18,6 +18,7 @@ import {
   PUBG_CLAIM_REVIEW_GAP,
   normalizePubgEvalAdjustments,
   pubgTierGap,
+  stabilizePubgTier,
   type PubgEvalAdjustments,
 } from "@nexus/types";
 import { PubgHistoryService } from "./pubg-history.service";
@@ -681,11 +682,20 @@ export class PubgService {
       account.balanceAdjustments,
     );
 
-    const newTier = calculateNexusTier(result.score);
     const previous = await this.prisma.pubgAccount.findUnique({
       where: { id: accountId },
       select: { nexusTier: true, nexusScore: true },
     });
+    // 등급이 확확 바뀌지 않게 한다 — 이미 자동 산정된 등급이면 경계를 여유 있게 넘어야
+    // 바뀌고, 한 번에 한 단계만 움직인다. 본인 신고·운영자 지정에서 넘어올 때와 처음
+    // 정해질 때는 점수 그대로 낸다.
+    const newTier =
+      account.nexusTierSource === PubgTierSource.AUTO
+        ? stabilizePubgTier({
+            previousTier: previous?.nexusTier,
+            score: result.score,
+          })
+        : calculateNexusTier(result.score);
 
     const [updated] = await this.prisma.$transaction([
       this.prisma.pubgAccount.update({
@@ -820,7 +830,16 @@ export class PubgService {
       rows.push({
         ...account,
         evaluation,
-        evaluatedTier: calculateNexusTier(evaluation.score),
+        // 「적용」을 누르면 실제로 되는 등급 — 자동 산정된 등급은 한 번에 한 단계만 움직인다
+        evaluatedTier:
+          account.nexusTierSource === PubgTierSource.AUTO
+            ? stabilizePubgTier({
+                previousTier: account.nexusTier,
+                score: evaluation.score,
+              })
+            : calculateNexusTier(evaluation.score),
+        // 점수만으로 본 등급(버티는 구간·한 단계 제한을 뺀 값)
+        scoreTier: calculateNexusTier(evaluation.score),
         reviewSummary: summarizeReviews(
           reviews.filter((review) => review.streamerId === account.userId),
         ),
