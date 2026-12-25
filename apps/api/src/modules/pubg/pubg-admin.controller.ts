@@ -1,5 +1,19 @@
-import { Body, Controller, Get, Param, Patch, UseGuards } from "@nestjs/common";
-import { IsBoolean, IsOptional, IsString, MaxLength } from "class-validator";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  IsBoolean,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from "class-validator";
 import { UserRole } from "@nexus/database";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -12,6 +26,17 @@ import { PubgService } from "./pubg.service";
 class ResolvePubgClaimDto {
   @IsBoolean()
   approve!: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+}
+
+/** 운영자 보정 — 묶음(교전·팀 기여·생존·결과)별 ±점수와 태도. 범위는 서비스에서 자른다 */
+class SetPubgAdjustmentsDto {
+  @IsObject()
+  adjustments!: Record<string, number>;
 
   @IsOptional()
   @IsString()
@@ -65,6 +90,46 @@ export class PubgAdminController {
       dto.approve,
       dto.note,
     );
+  }
+
+  /** 등급 평가 목록 — 세부 항목·감점·보정을 지금 기록으로 계산해 보여준다 */
+  @Get("evaluations")
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  listEvaluations() {
+    return this.pubgService.listEvaluations();
+  }
+
+  /** 운영자 보정 저장. 등급은 바꾸지 않는다 */
+  @Patch("accounts/:id/adjustments")
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  setAdjustments(
+    @CurrentUser("sub") adminId: string,
+    @Param("id") accountId: string,
+    @Body() dto: SetPubgAdjustmentsDto,
+  ) {
+    return this.pubgService.setBalanceAdjustments(
+      adminId,
+      accountId,
+      dto.adjustments,
+      dto.note,
+    );
+  }
+
+  /** 평가 결과를 등급에 적용 */
+  @Post("accounts/:id/apply-evaluation")
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  applyEvaluation(
+    @CurrentUser("sub") adminId: string,
+    @Param("id") accountId: string,
+  ) {
+    return this.pubgService.applyEvaluation(adminId, accountId);
+  }
+
+  /** 세부 스탯이 비어 있는 이전 판을 PUBG 에서 다시 받아 채운다 */
+  @Post("backfill-round-details")
+  @Roles(UserRole.ADMIN)
+  backfillRoundDetails() {
+    return this.pubgService.backfillRoundDetails();
   }
 
   @Get("accounts/:id/tier-history")

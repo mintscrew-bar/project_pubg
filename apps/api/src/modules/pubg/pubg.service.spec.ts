@@ -68,6 +68,12 @@ describe("PubgService 계정 등록", () => {
       api as any,
       makeHistory(),
       makeRedis(),
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
 
     const result = await service.lookupPlayer("psycho_awm");
@@ -85,6 +91,12 @@ describe("PubgService 계정 등록", () => {
       api,
       makeHistory(),
       makeRedis(),
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
 
     const result = await service.lookupPlayer("nobody");
@@ -101,6 +113,12 @@ describe("PubgService 계정 등록", () => {
       api,
       makeHistory(),
       makeRedis(),
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
 
     const created = await service.registerAccount("user-1", {
@@ -125,6 +143,12 @@ describe("PubgService 계정 등록", () => {
       makeApi(lookupResult({ matchShard: null, recentMatchIds: [] })),
       makeHistory(),
       makeRedis(),
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
 
     const created = await service.registerAccount("user-1", {
@@ -141,6 +165,12 @@ describe("PubgService 계정 등록", () => {
       makeApi(null),
       makeHistory(),
       makeRedis(),
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
     await expect(
       service.registerAccount("user-1", { playerName: "없는닉" }),
@@ -155,6 +185,12 @@ describe("PubgService 계정 등록", () => {
       makeApi(lookupResult()),
       makeHistory(),
       makeRedis(),
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
 
     await expect(
@@ -171,6 +207,12 @@ describe("PubgService 계정 등록", () => {
       makeApi(lookupResult()),
       makeHistory(),
       makeRedis(),
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
 
     const created = await service.registerAccount("user-1", {
@@ -186,6 +228,12 @@ describe("PubgService 계정 등록", () => {
       makeApi(lookupResult()),
       makeHistory(),
       makeRedis(),
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
     await expect(
       service.updateScore("user-1", "acc-x", {
@@ -264,6 +312,12 @@ describe("PubgService 공식 랭크 갱신 쿨다운", () => {
       api as any,
       { getUserHistory: jest.fn() } as any,
       redis as any,
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
     return { service, prisma, api, redis, account };
   };
@@ -402,6 +456,12 @@ describe("PubgService 시즌 통계 뒤 갱신", () => {
       api as any,
       { getUserHistory: jest.fn() } as any,
       { acquireLock } as any,
+      // 세부 평가는 별도 테스트에서 본다
+      {
+        evaluate: jest
+          .fn()
+          .mockResolvedValue({ score: null, games: 0, version: 4 }),
+      } as any,
     );
     return { service, api, acquireLock };
   };

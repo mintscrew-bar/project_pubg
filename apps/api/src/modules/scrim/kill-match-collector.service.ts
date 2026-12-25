@@ -439,6 +439,8 @@ export class KillMatchCollectorService {
               boosts: player.boosts,
               moveDistance: player.moveDistance,
               killPlace: player.killPlace || null,
+              teamKills: player.teamKills,
+              deathType: player.deathType,
             });
           }
           const userIdOf = (playerId: string) =>
@@ -511,6 +513,7 @@ export class KillMatchCollectorService {
                 mapName: detail.mapName || null,
                 durationSec: detail.durationSec || null,
                 teamCount: detail.teams.length || null,
+                participantCount: detail.participantCount || null,
                 results: { create: rows },
               },
             });

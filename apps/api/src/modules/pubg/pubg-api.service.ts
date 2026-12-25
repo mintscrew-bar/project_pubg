@@ -560,6 +560,10 @@ export interface PubgMatchPlayerResult {
   moveDistance: number;
   /** 그 판 전체 참가자 중 킬 순위. 없으면 0 */
   killPlace: number;
+  /** 팀원을 죽인 횟수 */
+  teamKills: number;
+  /** PUBG 사망 유형. 응답에 없으면 null */
+  deathType: string | null;
 }
 
 export interface PubgMatchTeamResult {
@@ -591,6 +595,8 @@ export interface PubgMatchDetail {
   mapName: string;
   /** 판 길이(초). 응답에 없으면 0 */
   durationSec: number;
+  /** 그 판 전체 참가자 수 */
+  participantCount: number;
   isCustomMatch: boolean;
   teams: PubgMatchTeamResult[];
 }
@@ -628,6 +634,7 @@ interface PubgMatchResponse {
         rideDistance?: number;
         swimDistance?: number;
         killPlace?: number;
+        teamKills?: number;
         /** `alive` 면 생존, 그 외("byplayer"·"suicide"·"logout")는 사망 */
         deathType?: string;
       };
@@ -692,6 +699,8 @@ function parseMatch(body: PubgMatchResponse): PubgMatchDetail {
                 (s.swimDistance ?? 0),
             ),
             killPlace: s.killPlace ?? 0,
+            teamKills: s.teamKills ?? 0,
+            deathType: s.deathType ?? null,
           })),
         damage: members.reduce((sum, s) => sum + (s.damageDealt ?? 0), 0),
       };
@@ -704,6 +713,7 @@ function parseMatch(body: PubgMatchResponse): PubgMatchDetail {
     gameMode: body.data?.attributes?.gameMode ?? "",
     mapName: body.data?.attributes?.mapName ?? "",
     durationSec: Math.round(body.data?.attributes?.duration ?? 0),
+    participantCount: participants.size,
     isCustomMatch: body.data?.attributes?.isCustomMatch ?? false,
     teams,
   };

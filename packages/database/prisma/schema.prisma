@@ -405,6 +405,13 @@ model PubgAccount {
   balanceSampleSize       Int?
   /// 자동 산정 시각
   balanceComputedAt       DateTime?
+  /// 세부 평가 결과(묶음·항목·감점). 운영자 화면과 프로필에서 "왜 이 점수인지"를 보여준다
+  balanceDetail           Json?
+  /// 운영자 보정 — 묶음별 ±점수와 태도. 자동 재계산이 지우지 않는다
+  balanceAdjustments      Json?
+  balanceAdjustNote       String?
+  balanceAdjustedById     String?
+  balanceAdjustedAt       DateTime?
   combatScore             Int?
   iglScore                Int?
   teamplayScore           Int?
@@ -2227,6 +2234,8 @@ model ScrimRound {
   durationSec  Int?
   /// 그 판에 나온 팀 수 — "16팀 중 2위"를 적는 데 쓴다
   teamCount    Int?
+  /// 그 판 전체 참가자 수 — 킬 순위를 상위 몇 %인지로 바꾸는 데 쓴다
+  participantCount Int?
   /// 라운드 시작 시각. 매치를 특정할 때 기준이 된다.
   startedAt    DateTime?
   endedAt      DateTime?
@@ -2285,6 +2294,10 @@ model ScrimPlayerResult {
   moveDistance  Float?
   /// 그 판 전체 참가자 중 킬 순위
   killPlace     Int?
+  /// 팀원을 죽인 횟수 — 등급 평가의 감점 항목
+  teamKills     Int?
+  /// PUBG 사망 유형(`byplayer`·`byzone`·`suicide`·`logout`·`alive`)
+  deathType     String?
   createdAt   DateTime   @default(now())
   round       ScrimRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
 

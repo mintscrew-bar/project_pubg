@@ -283,6 +283,8 @@ export class ScrimCollectorService {
       boosts: number;
       moveDistance: number;
       killPlace: number | null;
+      teamKills: number;
+      deathType: string | null;
     }[] = [];
 
     // 깐부킬내기(7대7~8대8)는 한 팀이 인게임 스쿼드 두 개로 갈라져 들어간다.
@@ -331,6 +333,8 @@ export class ScrimCollectorService {
           boosts: player.boosts,
           moveDistance: player.moveDistance,
           killPlace: player.killPlace || null,
+          teamKills: player.teamKills,
+          deathType: player.deathType,
         });
       }
 
@@ -408,6 +412,7 @@ export class ScrimCollectorService {
           mapName: detail.mapName || null,
           durationSec: detail.durationSec || null,
           teamCount: detail.teams.length || null,
+          participantCount: detail.participantCount || null,
         },
       });
     });

@@ -3609,7 +3609,61 @@ export interface AdminInternalMatchDetail extends Omit<
   }[];
 }
 
+/** 운영자 등급 평가 한 줄 — 대표 계정과 세부 평가 결과 */
+export interface PubgEvaluationRow {
+  id: string;
+  userId: string;
+  playerName: string;
+  pubgTier: string | null;
+  nexusTier: string | null;
+  nexusScore: number | null;
+  nexusTierSource: "NONE" | "SELF" | "ADMIN" | "AUTO";
+  nexusTierNote: string | null;
+  balanceAdjustNote: string | null;
+  balanceAdjustedAt: string | null;
+  user: { id: string; username: string; avatar: string | null };
+  evaluation: import("@nexus/types").PubgDetailedBalanceResult;
+  /** 평가 점수로 나오는 등급. 지금 등급과 다를 수 있다 */
+  evaluatedTier: string | null;
+}
+
 export const adminApi = {
+  /** 배그 등급 평가 목록 — 세부 항목·감점·보정을 지금 기록으로 계산한다 */
+  getPubgEvaluations: async () => {
+    const response = await apiClient.get("/admin/pubg/evaluations");
+    return response.data as PubgEvaluationRow[];
+  },
+  /** 운영자 보정 저장(묶음별 ±점수·태도). 등급은 바꾸지 않는다 */
+  setPubgAdjustments: async (
+    accountId: string,
+    adjustments: import("@nexus/types").PubgEvalAdjustments,
+    note?: string,
+  ) => {
+    const response = await apiClient.patch(
+      `/admin/pubg/accounts/${accountId}/adjustments`,
+      { adjustments, note },
+    );
+    return response.data as Pick<
+      PubgEvaluationRow,
+      "evaluation" | "evaluatedTier"
+    >;
+  },
+  /** 평가 결과를 등급에 적용 */
+  applyPubgEvaluation: async (accountId: string) => {
+    const response = await apiClient.post(
+      `/admin/pubg/accounts/${accountId}/apply-evaluation`,
+    );
+    return response.data;
+  },
+  /** 세부 스탯이 비어 있는 이전 판을 PUBG 에서 다시 받아 채운다 */
+  backfillPubgRoundDetails: async () => {
+    const response = await apiClient.post("/admin/pubg/backfill-round-details");
+    return response.data as {
+      checked: number;
+      filled: number;
+      missing: number;
+    };
+  },
   /** 배그 등급 — 자동 산정과 2단계 이상 벌어져 확인을 기다리는 본인 신고 */
   getPubgClaims: async () => {
     const response = await apiClient.get("/admin/pubg/claims");

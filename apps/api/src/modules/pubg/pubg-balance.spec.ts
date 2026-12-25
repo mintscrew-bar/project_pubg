@@ -37,8 +37,11 @@ describe("PUBG 편성 점수 자동 산정", () => {
       officialTier: "Gold",
       averageScrimRank: 1,
       averageTeamCount: 16,
-      averageKillsPerRound: 12,
       roundsPlayed: MIN_ROUNDS_FOR_BALANCE - 1,
+      averagePlayerKills: 6,
+      averagePlayerDamage: 700,
+      averageSurvivedSec: 1500,
+      playerRounds: MIN_ROUNDS_FOR_BALANCE - 1,
     });
     // 한두 판 잘한 사람이 최상위로 튀어 오르면 안 된다.
     expect(result.score).toBe(50);
@@ -46,20 +49,44 @@ describe("PUBG 편성 점수 자동 산정", () => {
     expect(result.lowSample).toBe(true);
   });
 
-  it("표본이 충분하면 내전 성적이 들어간다", () => {
+  it("표본이 충분하면 다섯 항목이 비중대로 들어간다", () => {
     const result = calculateAutoBalanceScore({
       officialTier: "Gold",
       averageScrimRank: 1,
       averageTeamCount: 16,
-      averageKillsPerRound: 8,
       roundsPlayed: MIN_ROUNDS_FOR_BALANCE,
+      averagePlayerKills: 2,
+      averagePlayerDamage: 250,
+      averageSurvivedSec: 750,
+      playerRounds: MIN_ROUNDS_FOR_BALANCE,
     });
-    // 골드 50 × .4 + 1위(100) × .4 + 킬 만점(100) × .2 = 20 + 40 + 20 = 80
-    expect(result.score).toBe(80);
+    // 골드 50×.35 + 1위 100×.25 + 킬 50×.2 + 딜량 50×.15 + 생존 50×.05
+    // = 17.5 + 25 + 10 + 7.5 + 2.5 = 62.5 → 63
+    expect(result.score).toBe(63);
     expect(result.basis).toEqual([
       "OFFICIAL_RANK",
       "SCRIM_RANK",
-      "SCRIM_KILLS",
+      "PLAYER_KILLS",
+      "PLAYER_DAMAGE",
+      "PLAYER_SURVIVAL",
+    ]);
+    expect(result.lowSample).toBe(false);
+  });
+
+  it("킬내기·벽킬내기만 한 사람도 개인 기록으로 점수가 나온다", () => {
+    // 공식 랭크도 배틀로얄 내전도 없다. 비중은 킬 50% · 딜량 37.5% · 생존 12.5%
+    const result = calculateAutoBalanceScore({
+      averagePlayerKills: 2.88,
+      averagePlayerDamage: 393,
+      averageSurvivedSec: 931,
+      playerRounds: 16,
+    });
+    // 킬 72×.2 + 딜량 79×.15 + 생존 62×.05 = 29.35, ÷ .4 = 73.4 → 73
+    expect(result.score).toBe(73);
+    expect(result.basis).toEqual([
+      "PLAYER_KILLS",
+      "PLAYER_DAMAGE",
+      "PLAYER_SURVIVAL",
     ]);
     expect(result.lowSample).toBe(false);
   });
@@ -78,16 +105,20 @@ describe("PUBG 편성 점수 자동 산정", () => {
     expect(large.score!).toBeGreaterThan(small.score!);
   });
 
-  it("킬은 상한을 둔다 — 한 판에 몰린 킬로 과대평가되지 않게", () => {
-    const normal = calculateAutoBalanceScore({
-      averageKillsPerRound: 8,
-      roundsPlayed: 10,
+  it("개인 기록은 기준선에서 멈춘다 — 한 판에 몰린 킬로 과대평가되지 않게", () => {
+    const top = calculateAutoBalanceScore({
+      averagePlayerKills: 4,
+      averagePlayerDamage: 500,
+      averageSurvivedSec: 1500,
+      playerRounds: 10,
     });
     const extreme = calculateAutoBalanceScore({
-      averageKillsPerRound: 30,
-      roundsPlayed: 10,
+      averagePlayerKills: 15,
+      averagePlayerDamage: 2000,
+      averageSurvivedSec: 1800,
+      playerRounds: 10,
     });
-    expect(normal.score).toBe(100);
+    expect(top.score).toBe(100);
     expect(extreme.score).toBe(100);
   });
 
@@ -96,8 +127,11 @@ describe("PUBG 편성 점수 자동 산정", () => {
       officialTier: "Grandmaster",
       averageScrimRank: 1,
       averageTeamCount: 25,
-      averageKillsPerRound: 40,
       roundsPlayed: 50,
+      averagePlayerKills: 40,
+      averagePlayerDamage: 9000,
+      averageSurvivedSec: 9000,
+      playerRounds: 50,
     });
     expect(result.score).toBeLessThanOrEqual(100);
     expect(result.score).toBeGreaterThanOrEqual(0);

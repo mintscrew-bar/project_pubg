@@ -351,6 +351,30 @@ export {
 
 export type { PubgBalanceInput, PubgBalanceResult } from "./pubg-balance";
 export {
+  PUBG_DETAILED_BALANCE_VERSION,
+  PUBG_EVAL_ADJUST_LABELS,
+  PUBG_EVAL_ADJUST_LIMIT,
+  PUBG_EVAL_FULL_CONFIDENCE_GAMES,
+  PUBG_EVAL_GROUPS,
+  PUBG_EVAL_GROUP_LABELS,
+  PUBG_EVAL_GROUP_WEIGHTS,
+  PUBG_EVAL_ITEMS,
+  PUBG_EVAL_PENALTIES,
+  PUBG_EVAL_PENALTY_CAP,
+  PUBG_EVAL_PRIOR_SCORE,
+  normalizePubgEvalAdjustments,
+  calculateDetailedBalanceScore,
+} from "./pubg-balance";
+export type {
+  PubgDetailedBalanceResult,
+  PubgEvalAdjustKey,
+  PubgEvalAdjustments,
+  PubgEvalGame,
+  PubgEvalGroup,
+  PubgEvalItemKey,
+  PubgEvalPenaltyKey,
+} from "./pubg-balance";
+export {
   PUBG_CLAIM_REVIEW_GAP,
   PUBG_NEWBIE_TIER,
   PUBG_TIER_CUTOFFS,

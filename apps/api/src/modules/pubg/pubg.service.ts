@@ -15,12 +15,13 @@ import { RegisterPubgAccountDto, UpdatePubgScoreDto } from "./dto";
 import { PubgApiService, type PubgPlayerLookup } from "./pubg-api.service";
 import { calculateNexusScore, calculateNexusTier } from "./pubg-score.util";
 import {
-  PUBG_BALANCE_VERSION,
   PUBG_CLAIM_REVIEW_GAP,
-  calculateAutoBalanceScore,
+  normalizePubgEvalAdjustments,
   pubgTierGap,
+  type PubgEvalAdjustments,
 } from "@nexus/types";
 import { PubgHistoryService } from "./pubg-history.service";
+import { PubgEvalService } from "./pubg-eval.service";
 
 /** 매치가 없어 샤드를 못 정한 계정을 다시 탐색하기까지 두는 간격. */
 const SHARD_RECHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -72,6 +73,7 @@ export class PubgService {
     private readonly history: PubgHistoryService,
     // RedisModule 이 전역(@Global)이라 모듈 imports 를 따로 고치지 않아도 주입된다.
     private readonly redis: RedisService,
+    private readonly evalService: PubgEvalService,
   ) {}
 
   async getAccounts(userId: string) {
@@ -408,27 +410,18 @@ export class PubgService {
    * 자동 산정 값만 계산한다(저장하지 않는다).
    * 재계산과 본인 신고 비교가 같은 근거·같은 산식을 쓰도록 한 곳에 둔다.
    */
-  private async computeAutoScore(userId: string, officialTier: string | null) {
-    const history = await this.history.getUserHistory(userId, 50);
-    // 편성 점수는 배틀로얄 성적으로 낸다. 킬내기는 항상 2팀이라 순위가
-    // 사실상 승/패이고, 그걸 16팀 스크림의 순위와 같은 눈금에 올릴 수 없다.
-    const scrims = history.items.filter(
-      (item) => item.mode === "BATTLE_ROYALE",
-    );
-    const roundsPlayed = scrims.reduce((sum, item) => sum + item.rounds, 0);
-    const averageTeamCount =
-      scrims.length > 0
-        ? scrims.reduce((sum, item) => sum + item.totalTeams, 0) / scrims.length
-        : null;
-
-    const result = calculateAutoBalanceScore({
+  private async computeAutoScore(
+    userId: string,
+    officialTier: string | null,
+    adjustments?: unknown,
+  ) {
+    // 세부 평가(교전·팀 기여·생존·결과 + 감점)로 낸다. 세 모드의 개인 기록을 모두 본다.
+    const result = await this.evalService.evaluate(
+      userId,
       officialTier,
-      averageScrimRank: history.summary.averageScrimRank,
-      averageTeamCount,
-      averageKillsPerRound: history.summary.averageKillsPerRound,
-      roundsPlayed,
-    });
-    return { result, roundsPlayed };
+      adjustments as PubgEvalAdjustments | null,
+    );
+    return { result, roundsPlayed: result.games };
   }
 
   /**
@@ -658,7 +651,7 @@ export class PubgService {
    */
   async recomputeBalanceScore(
     accountId: string,
-    options?: { force?: boolean; overrideSelf?: boolean },
+    options?: { force?: boolean; overrideSelf?: boolean; changedById?: string },
   ) {
     const account = await this.prisma.pubgAccount.findUnique({
       where: { id: accountId },
@@ -667,6 +660,7 @@ export class PubgService {
         userId: true,
         pubgTier: true,
         nexusTierSource: true,
+        balanceAdjustments: true,
       },
     });
     if (!account) return null;
@@ -679,9 +673,11 @@ export class PubgService {
         !options?.overrideSelf);
     if (blocked && !options?.force) return null;
 
+    // 운영자 보정은 재계산이 지우지 않고 매번 다시 얹는다
     const { result, roundsPlayed } = await this.computeAutoScore(
       account.userId,
       account.pubgTier,
+      account.balanceAdjustments,
     );
 
     const newTier = calculateNexusTier(result.score);
@@ -698,7 +694,8 @@ export class PubgService {
           nexusTier: newTier,
           nexusTierSource:
             result.score === null ? PubgTierSource.NONE : PubgTierSource.AUTO,
-          balanceVersion: result.score === null ? null : PUBG_BALANCE_VERSION,
+          balanceVersion: result.score === null ? null : result.version,
+          balanceDetail: result as unknown as Prisma.InputJsonValue,
           balanceSampleSize: roundsPlayed,
           balanceComputedAt: new Date(),
         },
@@ -718,6 +715,8 @@ export class PubgService {
                   result.score === null
                     ? PubgTierSource.NONE
                     : PubgTierSource.AUTO,
+                // 운영자가 평가 화면에서 적용한 경우 누가 눌렀는지 남긴다
+                changedById: options?.changedById ?? null,
               },
             }),
           ]
@@ -769,6 +768,105 @@ export class PubgService {
       }),
     ]);
     return updated;
+  }
+
+  /**
+   * 등급 평가 목록(운영자) — 대표 계정마다 세부 평가를 지금 기록으로 계산해 보여준다.
+   * 계산만 하고 저장하지 않는다. 등급에 반영하려면 「적용」을 눌러야 한다.
+   */
+  async listEvaluations() {
+    const accounts = await this.prisma.pubgAccount.findMany({
+      where: { isPrimary: true },
+      orderBy: { createdAt: "asc" },
+      take: 300,
+      select: {
+        id: true,
+        userId: true,
+        playerName: true,
+        pubgTier: true,
+        nexusTier: true,
+        nexusScore: true,
+        nexusTierSource: true,
+        nexusTierNote: true,
+        balanceAdjustments: true,
+        balanceAdjustNote: true,
+        balanceAdjustedAt: true,
+        balanceComputedAt: true,
+        user: { select: { id: true, username: true, avatar: true } },
+      },
+    });
+    const rows = [];
+    for (const account of accounts) {
+      const evaluation = await this.evalService.evaluate(
+        account.userId,
+        account.pubgTier,
+        account.balanceAdjustments as PubgEvalAdjustments | null,
+      );
+      rows.push({
+        ...account,
+        evaluation,
+        evaluatedTier: calculateNexusTier(evaluation.score),
+      });
+    }
+    // 평가 점수가 높은 순, 평가할 기록이 없는 계정은 뒤로
+    return rows.sort(
+      (a, b) => (b.evaluation.score ?? -1) - (a.evaluation.score ?? -1),
+    );
+  }
+
+  /**
+   * 운영자 보정 저장 — 묶음별 ±점수와 태도.
+   *
+   * 숫자로 안 보이는 부분(오더·태도·트롤)을 사람이 얹는 자리다. 저장만 하고 등급은
+   * 바꾸지 않는다 — 결과를 보고 「적용」을 따로 누른다. 자동 재계산은 이 보정을 지우지
+   * 않고 매번 다시 얹는다.
+   */
+  async setBalanceAdjustments(
+    adminId: string,
+    accountId: string,
+    adjustments: PubgEvalAdjustments,
+    note?: string,
+  ) {
+    const account = await this.prisma.pubgAccount.findUnique({
+      where: { id: accountId },
+      select: { id: true, userId: true, pubgTier: true },
+    });
+    if (!account) throw new NotFoundException("PUBG 계정을 찾을 수 없습니다.");
+    const normalized = normalizePubgEvalAdjustments(adjustments);
+    const empty = Object.keys(normalized).length === 0;
+    await this.prisma.pubgAccount.update({
+      where: { id: accountId },
+      data: {
+        balanceAdjustments: empty ? Prisma.DbNull : normalized,
+        balanceAdjustNote: empty ? null : note?.trim() || null,
+        balanceAdjustedById: adminId,
+        balanceAdjustedAt: new Date(),
+      },
+    });
+    const evaluation = await this.evalService.evaluate(
+      account.userId,
+      account.pubgTier,
+      normalized,
+    );
+    return { evaluation, evaluatedTier: calculateNexusTier(evaluation.score) };
+  }
+
+  /**
+   * 평가 결과를 등급에 적용(운영자).
+   * 본인 신고·운영자 지정 등급도 덮는다 — 운영자가 결과를 보고 누른 것이기 때문이다.
+   */
+  async applyEvaluation(adminId: string, accountId: string) {
+    const updated = await this.recomputeBalanceScore(accountId, {
+      force: true,
+      changedById: adminId,
+    });
+    if (!updated) throw new NotFoundException("PUBG 계정을 찾을 수 없습니다.");
+    return updated;
+  }
+
+  /** 세부 스탯이 비어 있는 이전 판을 PUBG 에서 다시 받아 채운다(운영자) */
+  backfillRoundDetails() {
+    return this.evalService.backfillRoundDetails();
   }
 
   /** 등급 변경 이력. 왜 이 등급이 됐는지 되짚을 수 있어야 한다. */
