@@ -275,8 +275,10 @@ export const PUBG_EVAL_GROUP_WEIGHTS = {
 /**
  * 공식 랭크가 없을 때의 결과 묶음 비중.
  * 그때 결과에는 팀 순위만 남는데, 팀 순위는 같은 팀이면 모두 같아 개인 차이를 뭉갠다.
+ * 교전 기록이 약한 사람이 팀 순위 덕에 한 등급 올라가서 10%에서 5%로 내렸다
+ * (사용자 결정 2026-12-26).
  */
-export const PUBG_EVAL_RESULT_WEIGHT_WITHOUT_RANK = 0.1;
+export const PUBG_EVAL_RESULT_WEIGHT_WITHOUT_RANK = 0.05;
 
 export type PubgEvalGroup = keyof typeof PUBG_EVAL_GROUP_WEIGHTS;
 

@@ -131,9 +131,9 @@ describe("PUBG 세부 평가 점수", () => {
       teamPlacement: 1,
     };
     const result = calculateDetailedBalanceScore({ games: many(30, carried) });
-    // 결과 100 × .10 ÷ (.4 + .2 + .15 + .10) = 11.8 (비중 25%였다면 25)
+    // 결과 100 × .05 ÷ (.4 + .2 + .15 + .05) = 6.25 → 6.2 (비중 25%였다면 25)
     expect(result.groups.RESULT).toBe(100);
-    expect(result.score).toBe(11.8);
+    expect(result.score).toBe(6.2);
   });
 
   it("팀킬·자기장 사망·자살은 판당 횟수만큼 감점한다", () => {
@@ -170,9 +170,9 @@ describe("PUBG 세부 평가 점수", () => {
     expect(adjusted.autoGroups.COMBAT).toBe(base.autoGroups.COMBAT);
     expect(adjusted.groups.COMBAT).toBe(base.groups.COMBAT! - 20);
     expect(adjusted.autoScore).toBe(base.autoScore);
-    // 교전 −20 × 비중 .4 ÷ 전체 비중 .85 = −9.4, 그리고 태도 −10
+    // 교전 −20 × 비중 .4 ÷ 전체 비중 .8 = −10, 그리고 태도 −10
     // 단계마다 소수 첫째 자리로 반올림해서 0.1 까지는 어긋날 수 있다
-    expect(Math.abs(adjusted.score! - (base.score! - 9.4 - 10))).toBeLessThan(
+    expect(Math.abs(adjusted.score! - (base.score! - 10 - 10))).toBeLessThan(
       0.15,
     );
   });
