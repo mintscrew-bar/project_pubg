@@ -549,6 +549,17 @@ export interface PubgMatchPlayerResult {
   damage: number;
   died: boolean;
   survivedSec: number;
+  /** 세부 스탯 — 전적 화면에서 본다 */
+  headshotKills: number;
+  /** 가장 멀리서 잡은 킬 거리(m) */
+  longestKill: number;
+  revives: number;
+  heals: number;
+  boosts: number;
+  /** 걷기·탈것·수영을 합친 이동 거리(m) */
+  moveDistance: number;
+  /** 그 판 전체 참가자 중 킬 순위. 없으면 0 */
+  killPlace: number;
 }
 
 export interface PubgMatchTeamResult {
@@ -578,6 +589,8 @@ export interface PubgMatchDetail {
   createdAt: string;
   gameMode: string;
   mapName: string;
+  /** 판 길이(초). 응답에 없으면 0 */
+  durationSec: number;
   isCustomMatch: boolean;
   teams: PubgMatchTeamResult[];
 }
@@ -589,6 +602,7 @@ interface PubgMatchResponse {
       createdAt?: string;
       gameMode?: string;
       mapName?: string;
+      duration?: number;
       isCustomMatch?: boolean;
     };
   };
@@ -605,6 +619,15 @@ interface PubgMatchResponse {
         assists?: number;
         DBNOs?: number;
         timeSurvived?: number;
+        headshotKills?: number;
+        longestKill?: number;
+        revives?: number;
+        heals?: number;
+        boosts?: number;
+        walkDistance?: number;
+        rideDistance?: number;
+        swimDistance?: number;
+        killPlace?: number;
         /** `alive` 면 생존, 그 외("byplayer"·"suicide"·"logout")는 사망 */
         deathType?: string;
       };
@@ -658,6 +681,17 @@ function parseMatch(body: PubgMatchResponse): PubgMatchDetail {
             // `deathType` 이 없으면 판단할 수 없으므로 사망으로 세지 않는다
             died: !!s.deathType && s.deathType !== "alive",
             survivedSec: Math.round(s.timeSurvived ?? 0),
+            headshotKills: s.headshotKills ?? 0,
+            longestKill: Math.round((s.longestKill ?? 0) * 10) / 10,
+            revives: s.revives ?? 0,
+            heals: s.heals ?? 0,
+            boosts: s.boosts ?? 0,
+            moveDistance: Math.round(
+              (s.walkDistance ?? 0) +
+                (s.rideDistance ?? 0) +
+                (s.swimDistance ?? 0),
+            ),
+            killPlace: s.killPlace ?? 0,
           })),
         damage: members.reduce((sum, s) => sum + (s.damageDealt ?? 0), 0),
       };
@@ -669,6 +703,7 @@ function parseMatch(body: PubgMatchResponse): PubgMatchDetail {
     createdAt: body.data?.attributes?.createdAt ?? "",
     gameMode: body.data?.attributes?.gameMode ?? "",
     mapName: body.data?.attributes?.mapName ?? "",
+    durationSec: Math.round(body.data?.attributes?.duration ?? 0),
     isCustomMatch: body.data?.attributes?.isCustomMatch ?? false,
     teams,
   };

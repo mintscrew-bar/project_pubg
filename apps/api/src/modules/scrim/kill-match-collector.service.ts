@@ -432,6 +432,13 @@ export class KillMatchCollectorService {
               died: player.died,
               deathExempt: deathExempt(player),
               survivedSec: player.survivedSec,
+              headshotKills: player.headshotKills,
+              longestKill: player.longestKill,
+              revives: player.revives,
+              heals: player.heals,
+              boosts: player.boosts,
+              moveDistance: player.moveDistance,
+              killPlace: player.killPlace || null,
             });
           }
           const userIdOf = (playerId: string) =>
@@ -501,6 +508,9 @@ export class KillMatchCollectorService {
                 endedAt: new Date(),
                 status: "COMPLETED",
                 resultSource: "AUTO",
+                mapName: detail.mapName || null,
+                durationSec: detail.durationSec || null,
+                teamCount: detail.teams.length || null,
                 results: { create: rows },
               },
             });

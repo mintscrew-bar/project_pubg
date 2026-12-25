@@ -1494,7 +1494,91 @@ export interface PubgHistoryItem {
   coopTargetPoints?: number | null;
 }
 
+/** 전적 요약을 나누는 모드 */
+export type PubgStatsMode = "ALL" | "BATTLE_ROYALE" | "KILL_MATCH" | "COOP";
+
+/** 한 사람의 판 기록을 모은 요약. 세부 스탯은 저장하기 전 판만 있으면 null */
+export interface PubgPlayerStats {
+  games: number;
+  wins: number;
+  top10: number;
+  averageRank: number | null;
+  kills: number;
+  deaths: number;
+  assists: number;
+  kd: number | null;
+  kda: number | null;
+  averageDamage: number | null;
+  averageKills: number | null;
+  averageAssists: number | null;
+  averageKnocks: number | null;
+  averageSurvivedSec: number | null;
+  mostKills: number;
+  headshotRate: number | null;
+  longestKill: number | null;
+  averageRevives: number | null;
+  averageMoveDistance: number | null;
+}
+
+/** 판 하나에서 한 사람이 낸 기록 */
+export interface PubgScrimMatchPlayer {
+  userId: string | null;
+  /** 사이트 닉네임. 모르면 PUBG 닉네임 */
+  name: string;
+  playerName: string;
+  isMe: boolean;
+  kills: number;
+  assists: number;
+  knocks: number;
+  damage: number;
+  died: boolean;
+  survivedSec: number;
+  headshotKills: number | null;
+  longestKill: number | null;
+  revives: number | null;
+  heals: number | null;
+  boosts: number | null;
+  moveDistance: number | null;
+  killPlace: number | null;
+}
+
+/** 내전 안의 판 하나 */
+export interface PubgScrimMatch {
+  id: string;
+  /** 내 팀이 치른 순서(1부터) */
+  no: number;
+  mapName: string | null;
+  startedAt: string | null;
+  durationSec: number | null;
+  teamCount: number | null;
+  placement: number;
+  teamKills: number;
+  teamDeaths: number;
+  points: number;
+  breakdown: { kill: number; placement: number; death: number };
+  me: PubgScrimMatchPlayer | null;
+  players: PubgScrimMatchPlayer[];
+}
+
+export interface PubgScrimMatchesResponse {
+  teamName: string;
+  matches: PubgScrimMatch[];
+}
+
 export interface PubgHistoryResponse {
+  /** 전적 화면 머리 — 이름과 편성 등급(1~9티어) */
+  profile?: {
+    id: string;
+    username: string;
+    avatar: string | null;
+    playerName: string | null;
+    platform: "STEAM" | "KAKAO" | null;
+    nexusTier: string | null;
+    nexusScore: number | null;
+    tierSampleSize: number | null;
+  } | null;
+  /** 모드별 전적 요약 */
+  stats?: Record<PubgStatsMode, PubgPlayerStats>;
   items: PubgHistoryItem[];
   summary: {
     scrimCount: number;
@@ -1576,6 +1660,14 @@ export const pubgApi = {
   getHistory: async (userId: string) => {
     const response = await apiClient.get(`/pubg/history/${userId}`);
     return response.data as PubgHistoryResponse;
+  },
+
+  /** 내전 하나의 판 목록과 팀원 기록 — 방이 지워진 내전도 열린다 */
+  getScrimMatches: async (userId: string, scrimId: string) => {
+    const response = await apiClient.get(
+      `/pubg/history/${userId}/scrims/${scrimId}`,
+    );
+    return response.data as PubgScrimMatchesResponse;
   },
 
   /** 공식 PUBG 랭크 스냅샷 갱신. NEXUS 편성 등급과 다른 값이다. */

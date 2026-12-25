@@ -2221,6 +2221,12 @@ model ScrimRound {
   roundNumber  Int
   /// 이 라운드에 해당하는 PUBG 매치 ID. 자동 매칭 전이거나 수동 입력이면 비어 있다.
   pubgMatchId  String?
+  /// PUBG 맵 코드(예: `Savage_Main`). 자동 수집한 판에만 있다
+  mapName      String?
+  /// 판 길이(초). 자동 수집한 판에만 있다
+  durationSec  Int?
+  /// 그 판에 나온 팀 수 — "16팀 중 2위"를 적는 데 쓴다
+  teamCount    Int?
   /// 라운드 시작 시각. 매치를 특정할 때 기준이 된다.
   startedAt    DateTime?
   endedAt      DateTime?
@@ -2268,6 +2274,17 @@ model ScrimPlayerResult {
   /// 죽었지만 감점하지 않은 사망 — 벽킬내기 「개인 생존 10명 안에서 죽으면 −0」
   deathExempt Boolean    @default(false)
   survivedSec Int        @default(0)
+  /// 아래는 세부 스탯. 2026-12-25 이전에 수집한 판은 비어 있을 수 있다(null = 모름)
+  headshotKills Int?
+  /// 가장 멀리서 잡은 킬 거리(m)
+  longestKill   Float?
+  revives       Int?
+  heals         Int?
+  boosts        Int?
+  /// 걷기·탈것·수영을 합친 이동 거리(m)
+  moveDistance  Float?
+  /// 그 판 전체 참가자 중 킬 순위
+  killPlace     Int?
   createdAt   DateTime   @default(now())
   round       ScrimRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
 

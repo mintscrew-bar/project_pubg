@@ -235,6 +235,8 @@ describe("PubgController 연결", () => {
     const history = {
       assertHistoryVisible: jest.fn().mockResolvedValue(undefined),
       getUserHistory: jest.fn().mockResolvedValue({ items: [] }),
+      getProfile: jest.fn().mockResolvedValue(null),
+      getStats: jest.fn().mockResolvedValue({}),
     };
     const search = { searchPlayers: jest.fn().mockResolvedValue([]) };
     // 전적 응답에는 대표 계정의 시즌 지표가 함께 실린다
@@ -268,6 +270,8 @@ describe("PubgController 연결", () => {
     await expect(controller.getUserHistory("u1", "u2")).resolves.toEqual({
       items: [],
       season: null,
+      profile: null,
+      stats: {},
     });
     expect(history.getUserHistory).toHaveBeenCalledWith("u2");
     expect(pubg.getSeasonStatsSnapshot).toHaveBeenCalledWith("u2");

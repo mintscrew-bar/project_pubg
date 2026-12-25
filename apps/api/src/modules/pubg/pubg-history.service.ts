@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { findCoopTargetReach, type PubgGameMode } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
 import { resultTeamId } from "../scrim/scrim-snapshot.util";
@@ -211,6 +215,295 @@ export class PubgHistoryService {
     return { items: items.slice(0, limit), summary: this.summarize(items) };
   }
 
+  /** 이 사람이 등록한 PUBG 계정 ID — 유저와 이어지지 않은 옛 개인 기록을 찾는 데 쓴다 */
+  private async playerIdsOf(userId: string) {
+    const accounts = await this.prisma.pubgAccount.findMany({
+      where: { userId },
+      select: { playerId: true },
+    });
+    return accounts
+      .map((account) => account.playerId)
+      .filter((id): id is string => !!id);
+  }
+
+  /** 전적 화면 머리 — 이름과 편성 등급(지금 있는 1~9티어 그대로) */
+  async getProfile(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        avatar: true,
+        pubgAccounts: {
+          where: { isPrimary: true },
+          take: 1,
+          select: {
+            playerName: true,
+            lastMatchShard: true,
+            nexusTier: true,
+            nexusScore: true,
+            balanceSampleSize: true,
+          },
+        },
+      },
+    });
+    if (!user) return null;
+    const account = user.pubgAccounts[0] ?? null;
+    return {
+      id: user.id,
+      username: user.username,
+      avatar: user.avatar,
+      playerName: account?.playerName ?? null,
+      platform: account?.lastMatchShard ?? null,
+      nexusTier: account?.nexusTier ?? null,
+      nexusScore: account?.nexusScore ?? null,
+      /** 등급 산정에 쓰인 라운드 수 */
+      tierSampleSize: account?.balanceSampleSize ?? null,
+    };
+  }
+
+  /**
+   * 모드별 전적 요약.
+   *
+   * 개인 기록(`ScrimPlayerResult`)은 PUBG 에서 자동으로 받은 판에만 있다. 수기로만 남은
+   * 판은 여기 들어가지 않는다. 순위는 그 판 내 팀의 결과에서 읽는다.
+   */
+  async getStats(
+    userId: string,
+  ): Promise<Record<PubgStatsMode, PubgPlayerStats>> {
+    const [memberships, playerIds] = await Promise.all([
+      this.prisma.scrimMember.findMany({
+        where: { userId },
+        select: {
+          scrimId: true,
+          teamId: true,
+          scrim: { select: { pubgGameMode: true, killMatchWinRule: true } },
+        },
+      }),
+      this.playerIdsOf(userId),
+    ]);
+    const byScrim = new Map(memberships.map((m) => [m.scrimId, m]));
+
+    const rows =
+      memberships.length === 0
+        ? []
+        : await this.prisma.scrimPlayerResult.findMany({
+            where: {
+              round: {
+                scrimId: { in: [...byScrim.keys()] },
+                OR: [
+                  { resultSource: null },
+                  { resultSource: { not: "PROVISIONAL" } },
+                ],
+              },
+              // 예전에 수집한 기록은 유저와 이어져 있지 않아 계정 ID 로도 찾는다
+              OR: [{ userId }, { playerId: { in: playerIds } }],
+            },
+            select: {
+              kills: true,
+              assists: true,
+              knocks: true,
+              damage: true,
+              died: true,
+              survivedSec: true,
+              headshotKills: true,
+              longestKill: true,
+              revives: true,
+              moveDistance: true,
+              round: {
+                select: {
+                  scrimId: true,
+                  results: {
+                    select: {
+                      teamId: true,
+                      teamIdSnapshot: true,
+                      placement: true,
+                    },
+                  },
+                },
+              },
+            },
+          });
+
+    const stat = rows.map((row) => {
+      const membership = byScrim.get(row.round.scrimId);
+      const scrim = membership?.scrim;
+      const mine = row.round.results.find(
+        (result) => resultTeamId(result) === membership?.teamId,
+      );
+      const mode: Exclude<PubgStatsMode, "ALL"> =
+        scrim?.pubgGameMode === "KILL_MATCH"
+          ? scrim.killMatchWinRule === "COOP"
+            ? "COOP"
+            : "KILL_MATCH"
+          : "BATTLE_ROYALE";
+      return {
+        mode,
+        placement: mine?.placement ?? null,
+        kills: row.kills,
+        assists: row.assists,
+        knocks: row.knocks,
+        damage: row.damage,
+        died: row.died,
+        survivedSec: row.survivedSec,
+        headshotKills: row.headshotKills,
+        longestKill: row.longestKill,
+        revives: row.revives,
+        moveDistance: row.moveDistance,
+      };
+    });
+    const of = (mode: Exclude<PubgStatsMode, "ALL">) =>
+      summarizePlayerRows(stat.filter((row) => row.mode === mode));
+    return {
+      ALL: summarizePlayerRows(stat),
+      BATTLE_ROYALE: of("BATTLE_ROYALE"),
+      KILL_MATCH: of("KILL_MATCH"),
+      COOP: of("COOP"),
+    };
+  }
+
+  /**
+   * 내전 하나의 판 목록 — 그 사람 팀이 치른 판과 팀원 기록.
+   *
+   * 킬내기는 팀마다 따로 판을 돌리므로, 한 스크림의 라운드 가운데 내 팀 결과가 있는
+   * 것만 내 판이다. 방이 지워진 뒤에도 스크림 명단으로 찾는다.
+   */
+  async getScrimMatches(userId: string, scrimId: string) {
+    const membership = await this.prisma.scrimMember.findUnique({
+      where: { scrimId_userId: { scrimId, userId } },
+      select: {
+        teamId: true,
+        teamName: true,
+        scrim: { select: { pointRule: true } },
+      },
+    });
+    if (!membership)
+      throw new NotFoundException("이 내전에 참가한 기록이 없습니다.");
+    const teamId = membership.teamId;
+
+    const [rounds, members, playerIds] = await Promise.all([
+      this.prisma.scrimRound.findMany({
+        where: {
+          scrimId,
+          status: "COMPLETED",
+          AND: [
+            {
+              OR: [
+                { resultSource: null },
+                { resultSource: { not: "PROVISIONAL" } },
+              ],
+            },
+            {
+              results: {
+                some: { OR: [{ teamId }, { teamIdSnapshot: teamId }] },
+              },
+            },
+          ],
+        },
+        orderBy: [{ startedAt: "asc" }, { roundNumber: "asc" }],
+        select: {
+          id: true,
+          mapName: true,
+          startedAt: true,
+          durationSec: true,
+          teamCount: true,
+          results: {
+            where: { OR: [{ teamId }, { teamIdSnapshot: teamId }] },
+            select: {
+              placement: true,
+              kills: true,
+              deaths: true,
+              points: true,
+            },
+          },
+          playerResults: {
+            where: { teamId },
+            orderBy: [{ kills: "desc" }, { damage: "desc" }],
+          },
+        },
+      }),
+      this.prisma.scrimMember.findMany({
+        where: { scrimId, teamId },
+        select: {
+          userId: true,
+          user: {
+            select: {
+              username: true,
+              pubgAccounts: { select: { playerId: true } },
+            },
+          },
+        },
+      }),
+      this.playerIdsOf(userId),
+    ]);
+
+    // 개인 기록 → 사이트 닉네임. 유저와 이어지지 않은 기록은 계정 ID 로 잇는다
+    const nameByUser = new Map(members.map((m) => [m.userId, m.user.username]));
+    const userByPlayer = new Map(
+      members.flatMap((m) =>
+        m.user.pubgAccounts
+          .filter((account) => !!account.playerId)
+          .map((account) => [account.playerId as string, m.userId] as const),
+      ),
+    );
+    const rule = membership.scrim.pointRule as Parameters<
+      typeof pointBreakdown
+    >[0]["rule"];
+
+    const matches = rounds.map((round, index) => {
+      const result = round.results[0];
+      const players = round.playerResults.map((player) => {
+        const owner =
+          player.userId ?? userByPlayer.get(player.playerId) ?? null;
+        return {
+          userId: owner,
+          name: (owner && nameByUser.get(owner)) ?? player.playerName,
+          playerName: player.playerName,
+          isMe: owner === userId || playerIds.includes(player.playerId),
+          kills: player.kills,
+          assists: player.assists,
+          knocks: player.knocks,
+          damage: Math.round(player.damage),
+          died: player.died,
+          survivedSec: player.survivedSec,
+          headshotKills: player.headshotKills,
+          longestKill:
+            player.longestKill === null ? null : Math.round(player.longestKill),
+          revives: player.revives,
+          heals: player.heals,
+          boosts: player.boosts,
+          moveDistance: player.moveDistance,
+          killPlace: player.killPlace,
+        };
+      });
+      return {
+        id: round.id,
+        /** 내 팀이 치른 순서(1부터) */
+        no: index + 1,
+        mapName: round.mapName,
+        startedAt: round.startedAt,
+        durationSec: round.durationSec,
+        teamCount: round.teamCount,
+        placement: result?.placement ?? 0,
+        teamKills: result?.kills ?? 0,
+        teamDeaths: result?.deaths ?? 0,
+        points: result?.points ?? 0,
+        breakdown: pointBreakdown({
+          points: result?.points ?? 0,
+          kills: result?.kills ?? 0,
+          placement: result?.placement ?? 0,
+          mapName: round.mapName,
+          rule,
+        }),
+        me: players.find((player) => player.isMe) ?? null,
+        players,
+      };
+    });
+
+    // 최근 판이 위로
+    return { teamName: membership.teamName, matches: matches.reverse() };
+  }
+
   /**
    * 프로필 요약.
    *
@@ -262,4 +555,152 @@ export class PubgHistoryService {
         .length,
     };
   }
+}
+
+/** 전적 요약을 나누는 모드. 벽킬내기는 킬내기와 읽는 법이 달라 따로 둔다 */
+export type PubgStatsMode = "ALL" | "BATTLE_ROYALE" | "KILL_MATCH" | "COOP";
+
+/** 한 사람의 판 기록을 모은 요약 — 전적 화면 왼쪽 「전적 요약」 */
+export interface PubgPlayerStats {
+  /** 개인 기록이 있는 판수(자동 수집한 판) */
+  games: number;
+  wins: number;
+  /** 10위 안(치킨 포함) */
+  top10: number;
+  averageRank: number | null;
+  kills: number;
+  deaths: number;
+  assists: number;
+  kd: number | null;
+  kda: number | null;
+  averageDamage: number | null;
+  averageKills: number | null;
+  averageAssists: number | null;
+  averageKnocks: number | null;
+  averageSurvivedSec: number | null;
+  mostKills: number;
+  /** 아래는 세부 스탯을 저장하기 시작한 뒤의 판만으로 낸다. 그런 판이 없으면 null */
+  headshotRate: number | null;
+  longestKill: number | null;
+  averageRevives: number | null;
+  averageMoveDistance: number | null;
+}
+
+type StatRow = {
+  mode: Exclude<PubgStatsMode, "ALL">;
+  placement: number | null;
+  kills: number;
+  assists: number;
+  knocks: number;
+  damage: number;
+  died: boolean;
+  survivedSec: number;
+  headshotKills: number | null;
+  longestKill: number | null;
+  revives: number | null;
+  moveDistance: number | null;
+};
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** 판 기록 묶음 → 요약. 순수 함수라 따로 시험한다 */
+export function summarizePlayerRows(rows: StatRow[]): PubgPlayerStats {
+  const games = rows.length;
+  const sum = (pick: (row: StatRow) => number) =>
+    rows.reduce((total, row) => total + pick(row), 0);
+  const kills = sum((row) => row.kills);
+  const assists = sum((row) => row.assists);
+  const deaths = rows.filter((row) => row.died).length;
+  const ranked = rows.filter((row) => (row.placement ?? 0) >= 1);
+  // 세부 스탯은 저장하기 시작한 뒤의 판에만 있다. 없는 판을 0으로 치면 평균이 내려간다
+  const detailed = rows.filter((row) => row.headshotKills !== null);
+  const detailedKills = detailed.reduce((total, row) => total + row.kills, 0);
+  const per = (value: number) => (games > 0 ? round1(value / games) : null);
+
+  return {
+    games,
+    wins: ranked.filter((row) => row.placement === 1).length,
+    top10: ranked.filter((row) => (row.placement ?? 99) <= 10).length,
+    averageRank:
+      ranked.length > 0
+        ? round1(
+            ranked.reduce((total, row) => total + (row.placement ?? 0), 0) /
+              ranked.length,
+          )
+        : null,
+    kills,
+    deaths,
+    assists,
+    // 한 번도 안 죽었으면 0으로 나눌 수 없다 — 킬 수를 그대로 쓴다(전적 사이트 관례)
+    kd: games > 0 ? round2(kills / Math.max(1, deaths)) : null,
+    kda: games > 0 ? round2((kills + assists) / Math.max(1, deaths)) : null,
+    averageDamage:
+      games > 0 ? Math.round(sum((row) => row.damage) / games) : null,
+    averageKills: per(kills),
+    averageAssists: per(assists),
+    averageKnocks: per(sum((row) => row.knocks)),
+    averageSurvivedSec:
+      games > 0 ? Math.round(sum((row) => row.survivedSec) / games) : null,
+    mostKills: Math.max(0, ...rows.map((row) => row.kills)),
+    headshotRate:
+      detailedKills > 0
+        ? Math.round(
+            (detailed.reduce(
+              (total, row) => total + (row.headshotKills ?? 0),
+              0,
+            ) /
+              detailedKills) *
+              100,
+          )
+        : null,
+    longestKill:
+      detailed.length > 0
+        ? Math.round(
+            Math.max(0, ...detailed.map((row) => row.longestKill ?? 0)),
+          )
+        : null,
+    averageRevives:
+      detailed.length > 0
+        ? round1(
+            detailed.reduce((total, row) => total + (row.revives ?? 0), 0) /
+              detailed.length,
+          )
+        : null,
+    averageMoveDistance:
+      detailed.length > 0
+        ? Math.round(
+            detailed.reduce(
+              (total, row) => total + (row.moveDistance ?? 0),
+              0,
+            ) / detailed.length,
+          )
+        : null,
+  };
+}
+
+/** 그 판 점수가 어디서 나왔는지 — 킬·순위(치킨)·사망 감점 */
+export function pointBreakdown(input: {
+  points: number;
+  kills: number;
+  placement: number;
+  mapName: string | null;
+  rule: {
+    killPoints?: number;
+    placementPoints?: number[];
+    chickenPointsByMap?: Record<string, number>;
+  } | null;
+}) {
+  const rule = input.rule ?? {};
+  const kill = input.kills * (rule.killPoints ?? 0);
+  const placement =
+    input.placement === 1 &&
+    input.mapName &&
+    rule.chickenPointsByMap?.[input.mapName] !== undefined
+      ? rule.chickenPointsByMap[input.mapName]
+      : input.placement >= 1
+        ? (rule.placementPoints?.[input.placement - 1] ?? 0)
+        : 0;
+  // 나머지는 사망 감점이다(사람마다·탑텐 면제에 따라 달라 따로 다시 계산하지 않는다)
+  return { kill, placement, death: input.points - kill - placement };
 }

@@ -160,7 +160,7 @@ export function PubgProfileSection({
           </CardContent>
         </Card>
       ) : (
-        history && <PubgMatchHistory history={history} />
+        history && <PubgMatchHistory history={history} embedded />
       )}
     </div>
   );

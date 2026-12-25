@@ -145,11 +145,28 @@ export class PubgController {
     await this.historyService.assertHistoryVisible(requesterId, userId);
     // 공식 시즌 통계(평균 딜량·KDA·생존 시간)를 같이 싣는다. 호버 프로필·프로필·
     // 전적이 모두 이 응답을 쓰므로 여기 한 곳에 붙이면 세 화면에 다 나간다.
-    const [history, season] = await Promise.all([
+    const [history, season, profile, stats] = await Promise.all([
       this.historyService.getUserHistory(userId),
       this.pubgService.getSeasonStatsSnapshot(userId),
+      // 전적 화면 머리(이름·편성 등급)와 모드별 전적 요약
+      this.historyService.getProfile(userId),
+      this.historyService.getStats(userId),
     ]);
-    return { ...history, season };
+    return { ...history, season, profile, stats };
+  }
+
+  /**
+   * 내전 하나의 판 목록과 팀원 기록 — 전적 화면에서 내전을 펼칠 때 부른다.
+   * 방이 지워진 내전도 열린다. 남의 전적은 공개했을 때만.
+   */
+  @Get("history/:userId/scrims/:scrimId")
+  async getUserScrimMatches(
+    @CurrentUser("sub") requesterId: string,
+    @Param("userId") userId: string,
+    @Param("scrimId") scrimId: string,
+  ) {
+    await this.historyService.assertHistoryVisible(requesterId, userId);
+    return this.historyService.getScrimMatches(userId, scrimId);
   }
 
   /**

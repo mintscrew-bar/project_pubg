@@ -276,6 +276,13 @@ export class ScrimCollectorService {
       damage: number;
       died: boolean;
       survivedSec: number;
+      headshotKills: number;
+      longestKill: number;
+      revives: number;
+      heals: number;
+      boosts: number;
+      moveDistance: number;
+      killPlace: number | null;
     }[] = [];
 
     // 깐부킬내기(7대7~8대8)는 한 팀이 인게임 스쿼드 두 개로 갈라져 들어간다.
@@ -317,6 +324,13 @@ export class ScrimCollectorService {
           damage: player.damage,
           died: player.died,
           survivedSec: player.survivedSec,
+          headshotKills: player.headshotKills,
+          longestKill: player.longestKill,
+          revives: player.revives,
+          heals: player.heals,
+          boosts: player.boosts,
+          moveDistance: player.moveDistance,
+          killPlace: player.killPlace || null,
         });
       }
 
@@ -391,6 +405,9 @@ export class ScrimCollectorService {
           endedAt: new Date(),
           pubgMatchId: detail.matchId,
           resultSource: RESULT_SOURCE_AUTO,
+          mapName: detail.mapName || null,
+          durationSec: detail.durationSec || null,
+          teamCount: detail.teams.length || null,
         },
       });
     });
