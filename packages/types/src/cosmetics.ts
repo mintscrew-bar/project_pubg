@@ -96,7 +96,13 @@ export const COSMETIC_SHOP_ITEMS: CosmeticShopItem[] = [
     rarity: "RARE",
     onSale: true,
   },
-  { code: "FX_EMBER_KNIGHT", slot: "CARD_FRAME", price: 2000, rarity: "RARE", onSale: true },
+  {
+    code: "FX_EMBER_KNIGHT",
+    slot: "CARD_FRAME",
+    price: 2000,
+    rarity: "RARE",
+    onSale: true,
+  },
   {
     code: "FX_LUNAR_PHASES",
     slot: "CARD_FRAME",
@@ -275,7 +281,13 @@ export const COSMETIC_SHOP_ITEMS: CosmeticShopItem[] = [
     rarity: "RARE",
     onSale: true,
   },
-  { code: "BN_EMBER_KNIGHT", slot: "PROFILE_BANNER", price: 2500, rarity: "RARE", onSale: true },
+  {
+    code: "BN_EMBER_KNIGHT",
+    slot: "PROFILE_BANNER",
+    price: 2500,
+    rarity: "RARE",
+    onSale: true,
+  },
 ];
 
 export function findCosmeticShopItem(

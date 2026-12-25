@@ -13,10 +13,7 @@ export const GAME_TITLES: readonly GameTitle[] = ["LOL", "PUBG"] as const;
 
 /** 팀 편성 방식. Prisma의 `TeamMode` enum과 값이 일치해야 한다. */
 export type GameTeamMode =
-  | "AUCTION"
-  | "SNAKE_DRAFT"
-  | "AUTO_BALANCE"
-  | "MANUAL_TEAM";
+  "AUCTION" | "SNAKE_DRAFT" | "AUTO_BALANCE" | "MANUAL_TEAM";
 
 /** 경기가 끝난 뒤 승부를 가리는 방식 */
 /**
@@ -24,11 +21,7 @@ export type GameTeamMode =
  * 게임이 늘어도 화면 목록은 같아서, 다른 점은 "이 게임에서 여는가"뿐이다.
  */
 export type GameSection =
-  | "tournaments"
-  | "matches"
-  | "ranking"
-  | "guide"
-  | "profile";
+  "tournaments" | "matches" | "ranking" | "guide" | "profile";
 
 export type GameResultShape =
   /** 팀 대 팀 승패 → 대진표 */
@@ -138,7 +131,9 @@ export function getGame(title: GameTitle): GameDefinition {
  * (`/lol/...`, `?game=lol`)가 롤 화면·롤 테마·롤 게시판 요청을 고르지 않고
  * 모르는 게임과 똑같이 404·기본 게임으로 떨어져야 한다.
  */
-export function gameFromSlug(slug: string | undefined | null): GameTitle | null {
+export function gameFromSlug(
+  slug: string | undefined | null,
+): GameTitle | null {
   if (!slug) return null;
   const found = GAME_TITLES.find(
     (title) => GAMES[title].slug === slug && GAMES[title].enabled,
@@ -172,7 +167,9 @@ export function explicitGameFromLocation(
 
 /** 실제로 방을 만들 수 있는 게임만 */
 export function enabledGames(): GameDefinition[] {
-  return GAME_TITLES.map((title) => GAMES[title]).filter((game) => game.enabled);
+  return GAME_TITLES.map((title) => GAMES[title]).filter(
+    (game) => game.enabled,
+  );
 }
 
 /** 방 정원 → 팀 수 */
@@ -215,9 +212,6 @@ export function minDraftParticipants(game: GameTitle = DEFAULT_GAME): number {
 }
 
 /** 이 게임에서 해당 화면을 열었는지 */
-export function isSectionReady(
-  game: GameTitle,
-  section: GameSection,
-): boolean {
+export function isSectionReady(game: GameTitle, section: GameSection): boolean {
   return !GAMES[game].comingSoonSections.includes(section);
 }

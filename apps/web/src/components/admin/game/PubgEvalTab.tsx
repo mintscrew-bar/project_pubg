@@ -9,6 +9,7 @@ import {
   PUBG_EVAL_GROUPS,
   PUBG_EVAL_GROUP_LABELS,
   PUBG_EVAL_ITEMS,
+  PUBG_EVAL_NEWBIE_RULE,
   PUBG_EVAL_PENALTIES,
   pubgTierLabel,
   type PubgEvalAdjustKey,
@@ -249,7 +250,7 @@ function EvalRow({
           <span className="block whitespace-nowrap text-[11px] text-text-tertiary">
             {evaluation.score === null
               ? "기록 부족"
-              : `${evaluation.score}점${evaluation.provisional ? " · 임시" : ""}`}
+              : `${evaluation.score.toFixed(1)}점${evaluation.provisional ? " · 임시" : ""}`}
           </span>
         </span>
         <span className="text-right">
@@ -340,6 +341,13 @@ function EvalDetail({
         </p>
       ) : (
         <>
+          {evaluation.newbie && (
+            <p className="break-keep rounded-lg bg-accent-danger/10 px-3 py-2 text-xs text-accent-danger">
+              배린이 판정 — 판당 킬 {PUBG_EVAL_NEWBIE_RULE.killsBelow} 미만이고
+              판당 딜량 {PUBG_EVAL_NEWBIE_RULE.damageBelow} 미만이라, 다른
+              항목과 상관없이 배린이로 봅니다.
+            </p>
+          )}
           {/* 묶음마다 세부 항목 — 실제 값과 0~100 점수 */}
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {PUBG_EVAL_GROUPS.map((group) => (

@@ -70,7 +70,11 @@ export function getDoubleElimFeeders(
 
     case "WB_R2":
       return {
-        winner: { section: "WB_F", slotIndex: 0, slot: index === 0 ? "A" : "B" },
+        winner: {
+          section: "WB_F",
+          slotIndex: 0,
+          slot: index === 0 ? "A" : "B",
+        },
         loser: { section: "LB_R2", slotIndex: index, slot: "B" },
       };
 
@@ -93,15 +97,25 @@ export function getDoubleElimFeeders(
 
     case "LB_R2":
       return {
-        winner: { section: "LB_SEMI", slotIndex: 0, slot: index === 0 ? "A" : "B" },
+        winner: {
+          section: "LB_SEMI",
+          slotIndex: 0,
+          slot: index === 0 ? "A" : "B",
+        },
         loser: null,
       };
 
     case "LB_SEMI":
-      return { winner: { section: "LB_F", slotIndex: 0, slot: "A" }, loser: null };
+      return {
+        winner: { section: "LB_F", slotIndex: 0, slot: "A" },
+        loser: null,
+      };
 
     case "LB_F":
-      return { winner: { section: "GF", slotIndex: 0, slot: "B" }, loser: null };
+      return {
+        winner: { section: "GF", slotIndex: 0, slot: "B" },
+        loser: null,
+      };
 
     case "GF":
     default:

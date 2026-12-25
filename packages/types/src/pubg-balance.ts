@@ -127,14 +127,15 @@ export const PUBG_BALANCE_ANCHORS = {
   survivedSec: 25 * 60,
 } as const;
 
-/** 값 ÷ 기준선 → 0~100. 기준선을 넘어도 100에서 멈춘다. */
+/** (값 ÷ 기준선)^곡선 → 0~100. 기준선을 넘어도 100에서 멈춘다. */
 function anchoredScore(
   value: number | null | undefined,
   anchor: number,
+  curve = 1,
 ): number | null {
   if (value === null || value === undefined || !Number.isFinite(value))
     return null;
-  return Math.round(Math.max(0, Math.min(1, value / anchor)) * 100);
+  return Math.round(Math.max(0, Math.min(1, value / anchor)) ** curve * 100);
 }
 
 /**
@@ -257,8 +258,8 @@ export const PUBG_EVAL_GAME_CAPS = {
 export const PUBG_EVAL_RECENT_GAMES = 50;
 /** 이만큼 쌓여야 기록을 그대로 믿는다. 그 전에는 「임시」다 */
 export const PUBG_EVAL_FULL_CONFIDENCE_GAMES = 30;
-/** 판수가 적을 때 높은 점수를 당겨 두는 기준점(7티어 한가운데) */
-export const PUBG_EVAL_PRIOR_SCORE = 45;
+/** 판수가 적을 때 높은 점수를 당겨 두는 기준점(7티어 바닥) */
+export const PUBG_EVAL_PRIOR_SCORE = 40;
 
 /** 묶음 비중 */
 export const PUBG_EVAL_GROUP_WEIGHTS = {
@@ -291,31 +292,48 @@ export const PUBG_EVAL_GROUP_LABELS: Record<PubgEvalGroup, string> = {
 };
 
 /**
- * 세부 항목 — 묶음, 이름, 묶음 안 비중, 100점 기준선.
- * 기준선은 공식 랭크 눈금(마스터 88점)에 맞춘 초안이다. 표본이 쌓이면 다시 맞춘다.
+ * 세부 항목 — 묶음, 이름, 묶음 안 비중, 100점 기준선, 곡선.
+ *
+ * 점수 = (값 ÷ 기준선)^곡선 × 100. 곡선이 1이면 비례하고, 2면 위쪽만 점수가 크게 난다.
+ * 「상위 몇 %」로 재는 항목(킬 순위·평균 순위·죽은 순서)은 중간만 해도 0.5가 나와서
+ * 곡선을 줘 중간 값이 점수를 떠받치지 않게 했다.
+ *
+ * 기준선은 운영자가 정한 기준 인원에 맞춘 값이다(사용자 결정 2026-12-26):
+ * 12월 25일 벽킬내기에서 가장 잘한 두 사람이 7티어, 나머지는 그 아래가 되게 잡았다.
+ * 8명·하루치 기록으로 맞춘 눈금이라 표본이 쌓이면 다시 본다.
  */
 export const PUBG_EVAL_ITEMS = [
-  { key: "kills", group: "COMBAT", label: "판당 킬", weight: 0.3, anchor: 4 },
+  {
+    key: "kills",
+    group: "COMBAT",
+    label: "판당 킬",
+    weight: 0.3,
+    anchor: 6.5,
+    curve: 1,
+  },
   {
     key: "damage",
     group: "COMBAT",
     label: "판당 딜량",
     weight: 0.3,
-    anchor: 500,
+    anchor: 750,
+    curve: 1,
   },
   {
     key: "knocks",
     group: "COMBAT",
     label: "판당 기절",
     weight: 0.15,
-    anchor: 4,
+    anchor: 6.5,
+    curve: 1,
   },
   {
     key: "headshotRate",
     group: "COMBAT",
     label: "헤드샷 비율",
     weight: 0.1,
-    anchor: 0.35,
+    anchor: 0.4,
+    curve: 1,
   },
   {
     key: "killRank",
@@ -323,34 +341,39 @@ export const PUBG_EVAL_ITEMS = [
     label: "킬 순위",
     weight: 0.15,
     anchor: 1,
+    curve: 2,
   },
   {
     key: "damageShare",
     group: "TEAMPLAY",
     label: "팀 딜량 비중",
     weight: 0.5,
-    anchor: 0.4,
+    anchor: 0.5,
+    curve: 1,
   },
   {
     key: "assists",
     group: "TEAMPLAY",
     label: "판당 어시스트",
     weight: 0.25,
-    anchor: 1.5,
+    anchor: 2.2,
+    curve: 1,
   },
   {
     key: "revives",
     group: "TEAMPLAY",
     label: "판당 부활",
     weight: 0.25,
-    anchor: 1,
+    anchor: 1.6,
+    curve: 1,
   },
   {
     key: "survivedSec",
     group: "SURVIVAL",
     label: "평균 생존 시간",
     weight: 0.55,
-    anchor: 1500,
+    anchor: 1800,
+    curve: 1,
   },
   {
     key: "survivalOrder",
@@ -358,6 +381,7 @@ export const PUBG_EVAL_ITEMS = [
     label: "팀에서 죽은 순서",
     weight: 0.45,
     anchor: 1,
+    curve: 1.5,
   },
   {
     key: "officialRank",
@@ -365,6 +389,7 @@ export const PUBG_EVAL_ITEMS = [
     label: "공식 랭크",
     weight: 0.6,
     anchor: 100,
+    curve: 1,
   },
   {
     key: "placement",
@@ -372,6 +397,7 @@ export const PUBG_EVAL_ITEMS = [
     label: "평균 순위",
     weight: 0.4,
     anchor: 1,
+    curve: 2,
   },
 ] as const;
 
@@ -380,19 +406,30 @@ export type PubgEvalItemKey = (typeof PUBG_EVAL_ITEMS)[number]["key"];
 /**
  * 감점 항목 — 기록에 남는 문제 행동. 「판당 횟수 × 배수」만큼 최종 점수에서 뺀다.
  *
- * 실수로도 나오는 약한 신호라 배수를 작게 두고 합계에 상한을 건다. 14판에 팀킬 1번이면
- * 2점쯤이다. 태도 전반은 이것으로 못 잡는다 — 그건 운영자 보정이 맡는다.
+ * 실수로도 나오는 신호라 합계에 상한을 건다. 14판에 팀킬 1번이면 3.6점이다. 태도 전반은 이것으로 못 잡는다 — 그건 운영자 보정이 맡는다.
  */
 export const PUBG_EVAL_PENALTIES = [
-  { key: "teamKills", label: "팀킬", perGame: 30 },
-  { key: "zoneDeaths", label: "자기장 사망", perGame: 10 },
-  { key: "suicides", label: "자살", perGame: 20 },
+  { key: "teamKills", label: "팀킬", perGame: 50 },
+  { key: "zoneDeaths", label: "자기장 사망", perGame: 15 },
+  { key: "suicides", label: "자살", perGame: 30 },
 ] as const;
 
 export type PubgEvalPenaltyKey = (typeof PUBG_EVAL_PENALTIES)[number]["key"];
 
 /** 감점 합계 상한 */
 export const PUBG_EVAL_PENALTY_CAP = 15;
+
+/**
+ * 배린이 판정 — 판당 킬과 판당 딜량이 둘 다 이 값에 못 미치면, 다른 항목이 어떻든
+ * 배린이로 본다. 교전에 거의 관여하지 못한 기록은 등급을 매길 재료가 못 된다(산정 불가에
+ * 가까운 판정). 오래 살았거나 팀이 잘해서 점수가 올라가는 것을 막는다.
+ */
+export const PUBG_EVAL_NEWBIE_RULE = {
+  killsBelow: 0.5,
+  damageBelow: 80,
+} as const;
+/** 배린이로 판정된 사람의 점수 상한 — 9티어 기준(20점) 바로 아래 */
+export const PUBG_EVAL_NEWBIE_MAX_SCORE = 19.9;
 
 /** 운영자 보정 한 칸의 범위(±) */
 export const PUBG_EVAL_ADJUST_LIMIT = 30;
@@ -410,7 +447,7 @@ export const PUBG_EVAL_ADJUST_LABELS: Record<PubgEvalAdjustKey, string> = {
 };
 
 export interface PubgDetailedBalanceResult {
-  /** 감점·보정·판수 보정까지 한 최종 점수. 근거가 없으면 null */
+  /** 감점·보정·판수 보정까지 한 최종 점수(소수 첫째 자리). 근거가 없으면 null */
   score: number | null;
   /** 운영자 보정과 감점을 빼고 기록만으로 낸 점수(판수 보정 전) */
   autoScore: number | null;
@@ -418,6 +455,8 @@ export interface PubgDetailedBalanceResult {
   games: number;
   /** 판수가 모자라 기준점 쪽으로 당겨 둔 임시 점수인지 */
   provisional: boolean;
+  /** 교전 기록이 거의 없어 배린이로 판정했는지 */
+  newbie: boolean;
   /** 묶음 점수 — 운영자 보정을 더한 값 */
   groups: Record<PubgEvalGroup, number | null>;
   /** 묶음 점수 — 기록만으로 낸 값 */
@@ -443,6 +482,8 @@ function meanOf(values: (number | null)[]): number | null {
   );
   return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
 }
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -548,14 +589,14 @@ export function calculateDetailedBalanceScore(input: {
     for (const item of PUBG_EVAL_ITEMS) {
       if (item.group !== group) continue;
       const value = values[item.key];
-      const score = anchoredScore(value, item.anchor);
+      const score = anchoredScore(value, item.anchor, item.curve);
       items[item.key] =
         value === null || score === null ? null : { value, score };
       if (score === null) continue;
       weight += item.weight;
       total += score * item.weight;
     }
-    const auto = weight > 0 ? Math.round(total / weight) : null;
+    const auto = weight > 0 ? round1(total / weight) : null;
     autoGroups[group] = auto;
     // 기록이 없는 묶음은 보정할 바탕이 없다
     groups[group] =
@@ -575,7 +616,7 @@ export function calculateDetailedBalanceScore(input: {
       weight += groupWeight(group);
       total += score * groupWeight(group);
     }
-    return weight > 0 ? Math.round(total / weight) : null;
+    return weight > 0 ? round1(total / weight) : null;
   };
   const autoScore = combine(autoGroups);
   const adjusted = combine(groups);
@@ -610,15 +651,25 @@ export function calculateDetailedBalanceScore(input: {
     };
     penaltyTotal += points;
   }
-  penaltyTotal = Math.min(PUBG_EVAL_PENALTY_CAP, Math.round(penaltyTotal));
+  penaltyTotal = Math.min(PUBG_EVAL_PENALTY_CAP, round1(penaltyTotal));
 
-  const score =
+  // 배린이 판정 — 교전에 거의 관여하지 못했으면 다른 항목과 상관없이 배린이
+  const N = PUBG_EVAL_NEWBIE_RULE;
+  const newbie =
+    values.kills !== null &&
+    values.damage !== null &&
+    values.kills < N.killsBelow &&
+    values.damage < N.damageBelow;
+
+  const combined =
     shrunk === null
       ? null
-      : clamp(
-          Math.round(shrunk - penaltyTotal + (adjustments.MANNER ?? 0)),
-          0,
-          100,
+      : clamp(shrunk - penaltyTotal + (adjustments.MANNER ?? 0), 0, 100);
+  const score =
+    combined === null
+      ? null
+      : round1(
+          newbie ? Math.min(combined, PUBG_EVAL_NEWBIE_MAX_SCORE) : combined,
         );
 
   return {
@@ -626,6 +677,7 @@ export function calculateDetailedBalanceScore(input: {
     autoScore,
     games: n,
     provisional: enough && confidence < 1,
+    newbie,
     groups,
     autoGroups,
     items,

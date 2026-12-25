@@ -691,7 +691,8 @@ export class PubgService {
       this.prisma.pubgAccount.update({
         where: { id: accountId },
         data: {
-          nexusScore: result.score,
+          // 저장 칸은 정수다. 내림해야 소수 점수로 낸 등급과 어긋나지 않는다(39.6 → 39 = 8티어)
+          nexusScore: result.score === null ? null : Math.floor(result.score),
           nexusTier: newTier,
           nexusTierSource:
             result.score === null ? PubgTierSource.NONE : PubgTierSource.AUTO,
@@ -711,7 +712,8 @@ export class PubgService {
                 previousTier: previous?.nexusTier ?? null,
                 newTier,
                 previousScore: previous?.nexusScore ?? null,
-                newScore: result.score,
+                newScore:
+                  result.score === null ? null : Math.floor(result.score),
                 source:
                   result.score === null
                     ? PubgTierSource.NONE

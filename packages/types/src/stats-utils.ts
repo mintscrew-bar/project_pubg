@@ -5,11 +5,7 @@ export const CONFIDENCE_THRESHOLDS = {
   high: Infinity,
 } as const;
 
-export type ConfidenceLevel =
-  | "insufficient"
-  | "low"
-  | "moderate"
-  | "high";
+export type ConfidenceLevel = "insufficient" | "low" | "moderate" | "high";
 
 export function wilsonLower(wins: number, total: number, z = 1.96): number {
   if (total <= 0) return 0;
@@ -19,8 +15,7 @@ export function wilsonLower(wins: number, total: number, z = 1.96): number {
   const denominator = 1 + z2 / total;
   const center = phat + z2 / (2 * total);
   const margin =
-    z *
-    Math.sqrt((phat * (1 - phat)) / total + z2 / (4 * total * total));
+    z * Math.sqrt((phat * (1 - phat)) / total + z2 / (4 * total * total));
 
   return Math.max(0, (center - margin) / denominator);
 }
@@ -33,8 +28,7 @@ export function wilsonUpper(wins: number, total: number, z = 1.96): number {
   const denominator = 1 + z2 / total;
   const center = phat + z2 / (2 * total);
   const margin =
-    z *
-    Math.sqrt((phat * (1 - phat)) / total + z2 / (4 * total * total));
+    z * Math.sqrt((phat * (1 - phat)) / total + z2 / (4 * total * total));
 
   return Math.min(1, (center + margin) / denominator);
 }
@@ -110,5 +104,7 @@ export function isTierAbove(
     return tierIndex > minTierIndex;
   }
 
-  return (RANK_ORDER[normalizedRank] ?? -1) >= (RANK_ORDER[normalizedMinRank] ?? -1);
+  return (
+    (RANK_ORDER[normalizedRank] ?? -1) >= (RANK_ORDER[normalizedMinRank] ?? -1)
+  );
 }

@@ -57,10 +57,9 @@ describe("PUBG 세부 평가 점수", () => {
     expect(full.provisional).toBe(false);
     expect(full.score).toBe(full.autoScore);
     // 10판이면 기준점에서 실제 점수까지의 1/3 만 간다
-    expect(few.score).toBe(
-      Math.round(
-        PUBG_EVAL_PRIOR_SCORE + (few.autoScore! - PUBG_EVAL_PRIOR_SCORE) / 3,
-      ),
+    expect(few.score).toBeCloseTo(
+      PUBG_EVAL_PRIOR_SCORE + (few.autoScore! - PUBG_EVAL_PRIOR_SCORE) / 3,
+      1,
     );
   });
 
@@ -88,8 +87,9 @@ describe("PUBG 세부 평가 점수", () => {
     expect(result.items.headshotRate).toBeNull();
     expect(result.items.revives).toBeNull();
     expect(result.items.killRank).toBeNull();
-    // 0점으로 치지 않으므로 교전 묶음은 남은 세 항목만으로 나온다: 킬 50·딜량 50·기절 50
-    expect(result.groups.COMBAT).toBe(50);
+    // 0점으로 치지 않으므로 교전 묶음은 남은 세 항목만으로 나온다:
+    // 킬 2/6.5 = 31 × .3, 딜량 250/750 = 33 × .3, 기절 2/6.5 = 31 × .15 → ÷ .75 = 31.8
+    expect(result.groups.COMBAT).toBe(31.8);
   });
 
   it("지원 역할은 팀 기여에서 드러난다", () => {
@@ -131,9 +131,9 @@ describe("PUBG 세부 평가 점수", () => {
       teamPlacement: 1,
     };
     const result = calculateDetailedBalanceScore({ games: many(30, carried) });
-    // 결과 100 × .10 ÷ (.4 + .2 + .15 + .10) = 11.8 → 12 (비중 25%였다면 25)
+    // 결과 100 × .10 ÷ (.4 + .2 + .15 + .10) = 11.8 (비중 25%였다면 25)
     expect(result.groups.RESULT).toBe(100);
-    expect(result.score).toBe(12);
+    expect(result.score).toBe(11.8);
   });
 
   it("팀킬·자기장 사망·자살은 판당 횟수만큼 감점한다", () => {
@@ -147,10 +147,10 @@ describe("PUBG 세부 평가 점수", () => {
         ...many(26),
       ],
     });
-    // 팀킬 2/30×30 = 2, 자기장 2/30×10 = 0.7, 자살 1/30×20 = 0.7 → 3.3 → 3점
-    expect(dirty.penalty.items.teamKills).toEqual({ count: 2, points: 2 });
-    expect(dirty.penalty.total).toBe(3);
-    expect(dirty.score).toBe(clean.score! - 3);
+    // 팀킬 2/30×50 = 3.3, 자기장 2/30×15 = 1, 자살 1/30×30 = 1 → 5.3점
+    expect(dirty.penalty.items.teamKills).toEqual({ count: 2, points: 3.3 });
+    expect(dirty.penalty.total).toBe(5.3);
+    expect(dirty.score).toBeCloseTo(clean.score! - 5.3, 1);
     expect(clean.penalty.total).toBe(0);
   });
 
@@ -170,8 +170,11 @@ describe("PUBG 세부 평가 점수", () => {
     expect(adjusted.autoGroups.COMBAT).toBe(base.autoGroups.COMBAT);
     expect(adjusted.groups.COMBAT).toBe(base.groups.COMBAT! - 20);
     expect(adjusted.autoScore).toBe(base.autoScore);
-    // 교전 −20 × 비중 .4 ÷ 전체 비중 .85 = −9.4 → 그리고 태도 −10
-    expect(adjusted.score).toBe(base.score! - 9 - 10);
+    // 교전 −20 × 비중 .4 ÷ 전체 비중 .85 = −9.4, 그리고 태도 −10
+    // 단계마다 소수 첫째 자리로 반올림해서 0.1 까지는 어긋날 수 있다
+    expect(Math.abs(adjusted.score! - (base.score! - 9.4 - 10))).toBeLessThan(
+      0.15,
+    );
   });
 
   it("보정 값은 ±30 으로 자르고 0은 버린다", () => {
@@ -180,5 +183,40 @@ describe("PUBG 세부 평가 점수", () => {
       adjustments: { COMBAT: 99, TEAMPLAY: 0, MANNER: -99 },
     });
     expect(result.adjustments).toEqual({ COMBAT: 30, MANNER: -30 });
+  });
+
+  it("교전 기록이 거의 없으면 다른 항목이 좋아도 배린이로 판정한다", () => {
+    // 오래 살고 팀은 늘 1위지만 킬·딜량이 거의 없다
+    const passenger = {
+      kills: 0,
+      damage: 40,
+      knocks: 0,
+      assists: 2,
+      revives: 2,
+      survivedSec: 1800,
+      survivalOrder: 1,
+      teamPlacement: 1,
+      died: false,
+    };
+    const result = calculateDetailedBalanceScore({
+      games: many(30, passenger),
+    });
+    expect(result.newbie).toBe(true);
+    expect(result.autoScore!).toBeGreaterThan(20);
+    expect(result.score).toBe(19.9);
+    // 킬이든 딜량이든 한쪽이라도 기준을 넘으면 판정하지 않는다
+    expect(
+      calculateDetailedBalanceScore({
+        games: many(30, { ...passenger, damage: 100 }),
+      }).newbie,
+    ).toBe(false);
+  });
+
+  it("점수는 소수 첫째 자리까지 낸다", () => {
+    const result = calculateDetailedBalanceScore({
+      games: many(30, { kills: 3, damage: 333 }),
+    });
+    expect(result.score).toBe(Math.round(result.score! * 10) / 10);
+    expect(Number.isInteger(result.score! * 10)).toBe(true);
   });
 });
