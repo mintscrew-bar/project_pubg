@@ -258,8 +258,11 @@ export const PUBG_EVAL_GAME_CAPS = {
 export const PUBG_EVAL_RECENT_GAMES = 50;
 /** 이만큼 쌓여야 기록을 그대로 믿는다. 그 전에는 「임시」다 */
 export const PUBG_EVAL_FULL_CONFIDENCE_GAMES = 30;
-/** 판수가 적을 때 높은 점수를 당겨 두는 기준점(7티어 바닥) */
-export const PUBG_EVAL_PRIOR_SCORE = 40;
+/**
+ * 판수가 적을 때 높은 점수를 당겨 두는 기준점(8티어 한가운데).
+ * 30판이 안 된 기록은 8티어 쪽으로 보수적으로 잡는다(사용자 결정 2026-12-26).
+ */
+export const PUBG_EVAL_PRIOR_SCORE = 35;
 
 /** 묶음 비중 */
 export const PUBG_EVAL_GROUP_WEIGHTS = {
