@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { findCoopTargetReach, type PubgGameMode } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
+import { resultTeamId } from "../scrim/scrim-snapshot.util";
 
 /** 한 번에 돌려주는 전적 수. */
 const DEFAULT_LIMIT = 20;
@@ -8,7 +9,10 @@ const DEFAULT_LIMIT = 20;
 export interface PubgHistoryItem {
   /** 배틀로얄 스크림인지 킬내기인지. 같은 Scrim 모델을 쓰지만 읽는 법이 다르다. */
   mode: PubgGameMode;
-  roomId: string;
+  /** 스크림 ID — 방이 지워진 뒤에도 남는 고유 값 */
+  scrimId: string;
+  /** 방이 지워졌으면 null. 방 화면으로 이어 줄 수 없다 */
+  roomId: string | null;
   roomName: string;
   pubgPlatform: string | null;
   teamName: string;
@@ -68,53 +72,50 @@ export class PubgHistoryService {
   }
 
   async getUserHistory(userId: string, limit = DEFAULT_LIMIT) {
-    const memberships = await this.prisma.teamMember.findMany({
-      where: {
-        userId,
-        team: { room: { gameTitle: "PUBG", scrim: { isNot: null } } },
-      },
+    // 방 → 팀 → 팀원이 아니라 스크림 명단으로 찾는다. 방이 지워져도 전적은 남는다.
+    const memberships = await this.prisma.scrimMember.findMany({
+      where: { userId },
       select: {
-        team: {
+        teamId: true,
+        teamName: true,
+        scrim: {
           select: {
             id: true,
-            name: true,
-            room: {
-              select: {
-                id: true,
-                name: true,
-                pubgPlatform: true,
-                pubgGameMode: true,
-                // 벽킬내기(COOP)는 승패가 아니라 목표 달성 여부로 읽는다
-                killMatchWinRule: true,
-                scrim: {
-                  select: {
-                    id: true,
-                    updatedAt: true,
-                    status: true,
-                    targetPoints: true,
-                  },
-                },
-              },
-            },
+            updatedAt: true,
+            status: true,
+            targetPoints: true,
+            // 방이 남아 있을 때만 방 화면으로 이어 준다
+            roomId: true,
+            roomName: true,
+            pubgPlatform: true,
+            pubgGameMode: true,
+            // 벽킬내기(COOP)는 승패가 아니라 목표 달성 여부로 읽는다
+            killMatchWinRule: true,
           },
         },
       },
-      orderBy: { joinedAt: "desc" },
+      orderBy: { createdAt: "desc" },
       take: limit,
     });
 
     const items: PubgHistoryItem[] = [];
 
     for (const membership of memberships) {
-      const team = membership.team;
-      const room = team?.room;
-      const scrim = room?.scrim;
-      if (!team || !room || !scrim) continue;
+      const scrim = membership.scrim;
+      const team = { id: membership.teamId, name: membership.teamName };
+      const room = {
+        id: scrim.roomId,
+        name: scrim.roomName ?? "지워진 방",
+        pubgPlatform: scrim.pubgPlatform,
+        pubgGameMode: scrim.pubgGameMode,
+        killMatchWinRule: scrim.killMatchWinRule,
+      };
 
       const results = await this.prisma.scrimTeamResult.findMany({
         where: { round: { scrimId: scrim.id } },
         select: {
           teamId: true,
+          teamIdSnapshot: true,
           points: true,
           kills: true,
           deaths: true,
@@ -129,7 +130,7 @@ export class PubgHistoryService {
         { points: number; kills: number; deaths: number }
       >();
       for (const result of results) {
-        const key = result.teamId ?? "unknown";
+        const key = resultTeamId(result) ?? "unknown";
         const current = totals.get(key) ?? { points: 0, kills: 0, deaths: 0 };
         current.points += result.points;
         current.kills += result.kills;
@@ -161,7 +162,7 @@ export class PubgHistoryService {
         const reachedAt = scrim.targetPoints
           ? findCoopTargetReach(
               results.map((result) => ({
-                teamId: result.teamId,
+                teamId: resultTeamId(result),
                 points: result.points,
                 finishedAt: result.finishedAt ?? null,
               })),
@@ -185,6 +186,7 @@ export class PubgHistoryService {
 
       items.push({
         mode,
+        scrimId: scrim.id,
         roomId: room.id,
         roomName: room.name,
         pubgPlatform: room.pubgPlatform,

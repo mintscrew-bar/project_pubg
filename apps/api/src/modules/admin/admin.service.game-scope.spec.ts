@@ -139,8 +139,12 @@ describe("AdminService 게임 구분", () => {
       const { service, prisma } = makeService();
       await service.getScrims({ page: 1, limit: 20, search: "금요일" });
 
+      // 방이 지워진 스크림은 적어 둔 방 이름으로도 찾는다
       expect(prisma.scrim.findMany.mock.calls[0][0].where).toEqual({
-        room: { name: { contains: "금요일", mode: "insensitive" } },
+        OR: [
+          { room: { name: { contains: "금요일", mode: "insensitive" } } },
+          { roomName: { contains: "금요일", mode: "insensitive" } },
+        ],
       });
     });
 

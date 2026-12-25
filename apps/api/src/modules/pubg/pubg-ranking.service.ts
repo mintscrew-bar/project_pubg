@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { resultTeamId } from "../scrim/scrim-snapshot.util";
 import { TEST_BOT_USER_WHERE } from "../common/test-bot.util";
 import {
   aggregatePubgRanking,
@@ -94,25 +95,15 @@ export class PubgRankingService {
       // 관리자가 봇을 채워 돌린 시험 판은 랭킹에 넣지 않는다(사용자 결정 2026-12-21).
       // 본인 전적 화면에는 그대로 보여 수집이 잘 되는지 확인할 수 있다.
       where: {
-        room: {
-          gameTitle: "PUBG",
-          teams: {
-            none: { members: { some: { user: TEST_BOT_USER_WHERE } } },
-          },
-        },
+        members: { none: { user: TEST_BOT_USER_WHERE } },
       },
       select: {
         id: true,
-        room: {
-          select: {
-            // 벽킬내기(COOP)는 순위 경쟁이 아니라 우승 집계에서 뺀다
-            pubgGameMode: true,
-            killMatchWinRule: true,
-            teams: {
-              select: { id: true, members: { select: { userId: true } } },
-            },
-          },
-        },
+        // 벽킬내기(COOP)는 순위 경쟁이 아니라 우승 집계에서 뺀다
+        pubgGameMode: true,
+        killMatchWinRule: true,
+        // 방이 지워져도 남는 명단 — 누가 어느 팀이었는지
+        members: { select: { teamId: true, userId: true } },
         rounds: {
           // 진행 중 킬내기의 수기 입력(PUBG 확인 전)은 랭킹에 넣지 않는다.
           // resultSource 는 비어 있을 수 있어 NULL 도 명시적으로 남긴다
@@ -126,6 +117,7 @@ export class PubgRankingService {
             results: {
               select: {
                 teamId: true,
+                teamIdSnapshot: true,
                 points: true,
                 kills: true,
                 deaths: true,
@@ -144,10 +136,11 @@ export class PubgRankingService {
       >();
       for (const round of scrim.rounds) {
         for (const result of round.results) {
-          // 팀이 지워진 기록은 사람에게 이어붙일 수 없다.
-          if (!result.teamId) continue;
-          const current = totals.get(result.teamId) ?? {
-            teamId: result.teamId,
+          // 팀이 지워졌으면 옮겨 적어 둔 팀 ID 로 읽는다
+          const teamId = resultTeamId(result);
+          if (!teamId) continue;
+          const current = totals.get(teamId) ?? {
+            teamId,
             points: 0,
             kills: 0,
             deaths: 0,
@@ -155,22 +148,24 @@ export class PubgRankingService {
           current.points += result.points;
           current.kills += result.kills;
           current.deaths += result.deaths;
-          totals.set(result.teamId, current);
+          totals.set(teamId, current);
         }
+      }
+
+      const membersByTeam = new Map<string, string[]>();
+      for (const member of scrim.members) {
+        const list = membersByTeam.get(member.teamId) ?? [];
+        list.push(member.userId);
+        membersByTeam.set(member.teamId, list);
       }
 
       return {
         scrimId: scrim.id,
         coop:
-          scrim.room?.pubgGameMode === "KILL_MATCH" &&
-          scrim.room?.killMatchWinRule === "COOP",
+          scrim.pubgGameMode === "KILL_MATCH" &&
+          scrim.killMatchWinRule === "COOP",
         teams: [...totals.values()],
-        membersByTeam: new Map(
-          (scrim.room?.teams ?? []).map((team) => [
-            team.id,
-            team.members.map((member) => member.userId),
-          ]),
-        ),
+        membersByTeam,
       };
     });
   }

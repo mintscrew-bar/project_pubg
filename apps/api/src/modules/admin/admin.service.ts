@@ -1503,8 +1503,18 @@ export class AdminService {
     const where: Prisma.ScrimWhereInput = {
       ...(status ? { status: status as ScrimStatus } : {}),
       // 방 이름으로 찾는다 — 운영자가 아는 건 스크림 id 가 아니라 방 이름이다.
+      // 방이 지워진 스크림은 적어 둔 방 이름으로 찾는다.
       ...(search
-        ? { room: { name: { contains: search, mode: "insensitive" as const } } }
+        ? {
+            OR: [
+              {
+                room: {
+                  name: { contains: search, mode: "insensitive" as const },
+                },
+              },
+              { roomName: { contains: search, mode: "insensitive" as const } },
+            ],
+          }
         : {}),
     };
 
@@ -1538,6 +1548,7 @@ export class AdminService {
     return {
       scrims: scrims.map((scrim) => ({
         ...scrim,
+        room: scrim.room ?? snapshotRoomOf(scrim),
         completedRounds: scrim.rounds.filter((r) => r.status === "COMPLETED")
           .length,
       })),
@@ -2145,6 +2156,7 @@ export class AdminService {
     const { collectorState: _omit, ...rest } = scrim;
     return {
       ...rest,
+      room: rest.room ?? snapshotRoomOf(rest),
       // 수집기 내부 상태는 통째로 내보내지 않고 운영자가 볼 것만 뽑는다.
       pendingMatches: state?.pending?.length ?? 0,
     };
@@ -3199,4 +3211,29 @@ export class AdminService {
 
     return result;
   }
+}
+
+/**
+ * 방이 지워진 스크림의 방 칸 — 스크림에 적어 둔 값으로 채운다.
+ * 관리자 화면이 방 이름·모드·방장을 그대로 보여줄 수 있게 방과 같은 모양으로 돌려준다.
+ */
+function snapshotRoomOf(scrim: {
+  roomIdSnapshot: string | null;
+  roomName: string | null;
+  roomHostId: string | null;
+  roomHostName: string | null;
+  roomMaxParticipants: number | null;
+  pubgGameMode: string | null;
+}) {
+  if (!scrim.roomName) return null;
+  return {
+    id: scrim.roomIdSnapshot ?? "",
+    name: `${scrim.roomName} (지워진 방)`,
+    status: "COMPLETED" as const,
+    pubgGameMode: scrim.pubgGameMode,
+    maxParticipants: scrim.roomMaxParticipants,
+    host: scrim.roomHostId
+      ? { id: scrim.roomHostId, username: scrim.roomHostName ?? "-" }
+      : null,
+  };
 }

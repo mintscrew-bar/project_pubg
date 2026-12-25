@@ -27,6 +27,8 @@ describe("킬내기 시작 — 참가자 계정 검사", () => {
           created.push(data);
           return { id: "s1", ...data, rounds: [] };
         }),
+        // 시작할 때 스냅샷을 적으려고 읽는다 — 여기서는 방이 없는 것으로 둔다
+        findUnique: jest.fn().mockResolvedValue(null),
       },
     };
     const db: any = {

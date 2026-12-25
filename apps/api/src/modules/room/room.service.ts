@@ -24,6 +24,7 @@ import {
   PubgPlatform,
 } from "@nexus/database";
 import { Prisma } from "@nexus/database";
+import { detachScrimFromRoom } from "../scrim/scrim-snapshot.util";
 import * as bcrypt from "bcrypt";
 import { randomInt } from "crypto";
 import {
@@ -298,63 +299,6 @@ export class RoomService {
     await tx.team.deleteMany({ where: { roomId } });
   }
 
-  /**
-   * 확정한 배그 스크림(킬내기·배틀로얄)을 「지난 판 방」으로 옮겨 방을 새 판에 비운다.
-   *
-   * 스크림은 방마다 하나(roomId 유니크)라, 확정한 스크림이 방에 남아 있으면 로비로
-   * 돌아간 같은 방에서 새 판을 만들 때 「이미 스크림이 시작된 방」으로 막혔다.
-   * 그렇다고 지우면 전적·랭킹이 사라진다(둘 다 방 → 팀 → 스크림으로 읽는다).
-   *
-   * 그래서 끝난 방과 똑같은 「완료된 방」을 하나 새로 만들어 스크림과 팀(팀원 포함)을
-   * 통째로 옮긴다. 전적·랭킹·관리자 화면은 그 방을 예전처럼 읽고, 원래 방은 깨끗한
-   * 대기실로 돌아간다. 참가자·채팅·디스코드 채널은 원래 방에 그대로 둔다.
-   */
-  private async archiveCompletedScrimForReuse(
-    tx: Prisma.TransactionClient,
-    roomId: string,
-  ) {
-    const scrim = await tx.scrim.findUnique({
-      where: { roomId },
-      select: { id: true, status: true },
-    });
-    if (!scrim || scrim.status !== "COMPLETED") return null;
-    const room = await tx.room.findUnique({ where: { id: roomId } });
-    if (!room) return null;
-    const archive = await tx.room.create({
-      data: {
-        gameTitle: room.gameTitle,
-        pubgPlatform: room.pubgPlatform,
-        pubgGameMode: room.pubgGameMode,
-        name: room.name,
-        hostId: room.hostId,
-        maxParticipants: room.maxParticipants,
-        isPrivate: room.isPrivate,
-        status: RoomStatus.COMPLETED,
-        teamMode: room.teamMode,
-        allowSpectators: room.allowSpectators,
-        killMatchDurationMinutes: room.killMatchDurationMinutes,
-        killMatchWinRule: room.killMatchWinRule,
-        killMatchTargetPoints: room.killMatchTargetPoints,
-        killMatchKillPoints: room.killMatchKillPoints,
-        killMatchChickenPoints: room.killMatchChickenPoints,
-        killMatchSanhokChickenPoints: room.killMatchSanhokChickenPoints,
-        killMatchTop10Exempt: room.killMatchTop10Exempt,
-        startedAt: room.startedAt,
-        completedAt: room.completedAt ?? new Date(),
-      },
-      select: { id: true },
-    });
-    await tx.team.updateMany({
-      where: { roomId },
-      data: { roomId: archive.id },
-    });
-    await tx.scrim.update({
-      where: { id: scrim.id },
-      data: { roomId: archive.id },
-    });
-    return archive.id;
-  }
-
   private async preserveCompletedMatchesForReuse(
     tx: Prisma.TransactionClient,
     roomId: string,
@@ -538,6 +482,10 @@ export class RoomService {
         .map((match) => match.id);
       const teamIds = teams.map((team) => team.id);
       const teamsById = new Map(teams.map((team) => [team.id, team]));
+
+      // 배그 스크림 — 확정한 것은 방에서 떼어 전적으로 남기고, 아닌 것은 지운다.
+      // 예전에는 방과 함께 CASCADE 로 지워져 끝난 방에서 모두 나가면 전적이 사라졌다.
+      await detachScrimFromRoom(tx, roomId);
 
       // 완료 매치는 방/팀 삭제 전에 독립 스냅샷을 확정하고 FK만 분리한다.
       for (const match of completedMatches) {
@@ -4300,8 +4248,9 @@ export class RoomService {
       });
 
       await this.preserveCompletedMatchesForReuse(tx, roomId);
-      // 확정한 배그 스크림은 팀과 함께 「지난 판 방」으로 옮긴다 — 같은 방에서 새 판을 열 수 있게
-      await this.archiveCompletedScrimForReuse(tx, roomId);
+      // 확정한 배그 스크림은 방에서 떼어 전적으로 남긴다 — 같은 방에서 새 판을 열 수 있게.
+      // 팀을 지우기 전에 해야 팀별 합계가 남는다.
+      await detachScrimFromRoom(tx, roomId);
 
       // 완료되지 않은 대진만 폐기한다. 완료 매치는 방과 분리되어 전적으로 남는다.
       await tx.match.deleteMany({
@@ -4451,10 +4400,8 @@ export class RoomService {
       });
 
       // 확정하지 않은 스크림·킬내기는 지운다. 남겨 두면 같은 방에서 다시 시작할 때
-      // 「이미 스크림이 시작된 방입니다」로 막힌다. 확정한 것은 전적이라 둔다.
-      await tx.scrim.deleteMany({
-        where: { roomId, status: { not: "COMPLETED" } },
-      });
+      // 「이미 스크림이 시작된 방입니다」로 막힌다. 확정한 것은 방에서 떼어 전적으로 남긴다.
+      await detachScrimFromRoom(tx, roomId);
 
       await tx.matchSeries.deleteMany({
         where: { roomId },

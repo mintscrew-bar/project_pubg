@@ -12,6 +12,7 @@ import {
   ScrimRoundStatus,
   ScrimStatus,
 } from "@nexus/database";
+import { syncScrimSnapshot } from "./scrim-snapshot.util";
 import {
   DEFAULT_PUBG_POINT_RULE,
   calculateScrimPoints,
@@ -350,7 +351,7 @@ export class ScrimService {
         throw new BadRequestException(
           "방 상태가 바뀌었습니다. 팀 편성을 확인하고 다시 시작해주세요.",
         );
-      return tx.scrim.create({
+      const scrim = await tx.scrim.create({
         data: {
           roomId,
           totalRounds,
@@ -373,6 +374,9 @@ export class ScrimService {
         },
         include: { rounds: { orderBy: { roundNumber: "asc" } } },
       });
+      // 방이 지워져도 전적이 남도록 방 정보와 명단을 스크림에 적어 둔다
+      await syncScrimSnapshot(tx, scrim.id);
+      return scrim;
     });
     return { ...created, collectorState: undefined };
   }
@@ -442,7 +446,7 @@ export class ScrimService {
       // 킬내기 종료 뒤 — 팀장 「마지막 판 끝남」과 자동 확정 시각
       finish:
         scrim.cutoffAt && scrim.status === ScrimStatus.IN_PROGRESS
-          ? await this.killMatchFinishState(scrim)
+          ? await this.killMatchFinishState({ ...scrim, roomId })
           : null,
     };
   }
@@ -690,8 +694,14 @@ export class ScrimService {
       take: 20,
     });
     for (const scrim of due) {
+      // 방이 이미 지워진 스크림은 전적으로만 남는다(조건의 room 필터로도 걸러진다)
+      const roomId = scrim.roomId;
+      if (!roomId) continue;
       try {
-        const { finalizeAt } = await this.killMatchFinishState(scrim);
+        const { finalizeAt } = await this.killMatchFinishState({
+          ...scrim,
+          roomId,
+        });
         const state = scrim.collectorState as KillMatchCollectionState | null;
         const hardStop =
           now.getTime() >=
@@ -699,7 +709,7 @@ export class ScrimService {
         // 일찍 확정할 때는 읽다 만 판이 없어야 한다. 60분이 지나면 그대로 확정
         if (now < new Date(finalizeAt)) continue;
         if (!hardStop && state?.pending?.length) continue;
-        await this.finalizeScrim(scrim.id, scrim.roomId);
+        await this.finalizeScrim(scrim.id, roomId);
       } catch (error) {
         this.logger.warn(
           `킬내기 자동 확정 실패 ${scrim.id}: ${(error as Error).message}`,
@@ -720,6 +730,8 @@ export class ScrimService {
       await tx.scrimRound.deleteMany({
         where: { scrimId, resultSource: PROVISIONAL_SOURCE },
       });
+      // 확정한 순간의 명단으로 다시 맞춘다 — 중간에 팀원이 바뀌었을 수 있다
+      await syncScrimSnapshot(tx, scrimId);
       await tx.room.update({
         where: { id: roomId },
         data: { status: RoomStatus.COMPLETED },
@@ -1117,7 +1129,10 @@ export class ScrimService {
     // 시간제 킬내기는 최종 집계 시각 전에는 확정하지 않는다 — 마지막 판이 PUBG 에
     // 아직 안 올라왔을 수 있다. 그 시각이 되면 자동 확정(autoFinalizeKillMatches)이 한다.
     if (scrim.cutoffAt && collectorRunning) {
-      const { finalizeAt } = await this.killMatchFinishState(scrim);
+      const { finalizeAt } = await this.killMatchFinishState({
+        ...scrim,
+        roomId,
+      });
       if (Date.now() < Date.parse(finalizeAt)) {
         throw new BadRequestException(
           "최종 집계 중입니다. 모든 팀장이 「마지막 판 끝남」을 누르면 20분 뒤, 아니면 종료 60분 뒤 자동으로 확정됩니다.",
@@ -1160,6 +1175,8 @@ export class ScrimService {
         data: { status: RoomStatus.COMPLETED },
       }),
     ]);
+    // 확정한 순간의 명단으로 다시 맞춘다 — 중간에 팀원이 바뀌었을 수 있다
+    await this.prisma.$transaction((tx) => syncScrimSnapshot(tx, scrim.id));
 
     const finished = await this.getScrimByRoom(roomId);
 

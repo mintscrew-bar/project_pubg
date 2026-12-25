@@ -10,7 +10,7 @@ describe("PubgHistoryService 벽킬내기", () => {
   const at = (minute: number) =>
     new Date(`2026-12-22T12:${String(minute).padStart(2, "0")}:00Z`);
 
-  /** 방 하나 = 내 팀(team-<id>) 하나가 낀 스크림 하나 */
+  /** 명단 한 줄 = 내 팀(team-<id>) 하나가 낀 스크림 하나 */
   const membership = (
     id: string,
     room: {
@@ -20,22 +20,18 @@ describe("PubgHistoryService 벽킬내기", () => {
       targetPoints: number | null;
     },
   ) => ({
-    team: {
-      id: `team-${id}`,
-      name: `스쿼드 ${id}`,
-      room: {
-        id: `room-${id}`,
-        name: `방 ${id}`,
-        pubgPlatform: "STEAM",
-        pubgGameMode: room.pubgGameMode,
-        killMatchWinRule: room.killMatchWinRule,
-        scrim: {
-          id: `scrim-${id}`,
-          updatedAt: at(30),
-          status: room.status,
-          targetPoints: room.targetPoints,
-        },
-      },
+    teamId: `team-${id}`,
+    teamName: `스쿼드 ${id}`,
+    scrim: {
+      id: `scrim-${id}`,
+      updatedAt: at(30),
+      status: room.status,
+      targetPoints: room.targetPoints,
+      roomId: `room-${id}`,
+      roomName: `방 ${id}`,
+      pubgPlatform: "STEAM",
+      pubgGameMode: room.pubgGameMode,
+      killMatchWinRule: room.killMatchWinRule,
     },
   });
 
@@ -50,7 +46,7 @@ describe("PubgHistoryService 벽킬내기", () => {
     resultsByScrim: Record<string, ReturnType<typeof result>[]>,
   ) => {
     const prisma = {
-      teamMember: { findMany: jest.fn().mockResolvedValue(memberships) },
+      scrimMember: { findMany: jest.fn().mockResolvedValue(memberships) },
       scrimTeamResult: {
         findMany: jest
           .fn()

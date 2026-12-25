@@ -100,19 +100,26 @@ export function PubgMatchHistory({
           const isCoop = isKillMatch && item.killMatchWinRule === "COOP";
           const coopTotal = item.coopTotalPoints ?? item.totalPoints;
           return (
-            <Card key={`${item.roomId}-${item.teamName}`}>
+            <Card key={`${item.scrimId}-${item.teamName}`}>
               <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <Link
-                      href={roomPath(
-                        { id: item.roomId, gameTitle: "PUBG" },
-                        "/scrim",
-                      )}
-                      className="truncate font-semibold text-text-primary hover:underline"
-                    >
-                      {item.roomName}
-                    </Link>
+                    {/* 방이 지워진 전적은 이어 줄 방 화면이 없어 이름만 보여준다 */}
+                    {item.roomId ? (
+                      <Link
+                        href={roomPath(
+                          { id: item.roomId, gameTitle: "PUBG" },
+                          "/scrim",
+                        )}
+                        className="truncate font-semibold text-text-primary hover:underline"
+                      >
+                        {item.roomName}
+                      </Link>
+                    ) : (
+                      <span className="truncate font-semibold text-text-primary">
+                        {item.roomName}
+                      </span>
+                    )}
                     <Badge variant="secondary">
                       {isCoop ? "벽킬내기" : getPubgGameMode(item.mode).label}
                     </Badge>

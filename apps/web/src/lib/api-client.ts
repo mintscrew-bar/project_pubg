@@ -1470,7 +1470,10 @@ export type PubgPlayerLookupResult =
 export interface PubgHistoryItem {
   /** 배틀로얄인지 킬내기인지. 같은 스크림 모델을 쓰지만 읽는 법이 다르다. */
   mode: "BATTLE_ROYALE" | "KILL_MATCH" | "FREE_MATCH";
-  roomId: string;
+  /** 스크림 ID — 방이 지워진 뒤에도 남는 고유 값 */
+  scrimId: string;
+  /** 방이 지워졌으면 null. 방 화면으로 이어 줄 수 없다 */
+  roomId: string | null;
   roomName: string;
   pubgPlatform: "STEAM" | "KAKAO" | null;
   teamName: string;

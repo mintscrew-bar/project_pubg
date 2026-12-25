@@ -97,7 +97,11 @@ describe("팀장 「마지막 판 끝남」", () => {
 describe("자동 확정", () => {
   function makeDb(scrim: Record<string, unknown>, teams: unknown[] = []) {
     const tx: any = {
-      scrim: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      scrim: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        // 확정 때 스냅샷을 맞추려고 읽는다 — 여기서는 방이 없는 것으로 둔다
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
       room: { update: jest.fn() },
       scrimRound: { deleteMany: jest.fn() },
     };

@@ -10,13 +10,14 @@ describe("PubgRankingService 검색", () => {
   const scrims = [
     {
       id: "s1",
-      room: {
-        teams: [
-          { id: "ta", members: [{ userId: "ua" }] },
-          { id: "tb", members: [{ userId: "ub" }] },
-          { id: "tc", members: [{ userId: "uc" }] },
-        ],
-      },
+      pubgGameMode: "BATTLE_ROYALE",
+      killMatchWinRule: null,
+      // 방이 지워져도 남는 명단
+      members: [
+        { teamId: "ta", userId: "ua" },
+        { teamId: "tb", userId: "ub" },
+        { teamId: "tc", userId: "uc" },
+      ],
       rounds: [
         {
           results: [

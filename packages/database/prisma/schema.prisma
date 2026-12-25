@@ -124,6 +124,7 @@ model User {
   votesReceived                  MatchVote[]           @relation("VotedForUser")
   mvpMatches                     Match[]               @relation("MatchMVP")
   aceMatches                     Match[]               @relation("MatchACE")
+  scrimMembers                   ScrimMember[]
   discordGuildLinks              DiscordGuildLink[]    @relation("DiscordGuildLinkOwner")
   medalWallet                    MedalWallet?
   medalLedger                    MedalLedger[]
@@ -2157,7 +2158,19 @@ model Scrim {
   lastCollectedAt DateTime?
   collectionError String?
   id              String       @id @default(cuid())
-  roomId          String       @unique
+  /// 방이 지워지면 null 이 된다. 전적은 아래 스냅샷과 `members` 로 읽는다.
+  roomId          String?      @unique
+  /// 방이 지워진 뒤에도 전적·랭킹·관리자 화면이 읽을 수 있게 방 정보를 적어 둔다.
+  /// 시작할 때 채우고 확정·방 삭제 때 다시 맞춘다.
+  roomIdSnapshot   String?
+  roomName         String?
+  roomHostId       String?
+  roomHostName     String?
+  roomIsPrivate    Boolean?
+  roomMaxParticipants Int?
+  pubgPlatform     PubgPlatform?
+  pubgGameMode     PubgGameMode?
+  killMatchWinRule KillMatchWinRule?
   /// 예정 라운드 수. 실제로 몇 판을 했는지는 rounds 로 센다.
   totalRounds     Int          @default(3)
   /// 순위별 포인트 배열 + 킬당 포인트. 대회마다 표가 달라 방마다 고칠 수 있다.
@@ -2165,11 +2178,33 @@ model Scrim {
   status          ScrimStatus  @default(PENDING)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
-  room            Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  room            Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
   rounds          ScrimRound[]
+  members         ScrimMember[]
 
   @@index([status])
   @@map("scrims")
+}
+
+/// 스크림에 누가 어느 팀으로 나왔는지 적어 둔 명단.
+///
+/// 전적·랭킹은 예전에 방 → 팀 → 팀원으로 사람을 찾았다. 그래서 끝난 방에서 모두 나가
+/// 방이 지워지면 전적도 같이 지워졌다. 팀이 지워져도 남도록 teamId 는 FK 없이 값만 둔다.
+model ScrimMember {
+  id        String   @id @default(cuid())
+  scrimId   String
+  /// 그때의 팀 ID. `ScrimTeamResult.teamIdSnapshot`·`ScrimPlayerResult.teamId` 와 맞춘다
+  teamId    String
+  teamName  String
+  userId    String
+  isCaptain Boolean  @default(false)
+  createdAt DateTime @default(now())
+  scrim     Scrim    @relation(fields: [scrimId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([scrimId, userId])
+  @@index([userId])
+  @@map("scrim_members")
 }
 
 enum ScrimStatus {
@@ -2249,6 +2284,8 @@ model ScrimTeamResult {
   id        String     @id @default(cuid())
   roundId   String
   teamId    String?
+  /// 팀이 지워지면 teamId 가 null 이 된다. 그 전에 여기에 옮겨 적어 팀별 합계를 지킨다
+  teamIdSnapshot String?
   /// 기록 시점의 팀 이름. 팀이 사라진 뒤에도 리더보드를 읽을 수 있어야 한다.
   teamName  String
   /// 순위 (1이 우승)
