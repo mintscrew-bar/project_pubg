@@ -23,6 +23,7 @@ import {
   Trash2,
   Trophy,
   User,
+  Star,
 } from "lucide-react";
 import {
   streamerApi,
@@ -59,6 +60,7 @@ import { getChampionKoreanName } from "@nexus/types";
 import { StreamerPageEditor } from "./_StreamerPageEditor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { ParticipantsTable } from "./_ParticipantsTable";
+import { StreamerReviewsTab } from "./_StreamerReviewsTab";
 
 /*
  * 스트리머 페이지 (/streamers/:id) — 유저 프로필과 같은 틀.
@@ -102,6 +104,7 @@ const TEAM_MODE_KO: Record<string, string> = {
 const STREAMER_TABS = [
   { value: "records", label: "내전 기록", Icon: Trophy },
   { value: "stats", label: "통계", Icon: BarChart3 },
+  { value: "reviews", label: "평가", Icon: Star },
   { value: "league", label: "시청자 리그", Icon: Crown },
   { value: "notices", label: "공지사항", Icon: Megaphone },
   { value: "schedule", label: "방송 일정", Icon: CalendarDays },
@@ -403,6 +406,14 @@ export function StreamerPageClient({ streamerId }: { streamerId: string }) {
                   rows={data.participants}
                   isOwner={data.isOwner}
                   streamerName={streamer.username}
+                />
+              </TabsContent>
+
+              {/* 평가 — 같이 내전한 사람이 남긴 항목별 별점. 등급에는 들어가지 않는다 */}
+              <TabsContent value="reviews">
+                <StreamerReviewsTab
+                  streamerId={streamerId}
+                  isOwner={data.isOwner}
                 />
               </TabsContent>
 

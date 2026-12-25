@@ -15,6 +15,7 @@ describe("StreamerController", () => {
     verificationService as never,
     chzzkOAuth as never,
     {} as never,
+    {} as never,
   );
 
   beforeEach(() => {

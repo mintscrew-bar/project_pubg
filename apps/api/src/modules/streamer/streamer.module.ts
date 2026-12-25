@@ -10,6 +10,7 @@ import { NotificationModule } from "../notification/notification.module";
 import { ChzzkOAuthService } from "./chzzk-oauth.service";
 import { ChzzkOAuthController } from "./chzzk-oauth.controller";
 import { StreamerPageService } from "./streamer-page.service";
+import { StreamerReviewService } from "./streamer-review.service";
 import { RankingModule } from "../ranking/ranking.module";
 
 @Module({
@@ -19,12 +20,13 @@ import { RankingModule } from "../ranking/ranking.module";
   providers: [
     StreamerService,
     StreamerPageService,
+    StreamerReviewService,
     StreamerVerificationService,
     ChzzkOAuthService,
     ChzzkLiveProvider,
     SoopLiveProvider,
     LiveProviderRegistry,
   ],
-  exports: [StreamerService],
+  exports: [StreamerService, StreamerReviewService],
 })
 export class StreamerModule {}

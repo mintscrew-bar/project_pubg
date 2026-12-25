@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -69,4 +70,18 @@ export class UpdateStreamerNoticeDto {
   @IsOptional()
   @IsBoolean()
   pinned?: boolean;
+}
+
+/** 스트리머 평가 — 항목별 1~5점과 한마디. 점수 범위는 서비스에서 한 번 더 본다 */
+export class CreateStreamerReviewDto {
+  @IsString()
+  scrimId!: string;
+
+  @IsObject()
+  scores!: Record<string, number>;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  comment?: string;
 }

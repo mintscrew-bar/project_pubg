@@ -22,6 +22,7 @@ import {
 } from "@nexus/types";
 import { PubgHistoryService } from "./pubg-history.service";
 import { PubgEvalService } from "./pubg-eval.service";
+import { summarizeReviews } from "../streamer/streamer-review.service";
 
 /** 매치가 없어 샤드를 못 정한 계정을 다시 탐색하기까지 두는 간격. */
 const SHARD_RECHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -795,6 +796,18 @@ export class PubgService {
         user: { select: { id: true, username: true, avatar: true } },
       },
     });
+    // 스트리머 평가(같이 내전한 사람들의 별점) — 점수에는 안 들어가고 옆에 참고로 보여준다
+    const reviews = await this.prisma.streamerReview.findMany({
+      where: { streamerId: { in: accounts.map((account) => account.userId) } },
+      select: {
+        streamerId: true,
+        manner: true,
+        shotcall: true,
+        carry: true,
+        teamwork: true,
+        mental: true,
+      },
+    });
     const rows = [];
     for (const account of accounts) {
       const evaluation = await this.evalService.evaluate(
@@ -806,6 +819,9 @@ export class PubgService {
         ...account,
         evaluation,
         evaluatedTier: calculateNexusTier(evaluation.score),
+        reviewSummary: summarizeReviews(
+          reviews.filter((review) => review.streamerId === account.userId),
+        ),
       });
     }
     // 평가 점수가 높은 순, 평가할 기록이 없는 계정은 뒤로

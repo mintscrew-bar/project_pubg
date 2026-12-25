@@ -3625,6 +3625,8 @@ export interface PubgEvaluationRow {
   evaluation: import("@nexus/types").PubgDetailedBalanceResult;
   /** 평가 점수로 나오는 등급. 지금 등급과 다를 수 있다 */
   evaluatedTier: string | null;
+  /** 스트리머 평가 요약(같이 내전한 사람들의 별점). 없으면 null — 점수에는 안 들어간다 */
+  reviewSummary?: StreamerReviewSummary | null;
 }
 
 export const adminApi = {
@@ -4364,7 +4366,55 @@ export interface StreamerPageData {
   }[];
 }
 
+/** 스트리머 평가 항목 — 기존 칭찬 태그와 같은 다섯 가지 */
+export type StreamerReviewItem =
+  "manner" | "shotcall" | "carry" | "teamwork" | "mental";
+export type StreamerReviewScores = Record<StreamerReviewItem, number>;
+
+export interface StreamerReviewSummary {
+  count: number;
+  average: number;
+  items: StreamerReviewScores;
+}
+
+export interface StreamerReviewsResponse {
+  summary: StreamerReviewSummary | null;
+  reviews: {
+    id: string;
+    author: { id: string; username: string; avatar: string | null };
+    scrimName: string;
+    playedAt: string | null;
+    sameTeam: boolean;
+    scores: StreamerReviewScores;
+    comment: string | null;
+    createdAt: string;
+    mine: boolean;
+  }[];
+  /** 보는 사람이 아직 평가하지 않은, 이 스트리머와 같이 한 내전 */
+  reviewable: {
+    scrimId: string;
+    name: string;
+    playedAt: string | null;
+    sameTeam: boolean;
+  }[];
+}
+
 export const streamerApi = {
+  /** 평가 탭 — 요약·목록·평가할 수 있는 내전 */
+  getReviews: async (streamerId: string): Promise<StreamerReviewsResponse> => {
+    const response = await apiClient.get(`/streamers/${streamerId}/reviews`);
+    return response.data;
+  },
+  createReview: async (
+    streamerId: string,
+    body: { scrimId: string; scores: StreamerReviewScores; comment?: string },
+  ): Promise<void> => {
+    await apiClient.post(`/streamers/${streamerId}/reviews`, body);
+  },
+  deleteReview: async (reviewId: string): Promise<void> => {
+    await apiClient.delete(`/streamers/reviews/${reviewId}`);
+  },
+
   /** 스트리머 탭 목록 — 방송 중인 스트리머가 위로 정렬되어 온다 */
   list: async (gameTitle?: GameTitle): Promise<StreamerListItem[]> => {
     const response = await apiClient.get("/streamers", {

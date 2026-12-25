@@ -33,6 +33,15 @@ const SOURCE_LABELS: Record<PubgEvaluationRow["nexusTierSource"], string> = {
   AUTO: "자동 산정",
 };
 
+/** 스트리머 평가 항목 — 스트리머 페이지 「평가」 탭과 같은 이름 */
+const REVIEW_ITEMS = [
+  ["manner", "매너"],
+  ["shotcall", "콜"],
+  ["carry", "캐리"],
+  ["teamwork", "팀워크"],
+  ["mental", "멘탈"],
+] as const;
+
 const ADJUST_KEYS: PubgEvalAdjustKey[] = [...PUBG_EVAL_GROUPS, "MANNER"];
 
 /** 항목 값을 사람이 읽는 꼴로 */
@@ -409,6 +418,26 @@ function EvalDetail({
             </span>
           </div>
         </>
+      )}
+
+      {/* 스트리머 평가 — 점수에는 들어가지 않는다. 보정을 넣을 때 참고한다 */}
+      {row.reviewSummary && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-bg-secondary/70 px-3 py-2 text-xs">
+          <span className="whitespace-nowrap font-bold text-text-primary">
+            스트리머 평가 {row.reviewSummary.average.toFixed(1)}
+            <span className="ml-1 font-normal text-text-tertiary">
+              ({row.reviewSummary.count}개 · 점수에 반영 안 됨)
+            </span>
+          </span>
+          {REVIEW_ITEMS.map(([key, label]) => (
+            <span key={key} className="whitespace-nowrap text-text-secondary">
+              {label}{" "}
+              <span className="font-bold text-text-primary">
+                {row.reviewSummary!.items[key].toFixed(1)}
+              </span>
+            </span>
+          ))}
+        </div>
       )}
 
       {/* 운영자 보정 — 숫자로 안 보이는 부분을 묶음마다 더하거나 뺀다 */}

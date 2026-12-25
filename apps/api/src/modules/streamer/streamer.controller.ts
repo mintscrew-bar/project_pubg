@@ -23,11 +23,16 @@ import { StreamerService } from "./streamer.service";
 import { StreamerVerificationService } from "./streamer-verification.service";
 import {
   CreateStreamerNoticeDto,
+  CreateStreamerReviewDto,
   UpdateStreamerNoticeDto,
   UpdateStreamerPageDto,
   VerifyChannelDto,
 } from "./dto";
 import { StreamerPageService } from "./streamer-page.service";
+import {
+  StreamerReviewService,
+  type StreamerReviewScores,
+} from "./streamer-review.service";
 import { ChzzkOAuthService } from "./chzzk-oauth.service";
 import { GameScopeQueryDto } from "@/common/dto/game-scope.dto";
 import { StartStreamerOAuthDto } from "../user/dto/upsert-streamer-profile.dto";
@@ -39,6 +44,7 @@ export class StreamerController {
     private readonly verificationService: StreamerVerificationService,
     private readonly chzzkOAuth: ChzzkOAuthService,
     private readonly pageService: StreamerPageService,
+    private readonly reviewService: StreamerReviewService,
   ) {}
 
   // ── 공개 ──────────────────────────────────────────────────────────────
@@ -63,6 +69,46 @@ export class StreamerController {
     @CurrentUser("sub") viewerId?: string,
   ) {
     return this.pageService.getPage(streamerId, viewerId);
+  }
+
+  // ── 평가 ──────────────────────────────────────────────────────────────
+  // 등급 점수에 들어가지 않는다. 운영자가 등급을 고치거나 팀을 짤 때 참고한다.
+
+  /** 평가 탭 — 요약·목록, 그리고 보는 사람이 평가할 수 있는 내전 */
+  @Get(":streamerId/reviews")
+  @UseGuards(OptionalJwtGuard)
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  reviews(
+    @Param("streamerId") streamerId: string,
+    @CurrentUser("sub") viewerId?: string,
+  ) {
+    return this.reviewService.list(streamerId, viewerId);
+  }
+
+  /** 평가 남기기 — 같은 내전에 참가한 사람만, 내전 하나에 한 번 */
+  @Post(":streamerId/reviews")
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  createReview(
+    @CurrentUser("sub") userId: string,
+    @Param("streamerId") streamerId: string,
+    @Body() dto: CreateStreamerReviewDto,
+  ) {
+    return this.reviewService.create(userId, streamerId, {
+      scrimId: dto.scrimId,
+      scores: dto.scores as StreamerReviewScores,
+      comment: dto.comment,
+    });
+  }
+
+  /** 평가 지우기 — 쓴 사람 본인과 운영자 */
+  @Delete("reviews/:reviewId")
+  @UseGuards(JwtAuthGuard)
+  removeReview(
+    @CurrentUser("sub") userId: string,
+    @Param("reviewId") reviewId: string,
+  ) {
+    return this.reviewService.remove(userId, reviewId);
   }
 
   // ── 스트리머 페이지 편집 (본인) ────────────────────────────────────────
