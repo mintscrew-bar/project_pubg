@@ -294,7 +294,43 @@ function EvalDetail({
     return out;
   });
   const [note, setNote] = useState(row.balanceAdjustNote ?? "");
-  const [busy, setBusy] = useState<"save" | "apply" | null>(null);
+  const [busy, setBusy] = useState<"save" | "apply" | "ability" | null>(null);
+  // 6각형 능력치의 운영·소통 — 비워 두면 프로필에 「평가 없음」
+  const [ops, setOps] = useState(
+    row.opsRating != null ? String(row.opsRating) : "",
+  );
+  const [comms, setComms] = useState(
+    row.commsRating != null ? String(row.commsRating) : "",
+  );
+
+  const handleSaveAbility = async () => {
+    const parse = (text: string) => {
+      if (text.trim() === "") return null;
+      const value = Number(text);
+      return Number.isInteger(value) && value >= 0 && value <= 100
+        ? value
+        : undefined;
+    };
+    const opsValue = parse(ops);
+    const commsValue = parse(comms);
+    if (opsValue === undefined || commsValue === undefined) {
+      addToast("운영·소통은 0~100 사이 정수로 넣어 주세요", "error");
+      return;
+    }
+    setBusy("ability");
+    try {
+      await adminApi.setPubgAbilities(row.id, {
+        ops: opsValue,
+        comms: commsValue,
+      });
+      addToast("능력치를 저장했습니다", "success");
+      onChanged();
+    } catch {
+      addToast("능력치 저장 실패", "error");
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const parsed: PubgEvalAdjustments = {};
   for (const key of ADJUST_KEYS) {
@@ -457,6 +493,50 @@ function EvalDetail({
           ))}
         </div>
       )}
+
+      {/* 6각형 능력치 — 기록으로 알 수 없는 운영·소통을 운영자가 넣는다 */}
+      <div className="rounded-lg bg-bg-secondary/70 p-3">
+        <p className="text-sm font-bold text-text-primary">
+          능력치 (운영·소통)
+        </p>
+        <p className="mt-0.5 break-keep text-xs text-text-tertiary">
+          프로필의 6각형 능력치에 나옵니다(0~100). 비워 두면 「평가
+          없음」입니다. 편성 점수와 등급에는 들어가지 않습니다.
+        </p>
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          {(
+            [
+              ["운영", ops, setOps],
+              ["소통", comms, setComms],
+            ] as const
+          ).map(([label, value, setValue]) => (
+            <label key={label} className="block w-24">
+              <span className="block whitespace-nowrap text-xs text-text-secondary">
+                {label}
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={100}
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                placeholder="-"
+                className="mt-1 w-full rounded-lg border border-bg-tertiary bg-bg-primary px-3 py-2 text-sm tabular-nums text-text-primary"
+              />
+            </label>
+          ))}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="ml-auto"
+            onClick={handleSaveAbility}
+            disabled={busy !== null}
+          >
+            {busy === "ability" ? "저장 중…" : "능력치 저장"}
+          </Button>
+        </div>
+      </div>
 
       {/* 운영자 보정 — 숫자로 안 보이는 부분을 묶음마다 더하거나 뺀다 */}
       <div className="rounded-lg bg-bg-secondary/70 p-3">

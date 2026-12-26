@@ -248,7 +248,7 @@ describe("PubgController 연결", () => {
       history as any,
       {} as any,
       search as any,
-      {} as any,
+      { getAbilities: jest.fn().mockResolvedValue(null) } as any,
     );
     return { controller, history, search, pubg };
   };
@@ -275,6 +275,7 @@ describe("PubgController 연결", () => {
       season: null,
       profile: null,
       stats: {},
+      abilities: null,
     });
     expect(history.getUserHistory).toHaveBeenCalledWith("u2");
     expect(pubg.getSeasonStatsSnapshot).toHaveBeenCalledWith("u2");

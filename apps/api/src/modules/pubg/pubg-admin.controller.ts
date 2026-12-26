@@ -9,6 +9,9 @@ import {
 } from "@nestjs/common";
 import {
   IsBoolean,
+  IsInt,
+  Max,
+  Min,
   IsObject,
   IsOptional,
   IsString,
@@ -43,6 +46,21 @@ class SetPubgAdjustmentsDto {
   @IsString()
   @MaxLength(200)
   note?: string;
+}
+
+/** 6각형 능력치의 운영·소통 — 0~100 정수. null 이면 비운다 */
+class SetPubgAbilitiesDto {
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  ops?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  comms?: number | null;
 }
 
 /**
@@ -124,6 +142,16 @@ export class PubgAdminController {
       dto.adjustments,
       dto.note,
     );
+  }
+
+  /** 6각형 능력치의 운영·소통 저장(0~100, 비우면 평가 없음). 등급·편성 점수는 바꾸지 않는다 */
+  @Patch("accounts/:id/abilities")
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  setAbilities(
+    @Param("id") accountId: string,
+    @Body() dto: SetPubgAbilitiesDto,
+  ) {
+    return this.cardService.setAbilityRatings(accountId, dto);
   }
 
   /** 평가 결과를 등급에 적용 */

@@ -1,9 +1,13 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import {
   PUBG_EVAL_FULL_CONFIDENCE_GAMES,
+  buildPubgAbilities,
+  normalizePubgAbilityRating,
   pubgTierBand,
+  type PubgAbility,
   type PubgPlayerCard,
 } from "@nexus/types";
+import { PubgEvalService } from "./pubg-eval.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { TEST_BOT_USER_WHERE } from "../common/test-bot.util";
 
@@ -38,7 +42,63 @@ export function summarizeCardStats(input: {
  */
 @Injectable()
 export class PubgCardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly evalService: PubgEvalService,
+  ) {}
+
+  /**
+   * 프로필 6각형 능력치 — 평균 킬·평균 딜·생존·팀 기여는 등급 평가의 점수에서,
+   * 운영·소통은 운영자가 넣은 값에서. 대표 계정이 없으면 null.
+   * 운영자 보정(±점수)은 뺀 기록 그대로의 값을 쓴다 — 보정은 등급을 고치는 장치다.
+   */
+  async getAbilities(
+    userId: string,
+    staff: boolean,
+  ): Promise<PubgAbility[] | null> {
+    const account = await this.prisma.pubgAccount.findFirst({
+      where: { userId },
+      orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+      select: { pubgTier: true, opsRating: true, commsRating: true },
+    });
+    if (!account) return null;
+    const evaluation = await this.evalService.evaluate(
+      userId,
+      account.pubgTier,
+      null,
+    );
+    return buildPubgAbilities(
+      {
+        kills: evaluation.items.kills?.score ?? null,
+        damage: evaluation.items.damage?.score ?? null,
+        survival: evaluation.autoGroups.SURVIVAL,
+        ops: account.opsRating,
+        comms: account.commsRating,
+        teamplay: evaluation.autoGroups.TEAMPLAY,
+      },
+      staff,
+    );
+  }
+
+  /** 운영·소통 저장(운영자). 비우면 「평가 없음」으로 돌아간다 */
+  async setAbilityRatings(
+    accountId: string,
+    input: { ops?: unknown; comms?: unknown },
+  ) {
+    const account = await this.prisma.pubgAccount.findUnique({
+      where: { id: accountId },
+      select: { id: true },
+    });
+    if (!account) throw new NotFoundException("PUBG 계정을 찾을 수 없습니다.");
+    return this.prisma.pubgAccount.update({
+      where: { id: accountId },
+      data: {
+        opsRating: normalizePubgAbilityRating(input.ops),
+        commsRating: normalizePubgAbilityRating(input.comms),
+      },
+      select: { id: true, opsRating: true, commsRating: true },
+    });
+  }
 
   /**
    * @param userIds 이 사람들만. 비우면 대표 배그 계정이 있는 모두(티어표)

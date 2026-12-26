@@ -176,14 +176,17 @@ export class PubgController {
     await this.historyService.assertHistoryVisible(requesterId, userId);
     // 공식 시즌 통계(평균 딜량·KDA·생존 시간)를 같이 싣는다. 호버 프로필·프로필·
     // 전적이 모두 이 응답을 쓰므로 여기 한 곳에 붙이면 세 화면에 다 나간다.
-    const [history, season, profile, stats] = await Promise.all([
+    const staff = canSeePubgScore(role);
+    const [history, season, profile, stats, abilities] = await Promise.all([
       this.historyService.getUserHistory(userId),
       this.pubgService.getSeasonStatsSnapshot(userId),
       // 전적 화면 머리(이름·편성 등급)와 모드별 전적 요약
-      this.historyService.getProfile(userId, canSeePubgScore(role)),
+      this.historyService.getProfile(userId, staff),
       this.historyService.getStats(userId),
+      // 프로필 6각형 능력치 — 숫자는 운영자에게만, 일반 사용자에게는 모양만
+      this.cardService.getAbilities(userId, staff),
     ]);
-    return { ...history, season, profile, stats };
+    return { ...history, season, profile, stats, abilities };
   }
 
   /**

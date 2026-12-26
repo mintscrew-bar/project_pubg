@@ -390,11 +390,14 @@ export {
   pubgTierBandLabel,
   canSeePubgScore,
 } from "./pubg-tier";
-export type {
-  PubgTier,
-  PubgTierBand,
-  PubgPlayerCard,
-} from "./pubg-tier";
+export type { PubgTier, PubgTierBand, PubgPlayerCard } from "./pubg-tier";
+export {
+  PUBG_ABILITIES,
+  PUBG_ABILITY_RATING_MAX,
+  buildPubgAbilities,
+  normalizePubgAbilityRating,
+} from "./pubg-ability";
+export type { PubgAbility, PubgAbilityKey } from "./pubg-ability";
 export { pubgMapLabel } from "./pubg-map";
 export { pubgSeasonAverages, formatPubgSurvival } from "./pubg-season-stats";
 export type { PubgSeasonStats, PubgSeasonAverages } from "./pubg-season-stats";

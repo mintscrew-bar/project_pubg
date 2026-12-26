@@ -66,6 +66,8 @@ import {
   type GameTitle,
 } from "@nexus/types";
 import { PubgProfileSection } from "@/components/pubg/PubgProfileSection";
+import { PubgProfileGrade } from "@/components/pubg/PubgProfileGrade";
+import type { PubgTierBand } from "@nexus/types";
 import { cn } from "@/lib/utils";
 import { UserName } from "@/components/cosmetics/UserName";
 import {
@@ -102,6 +104,10 @@ interface ProfileUser {
     isPrimary: boolean;
     pubgTier: string | null;
     nexusTier: string | null;
+    /** 등급 안 상·중·하 */
+    nexusBand?: PubgTierBand | null;
+    /** 판수가 모자라 보수적으로 잡은 등급 */
+    provisional?: boolean;
     nexusScore: number | null;
   }>;
   riotAccounts: Array<{
@@ -497,6 +503,11 @@ export default function UserProfilePage() {
   const friendBtn = getFriendButtonConfig();
   const settings = profile.settings;
   const showRiot = settings?.showRiotAccounts !== false;
+  // 배그 대표 계정 — 왼쪽 카드의 편성 등급 칸에 쓴다
+  const pubgPrimary =
+    profile?.pubgAccounts?.find((account) => account.isPrimary) ??
+    profile?.pubgAccounts?.[0] ??
+    null;
   const showChampStats = settings?.showChampionStats !== false;
   const highlightChampionId = settings?.highlightChampionId;
 
@@ -670,6 +681,11 @@ export default function UserProfilePage() {
               </a>
             ))}
           </div>
+
+          {/* 편성 등급 · 내전 기록 · 6각형 능력치 — 배그 프로필에서 대표 계정이 있을 때 */}
+          {activeGame === "PUBG" && pubgPrimary && (
+            <PubgProfileGrade userId={userId} account={pubgPrimary} />
+          )}
 
           {/* 소개·클랜·대표 계정 — 길면 이 칸만 스크롤 */}
           <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto border-t border-bg-tertiary pt-3">

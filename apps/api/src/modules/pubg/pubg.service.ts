@@ -805,6 +805,9 @@ export class PubgService {
         balanceAdjustNote: true,
         balanceAdjustedAt: true,
         balanceComputedAt: true,
+        // 6각형 능력치의 운영·소통 — 평가 화면에서 넣는다
+        opsRating: true,
+        commsRating: true,
         user: { select: { id: true, username: true, avatar: true } },
       },
     });

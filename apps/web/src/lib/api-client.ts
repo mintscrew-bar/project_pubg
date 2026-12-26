@@ -1589,6 +1589,8 @@ export interface PubgHistoryResponse {
   } | null;
   /** 모드별 전적 요약 */
   stats?: Record<PubgStatsMode, PubgPlayerStats>;
+  /** 6각형 능력치. 숫자(`value`)는 운영자에게만 실린다. 계정이 없으면 null */
+  abilities?: import("@nexus/types").PubgAbility[] | null;
   items: PubgHistoryItem[];
   summary: {
     scrimCount: number;
@@ -3656,6 +3658,9 @@ export interface PubgEvaluationRow {
   evaluatedTier: string | null;
   /** 점수만으로 본 등급 */
   scoreTier?: string | null;
+  /** 6각형 능력치의 운영·소통(0~100). 안 넣었으면 null */
+  opsRating?: number | null;
+  commsRating?: number | null;
   /** 스트리머 평가 요약(같이 내전한 사람들의 별점). 없으면 null — 점수에는 안 들어간다 */
   reviewSummary?: StreamerReviewSummary | null;
 }
@@ -3680,6 +3685,21 @@ export const adminApi = {
       PubgEvaluationRow,
       "evaluation" | "evaluatedTier"
     >;
+  },
+  /** 6각형 능력치의 운영·소통 저장(0~100, null 이면 비운다). 등급·편성 점수는 바꾸지 않는다 */
+  setPubgAbilities: async (
+    accountId: string,
+    ratings: { ops: number | null; comms: number | null },
+  ) => {
+    const response = await apiClient.patch(
+      `/admin/pubg/accounts/${accountId}/abilities`,
+      ratings,
+    );
+    return response.data as {
+      id: string;
+      opsRating: number | null;
+      commsRating: number | null;
+    };
   },
   /** 평가 결과를 등급에 적용 */
   applyPubgEvaluation: async (accountId: string) => {

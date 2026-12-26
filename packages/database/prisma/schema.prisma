@@ -444,6 +444,9 @@ model PubgAccount {
   balanceAdjustNote       String?
   balanceAdjustedById     String?
   balanceAdjustedAt       DateTime?
+  /// 6각형 능력치의 「운영」·「소통」 — 운영자가 0~100 으로 넣는다. 편성 점수에는 안 들어간다
+  opsRating               Int?
+  commsRating             Int?
   combatScore             Int?
   iglScore                Int?
   teamplayScore           Int?

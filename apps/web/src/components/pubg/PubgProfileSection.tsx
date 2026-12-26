@@ -1,10 +1,9 @@
 "use client";
 
 import { pubgTierBandLabel, type PubgTierBand } from "@nexus/types";
-import { useEffect, useState } from "react";
 import { Gamepad2 } from "lucide-react";
 import { PUBG_PLATFORM_LABELS } from "@nexus/types";
-import { pubgApi, type PubgHistoryResponse } from "@/lib/api-client";
+import { usePubgHistory } from "./PubgProfileGrade";
 import { PubgMatchHistory } from "./PubgMatchHistory";
 import {
   Badge,
@@ -75,28 +74,13 @@ export function PubgProfileSection({
   /** 내 프로필은 위에 관리 카드가 같은 목록을 보여줘서 이 카드를 숨긴다 */
   hideAccounts?: boolean;
 }) {
-  const [history, setHistory] = useState<PubgHistoryResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  // 왼쪽 카드의 편성 등급 칸과 같은 요청을 나눠 쓴다
+  const { data: history, isLoading: loading, error } = usePubgHistory(userId);
   // 상대가 내전 전적을 공개하지 않으면 서버가 403 을 준다. 실패와 구분해 안내한다.
-  const [hidden, setHidden] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const data = await pubgApi.getHistory(userId);
-        if (!cancelled) setHistory(data);
-      } catch (error: any) {
-        // 전적을 못 불러와도 계정 카드는 보여준다.
-        if (!cancelled && error?.response?.status === 403) setHidden(true);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+  // 전적을 못 불러와도 계정 카드는 보여준다.
+  const hidden =
+    (error as { response?: { status?: number } } | null)?.response?.status ===
+    403;
 
   return (
     <div className="space-y-4">
