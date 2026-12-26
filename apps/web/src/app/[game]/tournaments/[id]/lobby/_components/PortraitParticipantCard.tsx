@@ -138,6 +138,7 @@ export function PortraitParticipantCard({
   nameStyleCode,
   nameTint,
   pubgCard,
+  roster = false,
 }: {
   p: any;
   size: PortraitCardSize;
@@ -163,6 +164,11 @@ export function PortraitParticipantCard({
   nameTint?: NameTint | null;
   /** 배그 등급 카드(상중하·내전 기록) — 로비 목록이 참가자들 것을 한 번에 읽어 넘긴다 */
   pubgCard?: PubgPlayerCard | null;
+  /**
+   * 팀 명단 화면용 — 준비 표시(테이프·「대기 중」)를 빼고 그만큼 카드를 낮춘다.
+   * 팀이 확정된 뒤에는 사람별 준비가 없다(팀장 준비는 팀 칸 머리에 따로 나온다).
+   */
+  roster?: boolean;
 }) {
   // 관리자가 추가한 상품의 그림 정의가 들어오면 다시 그린다
   useCosmeticCatalog();
@@ -309,12 +315,12 @@ export function PortraitParticipantCard({
       className={cn(
         "group relative isolate flex min-w-0 flex-col items-center overflow-hidden rounded-xl",
         p.isReady ? "bg-bg-tertiary" : "bg-bg-tertiary/55",
-        PORTRAIT_CARD_HEIGHT.lg,
+        roster ? "h-[206px]" : PORTRAIT_CARD_HEIGHT.lg,
         // 가는 안쪽 선 — 내 카드는 강조색, 준비한 카드는 초록빛
         "ring-1 ring-inset",
         isSelf
           ? "ring-accent-primary/70"
-          : p.isReady && !frame
+          : p.isReady && !frame && !roster
             ? "ring-[rgb(94_240_150/0.34)]"
             : "ring-white/[0.09]",
       )}
@@ -445,7 +451,10 @@ export function PortraitParticipantCard({
       {/* 준비 상태 — 준비하면 초록 경고 테이프가 카드 아래쪽을 비스듬히 가로지른다. 띠 안에서
           「준비 완료 ///」가 이어져 옆으로 흐르고, 준비하는 순간 도장 찍히듯 튀어나온다(globals.css nx-ready-tape).
           같은 글자 묶음을 두 번 이어 붙여 끊김 없이 흐르게 한다 */}
-      {p.isReady ? (
+      {roster ? (
+        // 팀 명단 — 준비 표시 없이 내전 기록 칸만 아래로 붙인다
+        <div className="mt-auto" />
+      ) : p.isReady ? (
         <span
           role="status"
           aria-label="준비 완료"

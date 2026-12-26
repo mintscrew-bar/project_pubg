@@ -1,9 +1,21 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { ScrimProgressChart } from "./_components/ScrimProgressChart";
 import { KillMatchBoard, mergeTeamMembers } from "./_components/KillMatchBoard";
 import { ProvisionalBoard } from "./_components/ProvisionalBoard";
+import {
+  TeamRoster,
+  type RosterParticipant,
+  type RosterTeam,
+} from "./_components/TeamRoster";
 import { motion } from "framer-motion";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -41,7 +53,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  EmptyState,
   LoadingSpinner,
   HoldToEndButton,
 } from "@/components/ui";
@@ -494,6 +505,22 @@ export default function ScrimPage() {
             teamId: p.teamId ?? null,
           }))}
         teams={room?.teams ?? []}
+        roster={
+          <TeamRoster
+            teams={(room?.teams ?? []) as RosterTeam[]}
+            participants={(room?.participants ?? []) as RosterParticipant[]}
+            meId={user?.id}
+            footer={
+              isHost ? undefined : (
+                <p className="break-keep text-center text-xs text-text-secondary">
+                  {isCoop
+                    ? "방장이 설정을 마치면 벽킬내기가 시작됩니다."
+                    : "방장이 설정을 마치면 시작됩니다."}
+                </p>
+              )
+            }
+          />
+        }
         configuredRounds={room?.battleRoyaleRounds ?? 3}
         onCreate={handleCreate}
         // 진행 중에는 로비로 갈 일이 없다 — 방장만 길게 눌러 종료로 대기실에 돌아간다
@@ -608,7 +635,8 @@ export default function ScrimPage() {
       className={`flex-grow px-5 py-8 sm:px-6 md:py-10 lg:px-8 ${scrimDone && roomStatus === "COMPLETED" ? "pb-44" : ""}`}
     >
       <div
-        className={`mx-auto space-y-6 ${isTimed ? "max-w-[80rem]" : "max-w-5xl"}`}
+        // 팀장 준비 단계는 팀 명단을 넓게 편다
+        className={`mx-auto space-y-6 ${scrim.ready ? "max-w-[1720px]" : isTimed ? "max-w-[80rem]" : "max-w-5xl"}`}
       >
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -750,6 +778,8 @@ export default function ScrimPage() {
             ready={scrim.ready}
             meId={user?.id}
             roomId={roomId}
+            teams={(room?.teams ?? []) as RosterTeam[]}
+            participants={(room?.participants ?? []) as RosterParticipant[]}
             onChanged={load}
           />
         ) : null}
@@ -1132,11 +1162,15 @@ function KillMatchReady({
   ready,
   meId,
   roomId,
+  teams,
+  participants,
   onChanged,
 }: {
   ready: NonNullable<Scrim["ready"]>;
   meId: string | undefined;
   roomId: string;
+  teams: RosterTeam[];
+  participants: RosterParticipant[];
   onChanged: () => Promise<void> | void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -1159,64 +1193,57 @@ function KillMatchReady({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>팀장 준비</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-text-secondary">
-          팀장 {ready.readyCount}/{ready.requiredCount}명 준비됐습니다. 전원이
-          준비하면 그 순간 제한시간이 돌기 시작합니다.
-        </p>
-
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {ready.captains.map((captain) => (
-            <li
-              key={captain.teamId}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 ${
-                captain.ready
-                  ? "border-accent-success/40 bg-accent-success/[0.08]"
-                  : "border-bg-tertiary bg-bg-primary/40"
-              }`}
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-text-primary">
-                  {captain.teamName}
-                </span>
-                <span className="block truncate text-xs text-text-tertiary">
-                  {captain.username}
-                </span>
+    // 화면 머리(방 이름·단계)가 이미 있어 제목은 따로 두지 않는다.
+    // 폰에서는 바깥 여백을 지워 팀 칸이 화면 끝까지 넘어가게 한다
+    <div className="-mx-5 sm:-mx-6 lg:mx-0">
+      <TeamRoster
+        teams={teams}
+        participants={participants}
+        meId={meId}
+        readyByTeam={
+          new Map(
+            ready.captains.map((captain) => [captain.teamId, captain.ready]),
+          )
+        }
+        footer={
+          <>
+            <p className="whitespace-nowrap text-xs text-text-secondary">
+              팀장 준비{" "}
+              <span className="font-black text-text-primary">
+                {ready.readyCount}/{ready.requiredCount}
               </span>
-              <Badge variant={captain.ready ? "success" : "secondary"}>
-                {captain.ready ? "준비" : "대기"}
-              </Badge>
-            </li>
-          ))}
-        </ul>
-
-        {mine ? (
-          <Button
-            className="w-full"
-            variant={mine.ready ? "secondary" : "primary"}
-            disabled={busy}
-            onClick={toggle}
-          >
-            {mine.ready ? "준비 취소" : "준비"}
-          </Button>
-        ) : ready.requiredCount > 0 &&
-          ready.readyCount === ready.requiredCount ? (
-          // 팀장이 전부 테스트 봇인 방 — 봇은 누를 수 없어 방장이 대신 시작한다
-          // (방장이 아니면 서버가 거절한다)
-          <Button className="w-full" disabled={busy} onClick={toggle}>
-            경기 시작 (방장)
-          </Button>
-        ) : (
-          <p className="text-xs text-text-tertiary">
-            팀장이 모두 준비하면 자동으로 시작합니다.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+            </p>
+            {mine ? (
+              <Button
+                className="w-full"
+                size="lg"
+                variant={mine.ready ? "secondary" : "primary"}
+                disabled={busy}
+                onClick={toggle}
+              >
+                {mine.ready ? "준비 취소" : "준비"}
+              </Button>
+            ) : ready.requiredCount > 0 &&
+              ready.readyCount === ready.requiredCount ? (
+              // 팀장이 전부 테스트 봇인 방 — 봇은 누를 수 없어 방장이 대신 시작한다
+              // (방장이 아니면 서버가 거절한다)
+              <Button
+                className="w-full"
+                size="lg"
+                disabled={busy}
+                onClick={toggle}
+              >
+                경기 시작 (방장)
+              </Button>
+            ) : (
+              <p className="break-keep text-center text-xs text-text-tertiary">
+                팀장이 모두 준비하면 자동으로 시작합니다.
+              </p>
+            )}
+          </>
+        }
+      />
+    </div>
   );
 }
 
@@ -1305,6 +1332,7 @@ function ScrimSetup({
   killMatchRule,
   players,
   teams,
+  roster,
   isHost,
   busy,
   mode,
@@ -1322,6 +1350,8 @@ function ScrimSetup({
   killMatchRule: PubgPointRule | null;
   players: { userId: string; username: string; teamId: string | null }[];
   teams: { id: string; name: string }[];
+  /** 확정된 팀 명단 — 참가자에게는 이것이 화면의 전부, 방장에게는 설정 아래에 붙는다 */
+  roster: ReactNode;
   isHost: boolean;
   busy: boolean;
   mode: "KILL_MATCH" | "BATTLE_ROYALE" | "FREE_MATCH";
@@ -1344,21 +1374,18 @@ function ScrimSetup({
       defaultPointRuleForMode(mode));
 
   if (!isHost) {
+    // 참가자 — 방장이 설정하는 동안 확정된 팀 명단을 본다
     return (
-      <div className="flex flex-1 items-center justify-center px-5 py-20">
-        <EmptyState
-          icon={Trophy}
-          title={
-            coop
-              ? "아직 벽킬내기가 시작되지 않았습니다"
-              : "아직 스크림이 시작되지 않았습니다"
-          }
-          description={
-            coop
+      <div className="mx-auto w-full max-w-[1720px] flex-grow py-4 sm:py-6 lg:px-6">
+        <div className="mb-3 px-4 lg:px-0">
+          <h1 className="text-2xl font-bold text-text-primary">팀 구성 완료</h1>
+          <p className="mt-0.5 break-keep text-sm text-text-secondary">
+            {coop
               ? "방장이 시작하면 매치별 결과와 모든 스쿼드 합산 점수가 표시됩니다."
-              : "방장이 시작하면 경기별 결과와 누적 팀 순위가 표시됩니다."
-          }
-        />
+              : "방장이 시작하면 경기별 결과와 누적 팀 순위가 표시됩니다."}
+          </p>
+        </div>
+        {roster}
       </div>
     );
   }
@@ -1474,6 +1501,13 @@ function ScrimSetup({
             </div>
           </CardContent>
         </Card>
+      </div>
+      {/* 확정된 팀 명단 — 설정하면서 팀 구성을 바로 볼 수 있게 아래에 붙인다 */}
+      <div className="-mx-5 mt-8 lg:mx-auto lg:max-w-[1720px]">
+        <h2 className="mb-3 px-4 text-lg font-bold text-text-primary lg:px-0">
+          팀 구성
+        </h2>
+        {roster}
       </div>
     </div>
   );
