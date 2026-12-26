@@ -3,7 +3,12 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { findCoopTargetReach, type PubgGameMode } from "@nexus/types";
+import {
+  findCoopTargetReach,
+  pubgTierBand,
+  type PubgGameMode,
+} from "@nexus/types";
+import { isProvisionalTier } from "./pubg-card.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { resultTeamId } from "../scrim/scrim-snapshot.util";
 
@@ -227,7 +232,7 @@ export class PubgHistoryService {
   }
 
   /** 전적 화면 머리 — 이름과 편성 등급(지금 있는 1~9티어 그대로) */
-  async getProfile(userId: string) {
+  async getProfile(userId: string, staff = false) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -242,6 +247,7 @@ export class PubgHistoryService {
             lastMatchShard: true,
             nexusTier: true,
             nexusScore: true,
+            nexusTierSource: true,
             balanceSampleSize: true,
           },
         },
@@ -256,7 +262,12 @@ export class PubgHistoryService {
       playerName: account?.playerName ?? null,
       platform: account?.lastMatchShard ?? null,
       nexusTier: account?.nexusTier ?? null,
-      nexusScore: account?.nexusScore ?? null,
+      /** 등급 안 상·중·하 */
+      nexusBand: pubgTierBand(account?.nexusTier, account?.nexusScore),
+      /** 판수가 모자라 보수적으로 잡은 등급 */
+      provisional: isProvisionalTier(account),
+      // 편성 점수는 운영자(관리자·부운영자)만 본다
+      nexusScore: staff ? (account?.nexusScore ?? null) : null,
       /** 등급 산정에 쓰인 라운드 수 */
       tierSampleSize: account?.balanceSampleSize ?? null,
     };

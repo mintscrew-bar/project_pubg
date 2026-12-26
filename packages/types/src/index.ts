@@ -385,8 +385,16 @@ export {
   PUBG_TIER_CHANGE_MARGIN,
   pubgTierGap,
   pubgTierLabel,
+  PUBG_TIER_BANDS,
+  pubgTierBand,
+  pubgTierBandLabel,
+  canSeePubgScore,
 } from "./pubg-tier";
-export type { PubgTier } from "./pubg-tier";
+export type {
+  PubgTier,
+  PubgTierBand,
+  PubgPlayerCard,
+} from "./pubg-tier";
 export { pubgMapLabel } from "./pubg-map";
 export { pubgSeasonAverages, formatPubgSurvival } from "./pubg-season-stats";
 export type { PubgSeasonStats, PubgSeasonAverages } from "./pubg-season-stats";

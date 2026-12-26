@@ -11,6 +11,7 @@ import { PubgRankingService } from "./pubg-ranking.service";
 import { PubgSearchService } from "./pubg-search.service";
 
 import { PubgEvalService } from "./pubg-eval.service";
+import { PubgCardService } from "./pubg-card.service";
 @Module({
   imports: [DiscordModule],
   controllers: [PubgController, PubgAdminController],
@@ -22,6 +23,7 @@ import { PubgEvalService } from "./pubg-eval.service";
     PubgRankingService,
     PubgSearchService,
     PubgEvalService,
+    PubgCardService,
     // 봇이 꺼져 있어도 결과 보고는 되어야 해서 선택 의존으로 넣는다.
     { provide: "DISCORD_BOT_SERVICE", useExisting: DiscordBotService },
   ],

@@ -248,6 +248,7 @@ describe("PubgController 연결", () => {
       history as any,
       {} as any,
       search as any,
+      {} as any,
     );
     return { controller, history, search, pubg };
   };
@@ -256,9 +257,9 @@ describe("PubgController 연결", () => {
     const { controller, history } = build3();
     history.assertHistoryVisible.mockRejectedValue(new ForbiddenException());
 
-    await expect(controller.getUserHistory("u1", "u2")).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      controller.getUserHistory("u1", "USER", "u2"),
+    ).rejects.toBeInstanceOf(ForbiddenException);
 
     expect(history.assertHistoryVisible).toHaveBeenCalledWith("u1", "u2");
     expect(history.getUserHistory).not.toHaveBeenCalled();
@@ -267,7 +268,9 @@ describe("PubgController 연결", () => {
   it("공개이면 기록을 돌려준다", async () => {
     const { controller, history, pubg } = build3();
 
-    await expect(controller.getUserHistory("u1", "u2")).resolves.toEqual({
+    await expect(
+      controller.getUserHistory("u1", "USER", "u2"),
+    ).resolves.toEqual({
       items: [],
       season: null,
       profile: null,

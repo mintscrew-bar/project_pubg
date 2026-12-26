@@ -54,8 +54,11 @@ export class UserController {
 
   @Get("me")
   @Throttle({ default: { limit: 30, ttl: 60000 } }) // 분당 30회
-  async getMyProfile(@CurrentUser("sub") userId: string) {
-    return this.userService.getProfile(userId, userId);
+  async getMyProfile(
+    @CurrentUser("sub") userId: string,
+    @CurrentUser("role") role: string,
+  ) {
+    return this.userService.getProfile(userId, userId, role);
   }
 
   @Get("stats")
@@ -283,6 +286,7 @@ export class UserController {
 
   @Get(":id/hover-profile")
   async getHoverProfile(
+    @CurrentUser("role") role: string,
     @Param("id") id: string,
     // 보고 있는 화면의 게임. 배그 로비에서 솔로랭크 티어가 뜨면 안 된다.
     @Query("game") game?: string,
@@ -291,6 +295,7 @@ export class UserController {
       id,
       // 게임을 안 적으면 배그다. 롤을 못 박은 요청만 롤 기록을 본다(롤 화면은 다음 단계에서 지운다)
       game === "LOL" ? GameTitle.LOL : GameTitle.PUBG,
+      role,
     );
   }
 
@@ -314,8 +319,9 @@ export class UserController {
   @Get(":id")
   async getProfile(
     @CurrentUser("sub") requesterId: string,
+    @CurrentUser("role") role: string,
     @Param("id") id: string,
   ) {
-    return this.userService.getProfile(id, requesterId);
+    return this.userService.getProfile(id, requesterId, role);
   }
 }

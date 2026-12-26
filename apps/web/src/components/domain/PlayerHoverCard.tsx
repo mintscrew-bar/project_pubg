@@ -1,6 +1,5 @@
 "use client";
 
-import { pubgTierLabel } from "@nexus/types";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import {
@@ -17,6 +16,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { pubgApi, userApi } from "@/lib/api-client";
 import { PubgSeasonStatsCompact } from "@/components/pubg/PubgSeasonStats";
+import { PubgTierTag } from "@/components/pubg/PubgTierTag";
 import {
   ChampionIcon,
   PositionIcon,
@@ -285,6 +285,8 @@ export function PlayerHoverCard({
   const isActualBot = data ? /^testbot_\d+$/.test(data.username) : false;
   const riot = data?.riotAccount ?? null;
   const pubg = data?.pubgAccount ?? null;
+  // 내전 기록 요약(모든 모드 합) — 전적 응답에 실려 온다. 비공개면 없다
+  const scrimStats = pubgHistory?.stats?.ALL ?? null;
 
   const champions = [...(riot?.championPreferences ?? [])].sort(
     (a, b) => a.order - b.order,
@@ -425,12 +427,17 @@ export function PlayerHoverCard({
                           공식 {pubg.pubgTier}
                         </span>
                       )}
-                      <span
-                        className="text-sm font-black"
-                        style={{ color: ACCENT }}
-                      >
-                        {pubgTierLabel(pubg.nexusTier)}
-                      </span>
+                      <PubgTierTag
+                        tier={pubg.nexusTier}
+                        band={pubg.nexusBand}
+                        tone="tint"
+                        className="text-xs"
+                      />
+                      {pubg.provisional && (
+                        <span className="text-[10px] font-bold text-text-muted">
+                          임시
+                        </span>
+                      )}
                     </div>
                   </>
                 )}
@@ -479,6 +486,64 @@ export function PlayerHoverCard({
 
           <div className="space-y-2.5 px-4 pb-4">
             {/* ── 배그 공식 시즌 지표 ── */}
+            {/* ── 배그 내전 기록 — 대기실 카드·티어표 카드와 같은 세 칸 ── */}
+            {pubg && (
+              <div>
+                <p className="mb-1.5 text-[10px] font-semibold text-text-muted">
+                  내전 기록
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    // 편성 점수는 운영자(관리자·부운영자)에게만 실려 온다 — 그때는 판 대신 점수
+                    pubg.nexusScore != null
+                      ? {
+                          label: "편성 점수",
+                          value: String(pubg.nexusScore),
+                          own: true,
+                        }
+                      : {
+                          label: "판",
+                          value: scrimStats?.games
+                            ? String(scrimStats.games)
+                            : "–",
+                          own: false,
+                        },
+                    {
+                      label: "KDA",
+                      value:
+                        scrimStats?.kda != null
+                          ? scrimStats.kda.toFixed(2)
+                          : "–",
+                      own: false,
+                    },
+                    {
+                      label: "평딜",
+                      value:
+                        scrimStats?.averageDamage != null
+                          ? String(scrimStats.averageDamage)
+                          : "–",
+                      own: false,
+                    },
+                  ].map((cell) => (
+                    <div
+                      key={cell.label}
+                      className="rounded-lg bg-accent-primary/10 px-2 py-1.5 text-center"
+                    >
+                      <p className="whitespace-nowrap text-[10px] text-text-tertiary">
+                        {cell.label}
+                      </p>
+                      <p
+                        className={`whitespace-nowrap text-sm font-black tabular-nums ${
+                          cell.own ? "text-accent-primary" : "text-text-primary"
+                        }`}
+                      >
+                        {cell.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {pubg && <PubgSeasonStatsCompact season={pubgHistory?.season} />}
             {/* ── 선호 라인 ── */}
             {(mainRole || subRole) && (

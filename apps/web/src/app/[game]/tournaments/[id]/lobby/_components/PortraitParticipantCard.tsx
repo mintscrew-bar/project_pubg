@@ -1,7 +1,6 @@
 "use client";
 
-import { pubgTierLabel } from "@nexus/types";
-import type { NameTint } from "@nexus/types";
+import type { NameTint, PubgPlayerCard } from "@nexus/types";
 import { useRef } from "react";
 import Image from "next/image";
 import { Crown, UserMinus, UserPlus, Volume2, VolumeX } from "lucide-react";
@@ -16,6 +15,7 @@ import { CosmeticEffect } from "@/components/cosmetics/effects";
 import { LiveBanner } from "@/components/cosmetics/live-banner";
 import { AvatarDecoration } from "@/components/cosmetics/avatar-effects";
 import { UserName } from "@/components/cosmetics/UserName";
+import { PubgTierTag } from "@/components/pubg/PubgTierTag";
 import { PositionIcon } from "./icons";
 
 /**
@@ -40,9 +40,13 @@ export const PORTRAIT_GRID_COLS: Record<PortraitCardSize, string> = {
   xs: "grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6",
 };
 
-/** 크기별 카드 높이 — 빈 자리 카드도 같은 높이를 쓴다 */
+/**
+ * 크기별 카드 높이 — 빈 자리 카드도 같은 높이를 쓴다.
+ * 세로 카드는 아래쪽에 내전 기록 칸(판·KDA·평딜)을 두려고 210 → 250px 로 키웠다
+ * (2026-12-26 사용자 결정: 사진·이름 크기는 그대로 두고 카드를 키운다).
+ */
 export const PORTRAIT_CARD_HEIGHT: Record<PortraitCardSize, string> = {
-  lg: "h-[210px]",
+  lg: "h-[250px]",
   xs: "h-12",
 };
 
@@ -133,6 +137,7 @@ export function PortraitParticipantCard({
   avatarFrameCode,
   nameStyleCode,
   nameTint,
+  pubgCard,
 }: {
   p: any;
   size: PortraitCardSize;
@@ -156,6 +161,8 @@ export function PortraitParticipantCard({
   nameStyleCode?: string | null;
   /** 닉네임 글꼴에 고른 색(색상 회전 도) */
   nameTint?: NameTint | null;
+  /** 배그 등급 카드(상중하·내전 기록) — 로비 목록이 참가자들 것을 한 번에 읽어 넘긴다 */
+  pubgCard?: PubgPlayerCard | null;
 }) {
   // 관리자가 추가한 상품의 그림 정의가 들어오면 다시 그린다
   useCosmeticCatalog();
@@ -333,6 +340,15 @@ export function PortraitParticipantCard({
         />
       )}
 
+      {/* 왼쪽 위: 배그 편성 등급 태그 — 팀을 짤 때 가장 먼저 보는 값 */}
+      {pubg && (
+        <PubgTierTag
+          tier={pubg.nexusTier}
+          band={pubgCard?.band ?? null}
+          className="absolute left-2 top-2 z-10"
+        />
+      )}
+
       {/* 오른쪽 위: 친구 추가·강퇴(마우스를 올렸을 때만) */}
       <div className="absolute right-2 top-2 z-20 flex gap-1">
         {actionButtons}
@@ -403,15 +419,6 @@ export function PortraitParticipantCard({
               {pubgPlatform}
             </span>
           )}
-          {/* 배그 편성 등급 — 팀을 짤 때 가장 먼저 보는 값 */}
-          {pubg && (
-            <span
-              className="flex-none whitespace-nowrap font-bold text-accent-primary"
-              title="편성 등급"
-            >
-              {pubgTierLabel(pubg.nexusTier)}
-            </span>
-          )}
           {mainRole && (
             <span
               className="flex-none"
@@ -439,7 +446,13 @@ export function PortraitParticipantCard({
           「준비 완료 ///」가 이어져 옆으로 흐르고, 준비하는 순간 도장 찍히듯 튀어나온다(globals.css nx-ready-tape).
           같은 글자 묶음을 두 번 이어 붙여 끊김 없이 흐르게 한다 */}
       {p.isReady ? (
-        <span role="status" aria-label="준비 완료" className="nx-ready-tape">
+        <span
+          role="status"
+          aria-label="준비 완료"
+          className="nx-ready-tape"
+          // 배그 카드는 아래에 내전 기록 칸이 있어, 띠를 그 위로 올려 숫자를 가리지 않게 한다
+          style={pubg ? { bottom: 56 } : undefined}
+        >
           <span className="nx-ready-tape__run" aria-hidden>
             {[0, 1].map((half) => (
               <span key={half}>
@@ -453,8 +466,50 @@ export function PortraitParticipantCard({
           </span>
         </span>
       ) : (
-        <div className="mb-3 mt-auto flex h-5 items-center justify-center">
+        <div
+          className={cn(
+            "mt-auto flex h-5 items-center justify-center",
+            pubg ? "mb-2" : "mb-3",
+          )}
+        >
           <span className="text-[11px] font-bold text-white/40">대기 중</span>
+        </div>
+      )}
+
+      {/* 배그 내전 기록 — 판·KDA·평딜. 티어표 카드와 같은 세 칸. 기록이 없으면 줄표 */}
+      {pubg && (
+        <div
+          className={cn(
+            "relative z-[4] mx-1.5 mb-1.5 grid w-[calc(100%-12px)] grid-cols-3 rounded-lg bg-black/45 py-1.5 text-center",
+            p.isReady ? "mt-auto" : "opacity-70",
+          )}
+        >
+          {[
+            {
+              label: "판",
+              value: pubgCard?.games ? String(pubgCard.games) : "–",
+            },
+            {
+              label: "KDA",
+              value: pubgCard?.kda != null ? pubgCard.kda.toFixed(2) : "–",
+            },
+            {
+              label: "평딜",
+              value:
+                pubgCard?.averageDamage != null
+                  ? String(pubgCard.averageDamage)
+                  : "–",
+            },
+          ].map((cell) => (
+            <div key={cell.label} className="min-w-0">
+              <p className="text-[13px] font-black tabular-nums leading-tight text-white">
+                {cell.value}
+              </p>
+              <p className="text-[10px] leading-tight text-white/45">
+                {cell.label}
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </div>

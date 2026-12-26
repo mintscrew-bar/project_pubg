@@ -656,6 +656,11 @@ export const userApi = {
       lastMatchShard: "STEAM" | "KAKAO" | null;
       pubgTier: string | null;
       nexusTier: string | null;
+      /** 등급 안 상·중·하. 배린이·산정 전은 null */
+      nexusBand?: import("@nexus/types").PubgTierBand | null;
+      /** 판수가 모자라 보수적으로 잡은 등급 */
+      provisional?: boolean;
+      /** 편성 점수 — 운영자(관리자·부운영자)에게만 온다 */
       nexusScore: number | null;
       nexusTierSource: "NONE" | "SELF" | "ADMIN" | "AUTO";
     } | null;
@@ -1574,6 +1579,11 @@ export interface PubgHistoryResponse {
     playerName: string | null;
     platform: "STEAM" | "KAKAO" | null;
     nexusTier: string | null;
+    /** 등급 안 상·중·하. 배린이·산정 전은 null */
+    nexusBand?: import("@nexus/types").PubgTierBand | null;
+    /** 판수가 모자라 보수적으로 잡은 등급 */
+    provisional?: boolean;
+    /** 편성 점수 — 운영자(관리자·부운영자)에게만 온다 */
     nexusScore: number | null;
     tierSampleSize: number | null;
   } | null;
@@ -1660,6 +1670,25 @@ export const pubgApi = {
   getHistory: async (userId: string) => {
     const response = await apiClient.get(`/pubg/history/${userId}`);
     return response.data as PubgHistoryResponse;
+  },
+
+  /**
+   * 티어표 — 대표 배그 계정이 있는 모두의 등급 카드.
+   * 운영자(관리자·부운영자)는 편성 점수가 실린 쪽을 부른다.
+   */
+  getTierTable: async (staff: boolean) => {
+    const response = await apiClient.get(
+      staff ? "/admin/pubg/tier-table" : "/pubg/tier-table",
+    );
+    return response.data as import("@nexus/types").PubgPlayerCard[];
+  },
+
+  /** 등급 카드 — 대기실 카드가 참가자들의 상중하·내전 기록을 한 번에 읽는다 */
+  getCards: async (userIds: string[]) => {
+    const response = await apiClient.get("/pubg/cards", {
+      params: { ids: userIds.join(",") },
+    });
+    return response.data as import("@nexus/types").PubgPlayerCard[];
   },
 
   /** 내전 하나의 판 목록과 팀원 기록 — 방이 지워진 내전도 열린다 */

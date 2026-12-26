@@ -24,7 +24,7 @@ import {
 } from "@/components/domain/ProfileStats";
 import { ClanTag } from "@/components/domain/ClanEmblem";
 import { matchApi, pubgApi, reputationApi, userApi } from "@/lib/api-client";
-import { pubgTierLabel } from "@nexus/types";
+import { pubgTierBandLabel } from "@nexus/types";
 import { PubgSeasonStatsCompact } from "@/components/pubg/PubgSeasonStats";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCurrentGame } from "@/hooks/useCurrentGame";
@@ -563,7 +563,7 @@ export function PlayerProfileModal({
                 <SummaryChip
                   icon={Swords}
                   label="편성 등급"
-                  value={pubgTierLabel(pubg?.nexusTier)}
+                  value={pubgTierBandLabel(pubg?.nexusTier, pubg?.nexusBand)}
                   detail={
                     pubg
                       ? `${pubg.playerName}${pubg.nexusScore != null ? ` · ${pubg.nexusScore}점` : ""}${pubg.pubgTier ? ` · 공식 ${pubg.pubgTier}` : ""}`

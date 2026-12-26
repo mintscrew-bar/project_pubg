@@ -21,6 +21,7 @@ import { Roles } from "../auth/decorators/roles.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { SetPubgTierDto } from "./dto";
 import { PubgService } from "./pubg.service";
+import { PubgCardService } from "./pubg-card.service";
 
 /** 본인 신고 확인 — 승인하면 신고 점수가 등급이 된다. */
 class ResolvePubgClaimDto {
@@ -53,7 +54,17 @@ class SetPubgAdjustmentsDto {
 @Controller("admin/pubg")
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class PubgAdminController {
-  constructor(private readonly pubgService: PubgService) {}
+  constructor(
+    private readonly pubgService: PubgService,
+    private readonly cardService: PubgCardService,
+  ) {}
+
+  /** 티어표(운영자용) — 편성 점수까지 실린다 */
+  @Get("tier-table")
+  @Roles(UserRole.ADMIN, UserRole.MODERATOR)
+  getTierTable() {
+    return this.cardService.getCards({ staff: true });
+  }
 
   @Patch("accounts/:id/tier")
   @Roles(UserRole.ADMIN, UserRole.MODERATOR)

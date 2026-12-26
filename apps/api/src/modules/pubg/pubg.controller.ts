@@ -26,6 +26,8 @@ import { PubgService } from "./pubg.service";
 import { PubgHistoryService } from "./pubg-history.service";
 import { PubgRankingService } from "./pubg-ranking.service";
 import { PubgSearchService } from "./pubg-search.service";
+import { PUBG_CARD_MAX_IDS, PubgCardService } from "./pubg-card.service";
+import { canSeePubgScore } from "@nexus/types";
 
 /**
  * PUBG API 를 부르는 회원 경로에 거는 사용자별 제한(분당 횟수).
@@ -53,6 +55,7 @@ export class PubgController {
     private readonly historyService: PubgHistoryService,
     private readonly rankingService: PubgRankingService,
     private readonly searchService: PubgSearchService,
+    private readonly cardService: PubgCardService,
   ) {}
 
   @Get("accounts")
@@ -124,6 +127,33 @@ export class PubgController {
   }
 
   /**
+   * 티어표 — 대표 배그 계정이 있는 모두의 등급·상중하·내전 기록.
+   * 랭킹처럼 로그인 없이도 본다. 편성 점수는 싣지 않는다(운영자는 `admin/pubg/tier-table`).
+   */
+  @Public()
+  @Get("tier-table")
+  getTierTable() {
+    return this.cardService.getCards({ staff: false });
+  }
+
+  /**
+   * 등급 카드 — 대기실 카드가 참가자들의 상중하·내전 기록을 한 번에 읽는다.
+   * 운영자가 부르면 편성 점수도 실린다.
+   */
+  @Get("cards")
+  getCards(@CurrentUser("role") role: string, @Query("ids") ids?: string) {
+    const userIds = (typeof ids === "string" ? ids.split(",") : [])
+      .map((id) => id.trim())
+      .filter(Boolean)
+      .slice(0, PUBG_CARD_MAX_IDS);
+    if (userIds.length === 0) return [];
+    return this.cardService.getCards({
+      userIds,
+      staff: canSeePubgScore(role),
+    });
+  }
+
+  /**
    * 배그 내전 기록 검색 — 닉네임 또는 PUBG 닉네임으로 NEXUS 유저를 찾는다.
    * PUBG API 를 부르지 않는다(앱 전체 10 req/분 예산을 쓰지 않는다). 로그인한 사용자만.
    */
@@ -140,6 +170,7 @@ export class PubgController {
   @Get("history/:userId")
   async getUserHistory(
     @CurrentUser("sub") requesterId: string,
+    @CurrentUser("role") role: string,
     @Param("userId") userId: string,
   ) {
     await this.historyService.assertHistoryVisible(requesterId, userId);
@@ -149,7 +180,7 @@ export class PubgController {
       this.historyService.getUserHistory(userId),
       this.pubgService.getSeasonStatsSnapshot(userId),
       // 전적 화면 머리(이름·편성 등급)와 모드별 전적 요약
-      this.historyService.getProfile(userId),
+      this.historyService.getProfile(userId, canSeePubgScore(role)),
       this.historyService.getStats(userId),
     ]);
     return { ...history, season, profile, stats };

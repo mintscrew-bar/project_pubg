@@ -112,3 +112,71 @@ export function stabilizePubgTier(input: {
     ? (String(next) as PubgTier)
     : (String(previous) as PubgTier);
 }
+
+/**
+ * 등급 안의 구간 — 상·중·하 (사용자 결정 2026-12-26).
+ *
+ * 편성 점수는 운영자(관리자·부운영자)만 본다. 대신 같은 등급 안에서 어디쯤인지를
+ * 세 구간으로 알려 준다. 그 등급의 점수 폭을 셋으로 똑같이 나눈다
+ * (7티어 40~50점이면 하 40~43.3 · 중 43.3~46.6 · 상 46.6~50).
+ */
+export const PUBG_TIER_BANDS = ["상", "중", "하"] as const;
+export type PubgTierBand = (typeof PUBG_TIER_BANDS)[number];
+
+/**
+ * 등급과 점수 → 구간.
+ * - 등급이 없으면(산정 전) 구간도 없다
+ * - 배린이는 나누지 않는다 — 배린이 판정은 점수를 한 값에 묶어서 구간이 의미가 없다
+ * - 점수가 없는 등급(운영자가 등급만 정한 경우)은 가운데로 둔다
+ * - 등급이 확확 바뀌지 않게 버티는 동안에는 점수가 그 등급의 폭을 벗어날 수 있다.
+ *   그때는 가까운 끝(상 또는 하)으로 붙인다
+ */
+export function pubgTierBand(
+  tier: string | null | undefined,
+  score: number | null | undefined,
+): PubgTierBand | null {
+  const index = PUBG_TIERS.indexOf(tier as PubgTier);
+  if (index === -1 || tier === PUBG_NEWBIE_TIER) return null;
+  if (score === null || score === undefined) return "중";
+  const floor = PUBG_TIER_CUTOFFS[index];
+  const ceil = index === 0 ? 100 : PUBG_TIER_CUTOFFS[index - 1];
+  const position = (score - floor) / (ceil - floor);
+  return position >= 2 / 3 ? "상" : position >= 1 / 3 ? "중" : "하";
+}
+
+/** 화면 표기 — "7티어 상", "배린이", "등급 산정 전" */
+export function pubgTierBandLabel(
+  tier: string | null | undefined,
+  band: PubgTierBand | null | undefined,
+): string {
+  const label = pubgTierLabel(tier);
+  return band ? `${label} ${band}` : label;
+}
+
+/** 편성 점수를 볼 수 있는 역할 — 관리자와 부운영자 */
+export function canSeePubgScore(role: string | null | undefined): boolean {
+  return role === "ADMIN" || role === "MODERATOR";
+}
+
+/**
+ * 사람 한 명의 등급 카드 — 티어표·대기실 카드가 같이 쓴다.
+ * 편성 점수(`score`)는 운영자가 볼 때만 실려 온다.
+ */
+export interface PubgPlayerCard {
+  userId: string;
+  username: string;
+  avatar: string | null;
+  /** 대표 배그 닉네임 */
+  playerName: string | null;
+  /** 편성 등급 "1"~"10". 없으면 산정 전 */
+  tier: string | null;
+  band: PubgTierBand | null;
+  /** 판수가 모자라 보수적으로 잡은 등급 */
+  provisional: boolean;
+  streamer: boolean;
+  /** 내전 판수·KDA((킬+어시스트)÷데스)·평균 딜량. 기록이 없으면 0·null */
+  games: number;
+  kda: number | null;
+  averageDamage: number | null;
+  score?: number | null;
+}

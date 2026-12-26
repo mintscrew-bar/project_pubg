@@ -1,5 +1,6 @@
 "use client";
 
+import { PubgBandChip } from "./PubgTierTag";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -212,21 +213,33 @@ function ProfileCard({
         <div>
           <p className="text-xs text-text-tertiary">편성 등급</p>
           <p
-            className={`whitespace-nowrap text-2xl font-black ${
+            className={`flex items-center gap-2 whitespace-nowrap text-2xl font-black ${
               profile.nexusTier ? "text-accent-primary" : "text-text-secondary"
             }`}
           >
             {pubgTierLabel(profile.nexusTier)}
+            {profile.nexusBand && (
+              <PubgBandChip
+                band={profile.nexusBand}
+                className="h-7 w-7 rounded-lg text-base"
+              />
+            )}
+            {profile.provisional && (
+              <span className="text-xs font-bold text-text-tertiary">임시</span>
+            )}
           </p>
         </div>
-        {profile.nexusScore !== null && (
+        {/* 편성 점수는 운영자(관리자·부운영자)에게만 실려 온다 */}
+        {(profile.nexusScore !== null || !!profile.tierSampleSize) && (
           <div className="text-right text-xs text-text-tertiary">
-            <p>
-              편성 점수{" "}
-              <span className="font-bold text-text-primary">
-                {profile.nexusScore}
-              </span>
-            </p>
+            {profile.nexusScore !== null && (
+              <p>
+                편성 점수{" "}
+                <span className="font-bold text-text-primary">
+                  {profile.nexusScore}
+                </span>
+              </p>
+            )}
             {!!profile.tierSampleSize && (
               <p className="mt-0.5 whitespace-nowrap">
                 내전 {profile.tierSampleSize}판 반영

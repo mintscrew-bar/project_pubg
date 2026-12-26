@@ -1,6 +1,6 @@
 "use client";
 
-import { pubgTierLabel } from "@nexus/types";
+import { pubgTierBandLabel, type PubgTierBand } from "@nexus/types";
 import { useEffect, useState } from "react";
 import { Gamepad2 } from "lucide-react";
 import { PUBG_PLATFORM_LABELS } from "@nexus/types";
@@ -22,6 +22,9 @@ interface PubgAccountSummary {
   isPrimary: boolean;
   pubgTier: string | null;
   nexusTier: string | null;
+  /** 등급 안 상·중·하 */
+  nexusBand?: PubgTierBand | null;
+  /** 운영자(관리자·부운영자)에게만 온다 */
   nexusScore: number | null;
   /** 등급이 어디서 나왔는지. NONE 은 "판단할 자료가 없다"는 뜻이다. */
   nexusTierSource?: "NONE" | "SELF" | "ADMIN" | "AUTO";
@@ -132,7 +135,10 @@ export function PubgProfileSection({
                     )}
                     {account.nexusTier ? (
                       <Badge variant="primary">
-                        {pubgTierLabel(account.nexusTier)}
+                        {pubgTierBandLabel(
+                          account.nexusTier,
+                          account.nexusBand,
+                        )}
                       </Badge>
                     ) : (
                       // 등급 없음과 최하위 등급은 다르다. 그대로 적는다.

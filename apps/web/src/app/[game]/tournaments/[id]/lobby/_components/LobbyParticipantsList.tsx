@@ -12,6 +12,7 @@ import {
   portraitCardSize,
 } from "./PortraitParticipantCard";
 import { useCosmeticLoadouts } from "@/components/cosmetics/useCosmeticLoadouts";
+import { usePubgCards } from "@/components/pubg/usePubgCards";
 
 /**
  * 대기석에 한 번에 그리는 인원.
@@ -109,6 +110,12 @@ export function LobbyParticipantsList({
   // 참가자들이 장착한 카드 장식 — 초상화 카드에서만 그린다(큰 방의 작은 카드는 장식이 없다)
   const loadouts = useCosmeticLoadouts(
     layout === "cards" && !isManualTeamMode
+      ? waitingPlayers.map((player: any) => player.userId)
+      : [],
+  );
+  // 배그 방 — 참가자들의 등급 상중하·내전 기록을 한 번에 읽어 카드에 넘긴다
+  const pubgCards = usePubgCards(
+    layout === "cards" && !isManualTeamMode && room.gameTitle === "PUBG"
       ? waitingPlayers.map((player: any) => player.userId)
       : [],
   );
@@ -320,6 +327,7 @@ export function LobbyParticipantsList({
               avatarFrameCode={loadouts[participant.userId]?.AVATAR_FRAME}
               nameStyleCode={loadouts[participant.userId]?.NAME_STYLE}
               nameTint={loadouts[participant.userId]?.nameTint}
+              pubgCard={pubgCards.get(participant.userId)}
             />
           ))}
           {/* 빈 자리도 칸으로 — 단, 큰 방(xs)은 수십 칸이 되니 아래 한 줄로만 */}

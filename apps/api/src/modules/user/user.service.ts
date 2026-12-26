@@ -1,3 +1,5 @@
+import { canSeePubgScore, pubgTierBand } from "@nexus/types";
+import { isProvisionalTier } from "../pubg/pubg-card.service";
 import {
   Injectable,
   NotFoundException,
@@ -65,7 +67,11 @@ export class UserService {
     return authProvider?.user || null;
   }
 
-  async getProfile(userId: string, requesterId?: string) {
+  async getProfile(
+    userId: string,
+    requesterId?: string,
+    requesterRole?: string,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: {
@@ -170,6 +176,11 @@ export class UserService {
       }
     }
 
+    // 배그 계정 — 등급 안 상·중·하를 붙이고, 편성 점수는 운영자에게만 남긴다
+    safeUser.pubgAccounts = safeUser.pubgAccounts.map((account) =>
+      withPubgBand(account, requesterRole),
+    );
+
     // 비활성화된 플랫폼 제거
     safeUser.streamerProfiles = (safeUser.streamerProfiles ?? []).filter(
       (p: any) => p.isActive,
@@ -259,7 +270,11 @@ export class UserService {
    * `game` 은 보고 있는 화면의 게임이다. 배그 로비에서 이름 위에 올렸는데
    * 솔로랭크 티어와 라인이 뜨면 안 된다 — 해당 게임 데이터만 내보낸다.
    */
-  async getHoverProfile(userId: string, game: GameTitle = GameTitle.PUBG) {
+  async getHoverProfile(
+    userId: string,
+    game: GameTitle = GameTitle.PUBG,
+    requesterRole?: string,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -299,6 +314,7 @@ export class UserService {
             nexusTier: true,
             nexusScore: true,
             nexusTierSource: true,
+            balanceSampleSize: true,
           },
         },
         clanMemberships: {
@@ -373,7 +389,8 @@ export class UserService {
           balanceScoreVersion: undefined,
         }
       : null;
-    const pubgAccount = isPubg ? (user.pubgAccounts[0] ?? null) : null;
+    const rawPubg = isPubg ? (user.pubgAccounts[0] ?? null) : null;
+    const pubgAccount = rawPubg ? withPubgBand(rawPubg, requesterRole) : null;
     const clan = user.clanMemberships[0]?.clan ?? null;
 
     // KDA 는 롤 개념이다. 배그 로비에서 보여줄 값이 아니다.
@@ -1035,4 +1052,24 @@ export class UserService {
       orderBy: { createdAt: "desc" },
     });
   }
+}
+
+/**
+ * 배그 계정을 화면으로 내보내기 전에 — 등급 안 상·중·하와 「임시」 여부를 붙이고,
+ * 편성 점수는 운영자(관리자·부운영자)가 아니면 지운다(사용자 결정 2026-12-26).
+ */
+function withPubgBand<
+  T extends {
+    nexusTier: string | null;
+    nexusScore: number | null;
+    nexusTierSource: string | null;
+    balanceSampleSize: number | null;
+  },
+>(account: T, requesterRole?: string) {
+  return {
+    ...account,
+    nexusBand: pubgTierBand(account.nexusTier, account.nexusScore),
+    provisional: isProvisionalTier(account),
+    nexusScore: canSeePubgScore(requesterRole) ? account.nexusScore : null,
+  };
 }
