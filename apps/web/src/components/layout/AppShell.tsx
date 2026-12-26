@@ -15,7 +15,6 @@ import { RoomInvitePopup } from "@/components/rooms/RoomInvitePopup";
 import { CommendationPrompt } from "@/components/reputation/CommendationPrompt";
 import { NoticePopup } from "@/components/notifications/NoticePopup";
 import { IconCdnFallback } from "./IconCdnFallback";
-import { PubgSurfaceGrain } from "./PubgSurfaceGrain";
 import { useLobbyStore } from "@/stores/lobby-store";
 import { useCurrentGame, useGameFromPath } from "@/hooks/useCurrentGame";
 import { useExplicitGameContext } from "@/components/GameNavigationProvider";
@@ -70,8 +69,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 토큰은 래퍼와 body 양쪽에 건다. 모달·툴팁은 createPortal로
   // document.body에 그려져 래퍼 밖에 있어서, 래퍼에만 걸면 배그 화면에서
   // 모달만 롤 색으로 뜬다.
-  // 필름 그레인은 화면 위에 얹는 오버레이다(PubgSurfaceGrain).
-  // 래퍼 배경으로 깔면 페이지들이 자기 배경을 칠해 가려진다.
   // ---------------------------------------------------------------
   // 마지막으로 본 게임을 기억한다. 게임을 한 번 고른 사람에게 매번 다시
   // 고르라고 하지 않기 위한 값이다. 경로로 게임이 특정되는 화면에서만 적는다 —
@@ -226,8 +223,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         themeClass,
       )}
     >
-      {/* 필름 그레인 오버레이. 좌표만 넘기므로 리렌더는 없다. */}
-      {themeClass && <PubgSurfaceGrain />}
       <PresenceConnector />
       <Header />
       {/* 데스크톱 앱 안이면 이 PC 를 로그인 계정과 짝 맺기 (화면 없음) */}
@@ -239,8 +234,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         {/*
           배그 테마에서는 바탕을 비운다. 여기에 불투명한 배경을 깔면
-          body 의 그레인과 광원이 통째로 가려진다 — 질감은 콘텐츠 뒤에
-          있어야 하고, 카드들이 그 위를 덮는 게 맞다.
+          body 바탕이 통째로 가려진다 — 카드들이 body 바탕 위를 덮는 게 맞다.
+          (필름 그레인은 2026-12-26 걷어냈다)
         */}
         <div
           ref={contentFrameRef}
