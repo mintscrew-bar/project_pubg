@@ -15,9 +15,10 @@ import { PubgTierTag } from "./PubgTierTag";
 export const pubgHistoryQueryKey = (userId: string) =>
   ["pubg-history", userId] as const;
 
-export function usePubgHistory(userId: string) {
+export function usePubgHistory(userId: string, enabled = true) {
   return useQuery<PubgHistoryResponse>({
     queryKey: pubgHistoryQueryKey(userId),
+    enabled,
     queryFn: () => pubgApi.getHistory(userId),
     // 비공개(403)는 다시 불러도 같다
     retry: false,
