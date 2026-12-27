@@ -228,15 +228,22 @@ export function PlayersList({
                         </>
                       )}
                       {/* 편성 점수는 운영자(관리자·부운영자)에게만. 롤 방의 점수는 그대로 둔다 */}
-                      {player.mmr !== undefined &&
-                        (player.tier || showScore) && (
+                      {(() => {
+                        // 배그 점수는 서버가 방 응답에 싣지 않는다. 운영자만 카드 조회로 받는다.
+                        const score = player.tier
+                          ? player.mmr
+                          : showScore
+                            ? pubgCards.get(player.id)?.score
+                            : null;
+                        return score != null ? (
                           <span
                             className="text-[10px] font-mono text-text-muted"
                             title={player.tier ? undefined : "편성 점수"}
                           >
-                            {player.mmr}
+                            {score}
                           </span>
-                        )}
+                        ) : null;
+                      })()}
                       {(player.mainRole || player.subRole) && (
                         <span className="flex items-center gap-0.5 ml-auto">
                           {player.mainRole && (

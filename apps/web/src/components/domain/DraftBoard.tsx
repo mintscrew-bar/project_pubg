@@ -8,7 +8,9 @@ import { PositionIcon } from "@/app/[game]/tournaments/[id]/lobby/_components/ic
 import { Clock, Crown, Users, Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useResetOn } from "@/hooks/useResetOn";
-import { pubgTierLabel } from "@nexus/types";
+import { canSeePubgScore, pubgTierLabel } from "@nexus/types";
+import { usePubgCards } from "@/components/pubg/usePubgCards";
+import { useAuthStore } from "@/stores/auth-store";
 
 interface Player {
   id: string;
@@ -76,6 +78,13 @@ export function DraftBoard({
   disabled = false,
 }: DraftBoardProps) {
   const [timeLeft, setTimeLeft] = React.useState(0);
+  // 편성 점수는 운영자(관리자·부운영자)만 본다. 방 응답에는 없어 카드 조회로 받는다.
+  const showPubgScore = canSeePubgScore(useAuthStore((s) => s.user?.role));
+  const pubgScoreCards = usePubgCards(
+    showPubgScore
+      ? draftState.availablePlayers.filter(isPubgPlayer).map((p) => p.id)
+      : [],
+  );
   // 차례가 바뀌면 고른 선수·지명 중 표시를 비운다(효과 없이 — useResetOn)
   const [selectedPlayer, setSelectedPlayer] = useResetOn<string | null>(
     null,
@@ -315,14 +324,22 @@ export function DraftBoard({
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
-              {player.mmr != null && (
-                <span
-                  className="text-xs font-mono font-semibold text-text-muted"
-                  title={isPubgPlayer(player) ? "편성 점수" : undefined}
-                >
-                  {player.mmr}
-                </span>
-              )}
+              {(() => {
+                // 배그 점수는 방 응답에 없다. 운영자만 카드 조회로 받는다.
+                const score = isPubgPlayer(player)
+                  ? showPubgScore
+                    ? pubgScoreCards.get(player.id)?.score
+                    : null
+                  : player.mmr;
+                return score != null ? (
+                  <span
+                    className="text-xs font-mono font-semibold text-text-muted"
+                    title={isPubgPlayer(player) ? "편성 점수" : undefined}
+                  >
+                    {score}
+                  </span>
+                ) : null;
+              })()}
               {isPubgPlayer(player) ? (
                 <PubgTierChip tier={player.nexusTier} />
               ) : (

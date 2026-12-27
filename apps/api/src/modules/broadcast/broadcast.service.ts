@@ -952,12 +952,6 @@ export class BroadcastService {
                     playerName: true,
                     pubgTier: true,
                     nexusTier: true,
-                    nexusScore: true,
-                    combatScore: true,
-                    iglScore: true,
-                    teamplayScore: true,
-                    consistencyScore: true,
-                    experienceScore: true,
                   },
                 },
               },
@@ -1117,19 +1111,12 @@ export class BroadcastService {
             userId: p.userId,
             username: p.user?.username ?? null,
             pubgName: p.user?.pubgAccounts?.[0]?.playerName ?? null,
-            // 편성 등급("1"~"10")·점수 — 없으면 산정 전
+            // 편성 등급("1"~"10"). 편성 점수와 세부 점수는 운영진만 보는 값이라
+            // 방송 화면으로 나가는 응답에는 싣지 않는다.
             nexusTier: p.user?.pubgAccounts?.[0]?.nexusTier ?? null,
-            nexusScore: p.user?.pubgAccounts?.[0]?.nexusScore ?? null,
+            nexusScore: null,
             pubgTier: p.user?.pubgAccounts?.[0]?.pubgTier ?? null,
-            scores: p.user?.pubgAccounts?.[0]
-              ? {
-                  combat: p.user.pubgAccounts[0].combatScore ?? null,
-                  igl: p.user.pubgAccounts[0].iglScore ?? null,
-                  teamplay: p.user.pubgAccounts[0].teamplayScore ?? null,
-                  consistency: p.user.pubgAccounts[0].consistencyScore ?? null,
-                  experience: p.user.pubgAccounts[0].experienceScore ?? null,
-                }
-              : null,
+            scores: null,
             avatar: p.user?.avatar ?? null,
             teamId: p.teamId ?? null,
             isReady: !!p.isReady,

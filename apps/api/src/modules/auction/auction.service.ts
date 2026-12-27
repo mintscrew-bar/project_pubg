@@ -251,7 +251,8 @@ export class AuctionService implements OnModuleInit {
         pubgName: pubg?.playerName ?? null,
         /** NEXUS 편성 등급(1~5). 없으면 "산정 전"이다. */
         nexusTier: pubg?.nexusTier ?? null,
-        mmr: pubg?.nexusScore ?? NEUTRAL_PUBG_SCORE,
+        // 편성 점수는 운영진만 본다. 방 전체에 뿌리는 값이라 싣지 않는다.
+        mmr: null,
         position: null,
       };
     }

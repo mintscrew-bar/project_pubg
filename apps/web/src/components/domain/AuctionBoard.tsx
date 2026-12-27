@@ -26,6 +26,7 @@ import { AuctionLotDetails } from "./AuctionLotDetails";
 import { ChampionIcon } from "@/app/[game]/tournaments/[id]/lobby/_components/icons";
 import type { RoleTier } from "@/lib/role-tier";
 import { DEFAULT_GAME, GAMES, canSeePubgScore } from "@nexus/types";
+import { usePubgCards } from "@/components/pubg/usePubgCards";
 import { useAuthStore } from "@/stores/auth-store";
 import { UserName } from "@/components/cosmetics/UserName";
 import { useSecondsLeft } from "@/hooks/useSecondsLeft";
@@ -165,6 +166,14 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
   // 배그의 편성 점수는 운영자(관리자·부운영자)에게만 보인다
   const showPubgScore = canSeePubgScore(
     useAuthStore((state) => state.user?.role),
+  );
+  // 방 응답에는 점수가 없어 운영자만 카드 조회로 받는다 (다른 사람은 조회하지 않는다)
+  const pubgScoreCards = usePubgCards(
+    showPubgScore
+      ? (teams ?? []).flatMap((team) =>
+          (team?.members ?? []).filter((m) => !m.tier).map((m) => m.id),
+        )
+      : [],
   );
   const sortedTeams = useMemo(
     () =>
@@ -923,12 +932,19 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                             </div>
                             <div className="flex items-center gap-1.5 flex-shrink-0">
                               {/* 배그의 편성 점수는 운영자(관리자·부운영자)에게만 */}
-                              {player.mmr !== undefined &&
-                                (player.tier || showPubgScore) && (
+                              {(() => {
+                                // 배그 점수는 방 응답에 없다. 운영자만 카드 조회로 받는다.
+                                const score = player.tier
+                                  ? player.mmr
+                                  : showPubgScore
+                                    ? pubgScoreCards.get(player.id)?.score
+                                    : null;
+                                return score != null ? (
                                   <span className="text-xs font-mono text-text-muted">
-                                    {player.mmr}
+                                    {score}
                                   </span>
-                                )}
+                                ) : null;
+                              })()}
                               <GameTierBadge
                                 player={player as any}
                                 tier={player.tier}

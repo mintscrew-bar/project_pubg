@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { Check, Hand, Users } from "lucide-react";
-import { pubgTierLabel } from "@nexus/types";
+import { canSeePubgScore, pubgTierLabel } from "@nexus/types";
 import { Button, Card, CardContent } from "@/components/ui";
 import { TeamModeHelp } from "@/components/rooms/TeamModeHelp";
+import { usePubgCards } from "@/components/pubg/usePubgCards";
+import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -78,11 +80,17 @@ export function CaptainSelectionPanel({
     (p) => p.nexusTier !== undefined,
   );
   const scoreLabel = isPubg ? "편성 점수" : "MMR";
+  // 편성 점수는 운영자(관리자·부운영자)만 본다. 방 응답에는 없어 카드 조회로 받는다.
+  const showPubgScore = canSeePubgScore(useAuthStore((s) => s.user?.role));
+  const pubgCards = usePubgCards(
+    isPubg && showPubgScore ? (phase.participants ?? []).map((p) => p.id) : [],
+  );
   /** 이름 아래 한 줄. 보여줄 게 없으면 빈 문자열 */
   const playerLine = (p: CaptainCandidate, withScore = false) => {
     if (p.nexusTier !== undefined) {
       const tier = pubgTierLabel(p.nexusTier);
-      return withScore && p.mmr != null ? `${tier} · ${p.mmr}점` : tier;
+      const score = showPubgScore ? pubgCards.get(p.id)?.score : null;
+      return withScore && score != null ? `${tier} · ${score}점` : tier;
     }
     if (!p.tier) return "";
     const base = `${p.tier} ${p.rank ?? ""}`.trim();

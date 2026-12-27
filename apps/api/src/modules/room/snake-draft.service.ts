@@ -591,8 +591,8 @@ export class SnakeDraftService implements OnModuleInit {
         position: null,
         pubgName: pubg?.playerName ?? null,
         nexusTier: pubg?.nexusTier ?? null,
-        // 점수가 없으면 숫자도 비운다 — 중간값을 적으면 실제 점수처럼 읽힌다
-        mmr: pubg?.nexusScore ?? null,
+        // 편성 점수는 운영진만 본다. 방 전체에 뿌리는 값이라 싣지 않는다.
+        mmr: null,
       };
     }
     const acc = user?.riotAccounts?.[0];

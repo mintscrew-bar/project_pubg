@@ -6,6 +6,7 @@ import { useGamePrefix } from "@/hooks/useCurrentGame";
 import {
   DEFAULT_GAME,
   GAMES,
+  canSeePubgScore,
   getRoomStagePath,
   getTeamModeStagePath,
   minDraftParticipants,
@@ -16,6 +17,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useLobbyStore } from "@/stores/lobby-store";
 import { announceRoomDisbanded } from "@/lib/room-disband-notice";
 import { useAuthStore } from "@/stores/auth-store";
+import { usePubgCards } from "@/components/pubg/usePubgCards";
 import { useFriendStore } from "@/stores/friend-store";
 import { ChatBox } from "@/components/domain/ChatBox";
 import { RoomSettingsModal } from "@/components/domain/RoomSettingsModal";
@@ -131,6 +133,18 @@ export default function TournamentLobbyPage() {
   // 로그인 여부를 페이지에서 직접 확인해야 무한 스피너를 막을 수 있다.
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isAuthLoading = useAuthStore((state) => state.isLoading);
+  // 자동 밸런스 편성 확인에서 쓰는 개인 편성 점수. 운영자(관리자·부운영자)만 본다.
+  // 방 응답에는 팀 합계만 있어, 운영자일 때만 카드 조회로 받는다.
+  const reviewScoreCards = usePubgCards(
+    room?.gameTitle === "PUBG" &&
+      room?.teamMode === "AUTO_BALANCE" &&
+      room?.status === "DRAFT_COMPLETED" &&
+      canSeePubgScore(currentUser?.role)
+      ? (room.teams ?? []).flatMap((team: any) =>
+          (team.members ?? []).map((member: any) => member.userId),
+        )
+      : [],
+  );
   const { addToast } = useToast(); // useToast internally might already be optimized or use context
   const { friends, fetchFriends } = useFriendStore(
     useShallow((state) => ({
@@ -879,7 +893,7 @@ export default function TournamentLobbyPage() {
             // 배정된 라인 기준 점수 (참가자 페이로드의 라인별 점수에서 꺼낸다)
             // 배그는 라인이 없어 편성 점수 하나가 그 사람의 점수다
             score: !roomGame.hasPositions
-              ? ((participant as any)?.pubgAccount?.nexusScore ?? null)
+              ? (reviewScoreCards.get(member.userId)?.score ?? null)
               : role && participant?.balanceScores
                 ? (participant.balanceScores[role] ?? null)
                 : null,

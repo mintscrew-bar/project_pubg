@@ -689,7 +689,7 @@ export function AutoBalanceReview({
                           : "text-text-secondary"
                       }
                     >
-                      {team.balanceTotal.toFixed(1)}
+                      {team.balanceTotal.toFixed(showRoles ? 1 : 0)}
                     </span>
                     {projectedTotal !== null && (
                       <>
@@ -866,9 +866,14 @@ export function AutoBalanceReview({
                           </span>
                         )}
                       </span>
-                      <span className="w-12 flex-shrink-0 text-right text-base font-black tabular-nums text-text-secondary">
-                        {member.score !== null ? member.score.toFixed(1) : "–"}
-                      </span>
+                      {/* 배그의 개인 편성 점수는 운영자에게만 온다. 없으면 칸을 비운다 */}
+                      {(showRoles || member.score !== null) && (
+                        <span className="w-12 flex-shrink-0 text-right text-base font-black tabular-nums text-text-secondary">
+                          {member.score !== null
+                            ? member.score.toFixed(showRoles ? 1 : 0)
+                            : "–"}
+                        </span>
+                      )}
                       {isHost && (
                         <button
                           type="button"

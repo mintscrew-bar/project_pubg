@@ -952,6 +952,22 @@ export class RoomService {
     return { byRole, primaryRole, primaryScore };
   }
 
+  /**
+   * 방 응답에 싣는 배그 계정. 편성 점수와 세부 점수는 운영진만 보는 값이라
+   * 방 전체에 뿌리는 응답에서는 뺀다 (운영진은 카드 조회로 따로 받는다).
+   */
+  private publicPubgAccount(account: any) {
+    if (!account) return null;
+    return {
+      playerName: account.playerName,
+      lastMatchShard: account.lastMatchShard,
+      isPrimary: account.isPrimary,
+      verificationStatus: account.verificationStatus,
+      pubgTier: account.pubgTier,
+      nexusTier: account.nexusTier,
+    };
+  }
+
   private transformRoomData(room: any) {
     if (!room) return room;
 
@@ -974,6 +990,25 @@ export class RoomService {
     // 팀별 밸런스 합계 — 방장이 편성을 확인할 때 팀 간 격차를 바로 보게 한다.
     // 라인별 점수는 롤 개념이라 배그 방에서는 계산하지 않는다.
     const teamBalanceTotals = new Map<string, number>();
+    // 배그는 편성 점수 합계만 싣는다. 개인 점수는 운영진만 보므로 응답에서 뺀다.
+    // 팀원 조회에는 배그 계정이 없어 참가자 목록에서 점수를 찾는다.
+    const pubgScoreByUser = new Map<string, number | null>(
+      (isPubg ? (room.participants ?? []) : []).map((p: any) => [
+        p.userId,
+        p.user?.pubgAccounts?.[0]?.nexusScore ?? null,
+      ]),
+    );
+    for (const team of isPubg ? (room.teams ?? []) : []) {
+      const scores = (team.members ?? []).map(
+        (member: any) => pubgScoreByUser.get(member.userId) ?? null,
+      );
+      if (scores.length > 0 && scores.every((v: any) => v != null)) {
+        teamBalanceTotals.set(
+          team.id,
+          scores.reduce((sum: number, v: number) => sum + v, 0),
+        );
+      }
+    }
     for (const team of isPubg ? [] : (room.teams ?? [])) {
       let total = 0;
       let counted = 0;
@@ -1016,7 +1051,9 @@ export class RoomService {
           role: p.role,
           // 게임 경계 — 다른 게임 계정은 아예 내보내지 않는다.
           riotAccount: isPubg ? null : p.user?.riotAccounts?.[0] || null,
-          pubgAccount: isPubg ? p.user?.pubgAccounts?.[0] || null : null,
+          pubgAccount: isPubg
+            ? this.publicPubgAccount(p.user?.pubgAccounts?.[0])
+            : null,
           // 배정 라인은 롤 전용 개념이다.
           assignedRole: isPubg ? null : assignedRole,
           // 자동 밸런스와 같은 캐시에서 읽은 라인별 점수
