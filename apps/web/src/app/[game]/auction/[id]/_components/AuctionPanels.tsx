@@ -6,9 +6,12 @@
  * 경매 페이지(page.tsx)와 레이아웃 미리보기(/dev/auction-layout)가 같은 컴포넌트를
  * 쓰도록 페이지 파일에서 분리했다. Next 페이지 파일은 default 외 export 를 둘 수 없다.
  */
-import { DEFAULT_GAME, GAMES, pubgTierLabel } from "@nexus/types";
+import { DEFAULT_GAME, GAMES, canSeePubgScore } from "@nexus/types";
+import { PubgTierTag } from "@/components/pubg/PubgTierTag";
+import { usePubgCards } from "@/components/pubg/usePubgCards";
+import { useAuthStore } from "@/stores/auth-store";
 import Image from "next/image";
-import React, { useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import {
   TierBadge,
   PlayerHoverCard,
@@ -55,6 +58,11 @@ export function PlayersList({
     rect: DOMRect;
   } | null>(null);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
+  // 배그 방 — 등급의 상·중·하와 내전 기록. 롤 선수(tier 가 있음)는 묻지 않는다
+  const pubgCards = usePubgCards(
+    players.filter((player) => !player.tier).map((player) => player.id),
+  );
+  const showScore = canSeePubgScore(useAuthStore((state) => state.user?.role));
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelHoverClose = useCallback(() => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
@@ -203,15 +211,32 @@ export function PlayersList({
                           showIcon={false}
                         />
                       ) : (
-                        <span className="rounded bg-bg-elevated px-1 text-[10px] font-bold text-text-secondary">
-                          {pubgTierLabel(player.nexusTier)}
-                        </span>
+                        <>
+                          <PubgTierTag
+                            tier={player.nexusTier}
+                            band={pubgCards.get(player.id)?.band ?? null}
+                            tone="tint"
+                            className="px-1 py-0 text-[10px]"
+                          />
+                          {/* 내전 기록 — 대기실 카드와 같은 숫자. 기록이 없으면 비운다 */}
+                          {(pubgCards.get(player.id)?.games ?? 0) > 0 && (
+                            <span className="truncate text-[10px] tabular-nums text-text-tertiary">
+                              KDA {pubgCards.get(player.id)?.kda?.toFixed(2)} ·
+                              평딜 {pubgCards.get(player.id)?.averageDamage}
+                            </span>
+                          )}
+                        </>
                       )}
-                      {player.mmr !== undefined && (
-                        <span className="text-[10px] font-mono text-text-muted">
-                          {player.mmr}
-                        </span>
-                      )}
+                      {/* 편성 점수는 운영자(관리자·부운영자)에게만. 롤 방의 점수는 그대로 둔다 */}
+                      {player.mmr !== undefined &&
+                        (player.tier || showScore) && (
+                          <span
+                            className="text-[10px] font-mono text-text-muted"
+                            title={player.tier ? undefined : "편성 점수"}
+                          >
+                            {player.mmr}
+                          </span>
+                        )}
                       {(player.mainRole || player.subRole) && (
                         <span className="flex items-center gap-0.5 ml-auto">
                           {player.mainRole && (
@@ -619,7 +644,7 @@ export function AuctionDesktopLayout({
   chat: React.ReactNode;
 }) {
   return (
-    <div className="hidden min-h-0 flex-1 gap-3 lg:grid lg:grid-rows-1 lg:grid-cols-[300px_minmax(0,1fr)_280px] xl:grid-cols-[340px_minmax(0,1fr)_320px] 2xl:grid-cols-[380px_minmax(0,1fr)_360px]">
+    <div className="hidden min-h-0 flex-1 gap-3 lg:grid lg:grid-rows-1 lg:grid-cols-[300px_minmax(0,1fr)_280px] xl:grid-cols-[340px_minmax(0,1fr)_320px]">
       <div className="min-h-0 overflow-hidden">{teams}</div>
 
       {/*
@@ -631,6 +656,62 @@ export function AuctionDesktopLayout({
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_240px] gap-3 overflow-hidden">
         {players}
         <div className="min-h-0">{chat}</div>
+      </div>
+    </div>
+  );
+}
+
+/** 경매 화면의 기준 크기(px) — 1440×900 브라우저에서 헤더·바깥 여백을 뺀 자리 */
+const AUCTION_FRAME_BASE = { width: 1408, height: 800 };
+
+/**
+ * 경매 화면 틀 — 화면이 기준(1440×900)보다 크면 안쪽을 통째로 키운다.
+ *
+ * 큰 모니터에서 칸만 넓어지고 글자·카드는 그대로라 화면마다 모양이 달랐다.
+ * 폭·높이 중 더 빠듯한 쪽에 맞춘 배율로 전체를 키워, 해상도가 달라도 1440×900 에서
+ * 보던 비율이 그대로 유지된다(2026-12-27 사용자 요청). 기준보다 작은 화면과
+ * 폰·태블릿(1024px 미만)은 줄이지 않고 원래 배치를 쓴다 — 줄이면 글자를 못 읽는다.
+ */
+export function AuctionScaleFrame({ children }: { children: React.ReactNode }) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{
+    scale: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const observer = new ResizeObserver(() => {
+      const width = frame.clientWidth;
+      const height = frame.clientHeight;
+      const scale =
+        window.innerWidth >= 1024
+          ? Math.min(
+              width / AUCTION_FRAME_BASE.width,
+              height / AUCTION_FRAME_BASE.height,
+            )
+          : 1;
+      setFit(
+        scale > 1.01
+          ? { scale, width: width / scale, height: height / scale }
+          : null,
+      );
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={frameRef} className="min-h-0 flex-1 overflow-hidden">
+      <div
+        className="flex h-full flex-col"
+        style={
+          fit
+            ? { zoom: fit.scale, width: fit.width, height: fit.height }
+            : undefined
+        }
+      >
+        {children}
       </div>
     </div>
   );

@@ -47,6 +47,7 @@ import { Modal } from "@/components/ui/Modal";
 import { TeamModeHelp } from "@/components/rooms/TeamModeHelp";
 import {
   AuctionDesktopLayout,
+  AuctionScaleFrame,
   BidLog,
   PlayersList,
   RemainingPlayersPanel,
@@ -581,172 +582,174 @@ export default function AuctionRoomPage() {
         dontAskAgainLabel="다시 보지 않기"
       />
 
-      <div className="mx-auto flex w-full max-w-[1720px] flex-1 flex-col min-h-0">
-        {/* 헤더 */}
-        <div className="mb-3 flex h-12 shrink-0 items-center justify-between">
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-bold text-text-primary">
-              경매 진행 중
-              <TeamModeHelp mode="AUCTION" compact />
-              <span className="text-sm font-normal text-text-secondary ml-2">
-                ({players.length}명 남음)
-              </span>
-            </h1>
-          </div>
-          <div className="flex items-center gap-2">
-            {error && auctionState && (
-              <span className="hidden sm:inline text-xs text-accent-danger animate-fade-in">
-                {error}
-              </span>
-            )}
-            <Badge
-              variant={isConnected ? "success" : "danger"}
-              className="hidden sm:inline-flex"
-              title={
-                isConnected
-                  ? "서버와 실시간 연결됨"
-                  : "연결이 끊겼습니다 — 입찰이 반영되지 않을 수 있습니다"
-              }
-            >
-              {isConnected ? "● 연결됨" : "● 연결 끊김"}
-            </Badge>
-            {/* 매물 스킵 투표는 입찰 패널 안에 있다 (데스크톱: AuctionBoard, 모바일: 하단 패널) */}
-            <HoldToEndButton
-              size="sm"
-              isBusy={isAborting}
-              onConfirm={handleAbortConfirm}
-              shortLabel="종료"
-              title="1초 동안 누르고 있으면 경매를 종료하고 대기실로 돌아갑니다 (진행 중인 입찰이 모두 취소됨, 방장만 가능)"
-            />
-          </div>
-        </div>
-
-        {/* 단계 오류 — 경매 완료 뒤 역할 선택이 안 열렸을 때 호스트가 직접 다시 시작한다 */}
-        {stageError && (
-          <div className="mb-3">
-            <AuctionStageError
-              stageError={stageError}
-              isHost={isHost}
-              isRetrying={isRetryingStage}
-              onRetry={() => void handleRetryStage()}
-            />
-          </div>
-        )}
-
-        {/* 모바일 입찰 에러 */}
-        {error && auctionState && (
-          <div className="sm:hidden mb-3 p-2.5 bg-accent-danger/10 border border-accent-danger/30 rounded-lg text-sm text-accent-danger text-center animate-fade-in">
-            {error}
-          </div>
-        )}
-
-        {/* ── 모바일 탭 네비게이션 (lg 미만) ── */}
-        <div className="lg:hidden flex shrink-0 rounded-lg bg-bg-secondary p-1 mb-3 gap-1">
-          {[
-            { key: "auction" as const, label: "경매", icon: Gavel },
-            { key: "players" as const, label: "대기", icon: Users },
-            { key: "log" as const, label: "로그", icon: ScrollText },
-            { key: "chat" as const, label: "채팅", icon: MessageSquare },
-          ].map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              onClick={() => setMobileTab(key)}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-md text-xs font-medium transition-colors",
-                mobileTab === key
-                  ? "bg-bg-primary text-accent-primary shadow-sm"
-                  : "text-text-tertiary hover:text-text-secondary",
+      <AuctionScaleFrame>
+        <div className="mx-auto flex w-full max-w-[1720px] flex-1 flex-col min-h-0">
+          {/* 헤더 */}
+          <div className="mb-3 flex h-12 shrink-0 items-center justify-between">
+            <div>
+              <h1 className="flex items-center gap-2 text-xl font-bold text-text-primary">
+                경매 진행 중
+                <TeamModeHelp mode="AUCTION" compact />
+                <span className="text-sm font-normal text-text-secondary ml-2">
+                  ({players.length}명 남음)
+                </span>
+              </h1>
+            </div>
+            <div className="flex items-center gap-2">
+              {error && auctionState && (
+                <span className="hidden sm:inline text-xs text-accent-danger animate-fade-in">
+                  {error}
+                </span>
               )}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {label}
-            </button>
-          ))}
-        </div>
+              <Badge
+                variant={isConnected ? "success" : "danger"}
+                className="hidden sm:inline-flex"
+                title={
+                  isConnected
+                    ? "서버와 실시간 연결됨"
+                    : "연결이 끊겼습니다 — 입찰이 반영되지 않을 수 있습니다"
+                }
+              >
+                {isConnected ? "● 연결됨" : "● 연결 끊김"}
+              </Badge>
+              {/* 매물 스킵 투표는 입찰 패널 안에 있다 (데스크톱: AuctionBoard, 모바일: 하단 패널) */}
+              <HoldToEndButton
+                size="sm"
+                isBusy={isAborting}
+                onConfirm={handleAbortConfirm}
+                shortLabel="종료"
+                title="1초 동안 누르고 있으면 경매를 종료하고 대기실로 돌아갑니다 (진행 중인 입찰이 모두 취소됨, 방장만 가능)"
+              />
+            </div>
+          </div>
 
-        {/* ── 데스크톱: 팀 요약 | 경매 | 남은 매물 ── */}
-        <AuctionDesktopLayout
-          teams={
-            <TeamSummaryPanel
-              teams={sortedTeamsForLayout}
-              currentUserId={user?.id}
-              auctionState={auctionState}
-              teamSize={GAMES[game].teamSize}
-            />
-          }
-          chat={
-            <GameChatPanel
-              roomId={auctionId}
-              variant="inline"
-              className="h-full min-h-0"
-            />
-          }
-          players={
-            <RemainingPlayersPanel
-              players={players}
-              currentPlayerId={auctionState.currentPlayer?.id}
-              onExpandPlayers={() => setPlayersModalOpen(true)}
-            />
-          }
-          board={
-            <AuctionBoard
-              auctionState={auctionState}
-              teams={teams}
-              players={players}
-              currentUserId={user?.id}
-              onPlaceBid={placeBid}
-              disabled={!isConnected}
-              bidHistory={bidHistory}
-              hideTeams
-              className="flex-1"
-              onVoteItemSkip={requestFold}
-              isVotingItemSkip={isVotingItemSkip}
-              teamSize={GAMES[game].teamSize}
-            />
-          }
-        />
+          {/* 단계 오류 — 경매 완료 뒤 역할 선택이 안 열렸을 때 호스트가 직접 다시 시작한다 */}
+          {stageError && (
+            <div className="mb-3">
+              <AuctionStageError
+                stageError={stageError}
+                isHost={isHost}
+                isRetrying={isRetryingStage}
+                onRetry={() => void handleRetryStage()}
+              />
+            </div>
+          )}
 
-        {/* ── 모바일: 탭 컨텐츠 (lg 미만) ── */}
-        <div className="flex-1 min-h-0 overflow-auto lg:hidden">
-          {mobileTab === "auction" && (
-            <AuctionBoard
-              auctionState={auctionState}
-              teams={teams}
-              players={players}
-              currentUserId={user?.id}
-              onPlaceBid={placeBid}
-              disabled={!isConnected}
-              bidHistory={bidHistory}
-              hideBidPanel
-              teamSize={GAMES[game].teamSize}
-            />
+          {/* 모바일 입찰 에러 */}
+          {error && auctionState && (
+            <div className="sm:hidden mb-3 p-2.5 bg-accent-danger/10 border border-accent-danger/30 rounded-lg text-sm text-accent-danger text-center animate-fade-in">
+              {error}
+            </div>
           )}
-          {mobileTab === "players" && (
-            <Card className="p-0">
-              <CardContent className="p-3">
-                <PlayersList
-                  players={players}
-                  currentPlayerId={auctionState.currentPlayer?.id}
-                />
-              </CardContent>
-            </Card>
-          )}
-          {mobileTab === "log" && (
-            <Card className="p-0">
-              <CardContent className="p-3 h-[60vh]">
-                <BidLog bidHistory={bidHistory} logEndRef={logEndRef} />
-              </CardContent>
-            </Card>
-          )}
-          {mobileTab === "chat" && (
-            <GameChatPanel
-              roomId={auctionId}
-              variant="inline"
-              className="h-[60vh]"
-            />
-          )}
+
+          {/* ── 모바일 탭 네비게이션 (lg 미만) ── */}
+          <div className="lg:hidden flex shrink-0 rounded-lg bg-bg-secondary p-1 mb-3 gap-1">
+            {[
+              { key: "auction" as const, label: "경매", icon: Gavel },
+              { key: "players" as const, label: "대기", icon: Users },
+              { key: "log" as const, label: "로그", icon: ScrollText },
+              { key: "chat" as const, label: "채팅", icon: MessageSquare },
+            ].map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                onClick={() => setMobileTab(key)}
+                className={cn(
+                  "flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-md text-xs font-medium transition-colors",
+                  mobileTab === key
+                    ? "bg-bg-primary text-accent-primary shadow-sm"
+                    : "text-text-tertiary hover:text-text-secondary",
+                )}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* ── 데스크톱: 팀 요약 | 경매 | 남은 매물 ── */}
+          <AuctionDesktopLayout
+            teams={
+              <TeamSummaryPanel
+                teams={sortedTeamsForLayout}
+                currentUserId={user?.id}
+                auctionState={auctionState}
+                teamSize={GAMES[game].teamSize}
+              />
+            }
+            chat={
+              <GameChatPanel
+                roomId={auctionId}
+                variant="inline"
+                className="h-full min-h-0"
+              />
+            }
+            players={
+              <RemainingPlayersPanel
+                players={players}
+                currentPlayerId={auctionState.currentPlayer?.id}
+                onExpandPlayers={() => setPlayersModalOpen(true)}
+              />
+            }
+            board={
+              <AuctionBoard
+                auctionState={auctionState}
+                teams={teams}
+                players={players}
+                currentUserId={user?.id}
+                onPlaceBid={placeBid}
+                disabled={!isConnected}
+                bidHistory={bidHistory}
+                hideTeams
+                className="flex-1"
+                onVoteItemSkip={requestFold}
+                isVotingItemSkip={isVotingItemSkip}
+                teamSize={GAMES[game].teamSize}
+              />
+            }
+          />
+
+          {/* ── 모바일: 탭 컨텐츠 (lg 미만) ── */}
+          <div className="flex-1 min-h-0 overflow-auto lg:hidden">
+            {mobileTab === "auction" && (
+              <AuctionBoard
+                auctionState={auctionState}
+                teams={teams}
+                players={players}
+                currentUserId={user?.id}
+                onPlaceBid={placeBid}
+                disabled={!isConnected}
+                bidHistory={bidHistory}
+                hideBidPanel
+                teamSize={GAMES[game].teamSize}
+              />
+            )}
+            {mobileTab === "players" && (
+              <Card className="p-0">
+                <CardContent className="p-3">
+                  <PlayersList
+                    players={players}
+                    currentPlayerId={auctionState.currentPlayer?.id}
+                  />
+                </CardContent>
+              </Card>
+            )}
+            {mobileTab === "log" && (
+              <Card className="p-0">
+                <CardContent className="p-3 h-[60vh]">
+                  <BidLog bidHistory={bidHistory} logEndRef={logEndRef} />
+                </CardContent>
+              </Card>
+            )}
+            {mobileTab === "chat" && (
+              <GameChatPanel
+                roomId={auctionId}
+                variant="inline"
+                className="h-[60vh]"
+              />
+            )}
+          </div>
         </div>
-      </div>
+      </AuctionScaleFrame>
 
       {/* ── 모바일 하단 고정 입찰 패널 (lg 미만, 캡틴 차례일 때만) ── */}
       {isCaptainTurn && auctionState.currentPlayer && (

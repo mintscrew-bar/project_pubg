@@ -9,6 +9,11 @@ import { TierBadge } from "./TierBadge";
 import { cn, getTierColor } from "@/lib/utils";
 import { pubgApi, userApi } from "@/lib/api-client";
 import { PUBG_PLATFORM_LABELS, pubgTierLabel } from "@nexus/types";
+import { PubgAbilityHexagon } from "@/components/pubg/PubgAbilityHexagon";
+import { PubgTierTag } from "@/components/pubg/PubgTierTag";
+import { usePubgCards } from "@/components/pubg/usePubgCards";
+import { useCosmeticLoadouts } from "@/components/cosmetics/useCosmeticLoadouts";
+import { PortraitParticipantCard } from "@/app/[game]/tournaments/[id]/lobby/_components/PortraitParticipantCard";
 import { useCurrentGame } from "@/hooks/useCurrentGame";
 import {
   ChampionIcon,
@@ -45,6 +50,11 @@ function tierText(
   if (APEX_TIERS.has(tier)) return lp != null ? `${tier} ${lp}LP` : tier;
   return rank ? `${tier} ${rank}` : tier;
 }
+
+const noop = () => {};
+
+/** 배그 현재 매물 줄(카드 · 6각형 · 스탯)의 기준 크기(px) — 1440×900 화면에서의 모양 */
+const PUBG_LOT_ROW = { width: 678, height: 210 };
 
 /** 지표 한 칸 */
 function StatCell({
@@ -176,6 +186,27 @@ export function AuctionLotDetails({
     retry: false,
     enabled: !isLol && Boolean(player.id),
   });
+  // 배그 방 — 카드·6각형·스탯 줄이 칸보다 크면 같은 비율로 줄인다.
+  // 칸이 좁을 때만 0.85배까지 줄인다 — 키우는 일은 경매 화면 틀(AuctionScaleFrame)이 통째로 한다.
+  const lotColumnRef = React.useRef<HTMLDivElement>(null);
+  const [lotScale, setLotScale] = React.useState(1);
+  React.useEffect(() => {
+    const column = lotColumnRef.current;
+    if (isLol || !column) return;
+    const observer = new ResizeObserver(() => {
+      const fit = Math.min(
+        column.clientWidth / PUBG_LOT_ROW.width,
+        column.clientHeight / PUBG_LOT_ROW.height,
+      );
+      setLotScale(Math.round(Math.max(0.85, Math.min(1, fit)) * 100) / 100);
+    });
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, [isLol]);
+  // 배그 방 — 대기실 카드를 그대로 세운다(상점에서 산 카드 장식·아바타 장식·닉네임 글꼴 포함)
+  const pubgCardIds = isLol ? [] : [player.id];
+  const lotLoadout = useCosmeticLoadouts(pubgCardIds)[player.id];
+  const lotPubgCard = usePubgCards(pubgCardIds).get(player.id);
   const pubg = profile?.pubgAccount ?? null;
   const pubgSummary = pubgHistory?.summary ?? null;
 
@@ -309,56 +340,51 @@ export function AuctionLotDetails({
     </>
   );
   // ── 배그 방의 칸들 ──
-  // 첫 칸은 편성 등급(롤의 내전 승률 자리). 자동 밸런스·경매가 이 값으로 실력을 본다.
+  // 편성 등급은 오른쪽에 크게 있어 칸에서는 뺐다. 대기실 카드·티어표와 같은 내전 기록
+  // (판·KDA·평딜)을 앞에 두고, 입찰할 때 보는 세부 스탯을 잇는다(2026-12-26).
+  const pubgStats = pubgHistory?.stats?.ALL ?? null;
+  const pubgHas = !!pubgStats && pubgStats.games > 0;
+  const pubgPercent = (count: number) =>
+    pubgHas ? `${Math.round((count / pubgStats.games) * 100)}%` : "—";
   const pubgTierCell = (
-    <StatCell
-      large
-      label="편성 등급"
-      value={pubgTierLabel(pubg?.nexusTier)}
-      sub={
-        pubg?.nexusScore != null
-          ? `${pubg.nexusScore}점${
-              pubg.nexusTierSource === "SELF"
-                ? " · 본인 신고"
-                : pubg.nexusTierSource === "ADMIN"
-                  ? " · 운영자 확인"
-                  : " · 자동 산정"
-            }`
-          : "점수 없음"
-      }
-      valueClassName={pubg?.nexusTier ? "text-accent-primary" : undefined}
-    />
+    <StatCell large label="판" value={pubgHas ? pubgStats.games : "—"} />
   );
   const pubgMetricCells = (
     <>
-      <StatCell large label="공식 랭크" value={pubg?.pubgTier ?? "—"} />
       <StatCell
         large
-        label="플랫폼"
+        label="KDA"
         value={
-          pubg?.lastMatchShard
-            ? PUBG_PLATFORM_LABELS[pubg.lastMatchShard].short
+          pubgHas && pubgStats.kda != null ? pubgStats.kda.toFixed(2) : "—"
+        }
+      />
+      <StatCell
+        large
+        label="평딜"
+        value={
+          pubgHas && pubgStats.averageDamage != null
+            ? Math.round(pubgStats.averageDamage)
             : "—"
         }
       />
       <StatCell
         large
-        label="배틀로얄 내전"
-        value={pubgSummary ? `${pubgSummary.scrimCount}회` : "—"}
+        label="평균 킬"
+        value={pubgHas ? (pubgStats.averageKills ?? "—") : "—"}
       />
       <StatCell
         large
-        label="평균 순위"
+        label="Top 10"
+        value={pubgHas ? pubgPercent(pubgStats.top10) : "—"}
+      />
+      <StatCell
+        large
+        label="헤드샷"
         value={
-          pubgSummary?.averageScrimRank != null
-            ? `${pubgSummary.averageScrimRank}위`
+          pubgHas && pubgStats.headshotRate != null
+            ? `${pubgStats.headshotRate}%`
             : "—"
         }
-      />
-      <StatCell
-        large
-        label="라운드당 팀 킬"
-        value={pubgSummary?.averageKillsPerRound ?? "—"}
       />
       <StatCell
         large
@@ -376,6 +402,55 @@ export function AuctionLotDetails({
       />
     </>
   );
+  // 카드 옆에 두는 스탯(높은 화면) — 카드에 이미 있는 판·KDA·평딜은 뺀다.
+  // 두 칸씩 넓게 두면 숫자 옆이 텅 비었다 — 세 칸씩 좁게, 가운데 정렬로 놓는다
+  // (2026-12-27 사용자 지적: 스탯 칸에 여백이 너무 많다).
+  const pubgSideStats: {
+    label: string;
+    value: React.ReactNode;
+    sub?: React.ReactNode;
+  }[] = [
+    {
+      label: "평균 킬",
+      value: pubgHas ? (pubgStats.averageKills ?? "—") : "—",
+    },
+    { label: "승률", value: pubgHas ? pubgPercent(pubgStats.wins) : "—" },
+    { label: "Top 10", value: pubgHas ? pubgPercent(pubgStats.top10) : "—" },
+    {
+      label: "헤드샷",
+      value:
+        pubgHas && pubgStats.headshotRate != null
+          ? `${pubgStats.headshotRate}%`
+          : "—",
+    },
+    {
+      label: "킬내기",
+      value:
+        pubgSummary && pubgSummary.killMatchCount > 0
+          ? `${pubgSummary.killMatchWins}승`
+          : "—",
+      sub:
+        pubgSummary && pubgSummary.killMatchCount > 0
+          ? `${pubgSummary.killMatchCount}회 참가`
+          : undefined,
+    },
+    {
+      label: "칭찬",
+      value:
+        commendations && commendations.total > 0 ? (
+          <span className="inline-flex items-center gap-1">
+            <ThumbsUp className="h-4 w-4 text-accent-primary" />
+            {commendations.total}
+          </span>
+        ) : (
+          "—"
+        ),
+      sub:
+        commendations && commendations.total > 0 && commendations.topTags[0]
+          ? commendationTagLabel(commendations.topTags[0].tag)
+          : undefined,
+    },
+  ];
   // 게임에 따라 고른 칸 — 아래 그리는 곳은 이 둘만 쓴다
   const leadCell = isLol ? winRateCell : pubgTierCell;
   const gameMetricCells = isLol ? metricCells : pubgMetricCells;
@@ -473,8 +548,23 @@ export function AuctionLotDetails({
         벌리고(승률·평판이 바닥에 붙음), 오른쪽은 라인 줄이 나눠 채워 두 단의
         윗선·아랫선을 맞춘다(2026-10-01 운영자 요청).
       */}
-        <div className="flex min-w-0 flex-col gap-2.5 [@media(min-height:1000px)]:gap-3.5">
-          <div className="flex items-center gap-3">
+        <div
+          className={cn(
+            "flex min-w-0 flex-col gap-2.5 [@media(min-height:1000px)]:gap-3.5",
+            // 배그: 카드·6각형·스탯을 한 줄에 붙인다 — 오른쪽 칸을 따로 두면 6각형 둘레가
+            // 비었다(2026-12-27 사용자 요청). 높은 화면에서는 이 열이 카드 폭을 다 쓴다.
+            !isLol && "[@media(min-height:821px)]:col-span-2",
+          )}
+          ref={lotColumnRef}
+        >
+          <div
+            className={cn(
+              "flex items-center gap-3",
+              // 배그: 카드에 사진·닉네임이 있어 겹친다 — 카드가 보이는 높이에서는 뺀다
+              // (2026-12-27 사용자 요청)
+              !isLol && "[@media(min-height:821px)]:hidden",
+            )}
+          >
             <Avatar
               src={player.avatar}
               alt={player.username}
@@ -587,52 +677,187 @@ export function AuctionLotDetails({
           라인 다섯 줄이 눌렸다(2026-11-02 운영자 제보). 카운트다운이 카드 위 줄로
           올라온 뒤로는 820~900px 도 아래 줄 배치로는 입찰 현황 줄이 가려져 821px 까지 내렸다.
         */}
-          <div className="mt-auto [@media(max-height:820px)]:hidden">
-            <p className="mb-1 hidden text-[10px] font-medium text-text-tertiary [@media(min-height:821px)]:block [@media(min-height:821px)_and_(max-height:999px)]:mb-0.5">
-              {recordCaption}
-            </p>
+          <div
+            className={cn(
+              "[@media(max-height:820px)]:hidden",
+              // 배그: 카드와 스탯 칸을 나란히 — 바닥을 맞추고, 열 가운데에 둔다
+              isLol ? "mt-auto" : "m-auto flex flex-none items-center gap-4",
+            )}
+            // 배그: 이 줄은 678px 폭으로 짜 두고, 칸이 좁으면 통째로 줄인다 —
+            // 화면이 달라져도 카드·6각형·스탯의 비율이 그대로다(2026-12-27 사용자 요청)
+            style={
+              isLol ? undefined : { width: PUBG_LOT_ROW.width, zoom: lotScale }
+            }
+          >
             {/*
+            배그: 대기실 카드를 왼쪽에 세운다 — 상점에서 산 꾸미기가 경매에서도 보이게
+            (2026-12-27 사용자 요청). 화면이 낮으면(820px 이하) 이 줄째로 접힌다.
+          */}
+            {!isLol && (
+              <div className="w-[148px] flex-none">
+                <PortraitParticipantCard
+                  // 경매에는 사람별 준비가 없다 — 흑백으로 눌리지 않게 켜 둔다
+                  p={{
+                    userId: player.id,
+                    username: player.username,
+                    avatar: profile?.avatar ?? player.avatar ?? null,
+                    pubgAccount: pubg,
+                    isReady: true,
+                    isHost: false,
+                  }}
+                  size="lg"
+                  roster
+                  isCurrentUserHost={false}
+                  isSelf={false}
+                  // 친구 추가·강퇴 버튼은 띄우지 않는다
+                  isFriend
+                  isSent={false}
+                  addingFriend={null}
+                  setHoveredPlayer={noop}
+                  scheduleHoverClose={noop}
+                  cancelHoverClose={noop}
+                  handleAddFriend={noop}
+                  setKickTarget={noop}
+                  frameCode={lotLoadout?.CARD_FRAME}
+                  avatarFrameCode={lotLoadout?.AVATAR_FRAME}
+                  nameStyleCode={lotLoadout?.NAME_STYLE}
+                  nameTint={lotLoadout?.nameTint}
+                  pubgCard={lotPubgCard}
+                />
+              </div>
+            )}
+            {/* 6각형 능력치 — 카드와 스탯 칸 사이 */}
+            {!isLol && pubgHistory?.abilities && (
+              <div className="w-[228px] flex-none [&>svg]:max-w-none">
+                <PubgAbilityHexagon abilities={pubgHistory.abilities} />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="mb-1 hidden text-[10px] font-medium text-text-tertiary [@media(min-height:821px)]:block [@media(min-height:821px)_and_(max-height:999px)]:mb-0.5">
+                {!isLol && (
+                  <span className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <PubgTierTag
+                      tier={pubg?.nexusTier}
+                      band={pubg?.nexusBand}
+                      tone="tint"
+                      className="px-2 py-0.5 text-base"
+                    />
+                    {pubg?.provisional && (
+                      <span className="whitespace-nowrap text-xs font-bold">
+                        임시
+                      </span>
+                    )}
+                    {/* 편성 점수는 운영자(관리자·부운영자)에게만 온다 */}
+                    {(pubg?.nexusScore != null || pubg?.pubgTier) && (
+                      <span className="whitespace-nowrap text-xs text-text-secondary">
+                        {[
+                          pubg?.nexusScore != null
+                            ? `편성 점수 ${pubg.nexusScore}점`
+                            : null,
+                          pubg?.pubgTier ? `공식 ${pubg.pubgTier}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
+                  </span>
+                )}
+                {!isLol && pubg && pubg.playerName !== player.username && (
+                  <span className="font-semibold text-text-secondary">
+                    {player.username}
+                    {" · "}
+                  </span>
+                )}
+                {recordCaption}
+              </p>
+              {/*
             821px 이상에서는 여덟 칸(승률·평판·KDA·킬관여·피해량·CS·시야·골드)을 네 칸씩
             두 줄로 놓는다. 두 칸씩이면 네 줄이 되어 카드가 넘치고 입찰 패널이 밀려난다
             (1010px 에서도 118px 넘쳤다).
             auto-rows-fr: 승률·평판만 보조 줄이 있어 줄마다 칸 높이가 달랐다 —
             모든 줄을 가장 높은 줄에 맞춘다(2026-11-02 운영자 제보).
           */}
-            <div className="grid auto-rows-fr grid-cols-2 gap-2 [@media(min-height:821px)_and_(max-height:999px)]:gap-1.5 [@media(min-height:821px)]:grid-cols-4">
-              {leadCell}
-              {reputationCell}
-              <div className="hidden [@media(min-height:821px)]:contents">
-                {gameMetricCells}
-              </div>
+              {isLol ? (
+                <div className="grid auto-rows-fr grid-cols-2 gap-2 [@media(min-height:821px)_and_(max-height:999px)]:gap-1.5 [@media(min-height:821px)]:grid-cols-4">
+                  {leadCell}
+                  {reputationCell}
+                  <div className="hidden [@media(min-height:821px)]:contents">
+                    {gameMetricCells}
+                  </div>
+                </div>
+              ) : (
+                // 배그: 판·KDA·평딜은 카드 아래쪽에 있다 — 여기는 그 밖의 여섯 가지를 세 칸씩
+                <div className="grid auto-rows-fr grid-cols-3 gap-1.5">
+                  {pubgSideStats.map((stat) => (
+                    // 칸마다 따로 — 한 판에 묶으면 덩어리로 보였다. 칸을 좁히고 가운데로 모아
+                    // 숫자 옆이 비지 않게 한다(2026-12-27 사용자 결정)
+                    <div
+                      key={stat.label}
+                      className="min-w-0 rounded-md bg-bg-tertiary/60 px-1 py-2 text-center"
+                    >
+                      <p className="whitespace-nowrap text-[10px] font-medium text-text-tertiary">
+                        {stat.label}
+                      </p>
+                      <p className="whitespace-nowrap text-base font-bold tabular-nums leading-snug text-text-primary">
+                        {stat.value}
+                      </p>
+                      {/* 보조 줄이 없는 칸도 자리를 잡아 숫자 줄이 어긋나지 않게 한다 */}
+                      <p className="h-3.5 truncate text-[10px] leading-tight text-text-muted">
+                        {stat.sub}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         {/* ── 오른쪽: 라인별 티어·선호 챔피언 ── */}
-        <div className="flex min-w-0 flex-col">
+        <div
+          className={cn(
+            "flex min-w-0 flex-col",
+            // 배그: 높은 화면에서는 6각형·등급이 왼쪽 줄로 들어가 이 칸이 없다
+            !isLol && "[@media(min-height:821px)]:hidden",
+          )}
+        >
           {/*
             배그에는 라인이 없어 이 열이 비어 있었다. 경매에서 가장 먼저 보는 값인
             편성 등급을 크게 적고, 그 근거(점수·공식 랭크)를 아래에 둔다.
           */}
           {!isLol && (
-            <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-md bg-bg-tertiary/40 px-3 py-4 text-center">
-              <span className="text-[11px] font-medium text-text-tertiary">
-                편성 등급
-              </span>
-              <span
-                className={cn(
-                  "whitespace-nowrap text-4xl font-black leading-none [@media(min-height:900px)]:text-5xl",
-                  pubg?.nexusTier ? "text-accent-primary" : "text-text-muted",
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 rounded-md bg-bg-tertiary/40 px-3 py-3 text-center">
+              {/*
+                등급은 한 줄로 작게 — 카드에도 등급 태그가 있어 크게 두면 겹치고,
+                그만큼 6각형이 작아졌다(2026-12-27 사용자 지적: 6각형 칸에 남는 공간이 많다).
+                화면이 낮아 카드·6각형이 접히면(820px 이하) 등급을 크게 적는다.
+              */}
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                <PubgTierTag
+                  tier={pubg?.nexusTier}
+                  band={pubg?.nexusBand}
+                  tone="tint"
+                  className="px-2 py-0.5 text-base [@media(max-height:820px)]:px-3 [@media(max-height:820px)]:py-1 [@media(max-height:820px)]:text-2xl"
+                />
+                {pubg?.provisional && (
+                  <span className="whitespace-nowrap text-xs font-bold text-text-tertiary">
+                    임시
+                  </span>
                 )}
-              >
-                {pubgTierLabel(pubg?.nexusTier)}
-              </span>
-              <span className="mt-1 whitespace-nowrap text-xs text-text-secondary">
-                {pubg?.nexusScore != null
-                  ? `편성 점수 ${pubg.nexusScore}점`
-                  : "아직 점수가 없습니다"}
-                {pubg?.pubgTier ? ` · 공식 ${pubg.pubgTier}` : ""}
-              </span>
+                {/* 편성 점수는 운영자(관리자·부운영자)에게만 온다 */}
+                {(pubg?.nexusScore != null || pubg?.pubgTier) && (
+                  <span className="whitespace-nowrap text-xs text-text-secondary">
+                    {[
+                      pubg?.nexusScore != null
+                        ? `편성 점수 ${pubg.nexusScore}점`
+                        : null,
+                      pubg?.pubgTier ? `공식 ${pubg.pubgTier}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+              </div>
             </div>
           )}
           {isLol && (

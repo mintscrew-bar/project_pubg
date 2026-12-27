@@ -25,7 +25,8 @@ import { RoleTierBadges } from "./RoleTierBadges";
 import { AuctionLotDetails } from "./AuctionLotDetails";
 import { ChampionIcon } from "@/app/[game]/tournaments/[id]/lobby/_components/icons";
 import type { RoleTier } from "@/lib/role-tier";
-import { DEFAULT_GAME, GAMES } from "@nexus/types";
+import { DEFAULT_GAME, GAMES, canSeePubgScore } from "@nexus/types";
+import { useAuthStore } from "@/stores/auth-store";
 import { UserName } from "@/components/cosmetics/UserName";
 import { useSecondsLeft } from "@/hooks/useSecondsLeft";
 import { useBidAccumulator } from "@/hooks/useBidAccumulator";
@@ -161,6 +162,10 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
   isVotingItemSkip = false,
   teamSize = GAMES[DEFAULT_GAME].teamSize,
 }) => {
+  // 배그의 편성 점수는 운영자(관리자·부운영자)에게만 보인다
+  const showPubgScore = canSeePubgScore(
+    useAuthStore((state) => state.user?.role),
+  );
   const sortedTeams = useMemo(
     () =>
       [...(teams ?? [])].sort((a, b) => {
@@ -917,11 +922,13 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
                               </p>
                             </div>
                             <div className="flex items-center gap-1.5 flex-shrink-0">
-                              {player.mmr !== undefined && (
-                                <span className="text-xs font-mono text-text-muted">
-                                  {player.mmr}
-                                </span>
-                              )}
+                              {/* 배그의 편성 점수는 운영자(관리자·부운영자)에게만 */}
+                              {player.mmr !== undefined &&
+                                (player.tier || showPubgScore) && (
+                                  <span className="text-xs font-mono text-text-muted">
+                                    {player.mmr}
+                                  </span>
+                                )}
                               <GameTierBadge
                                 player={player as any}
                                 tier={player.tier}
