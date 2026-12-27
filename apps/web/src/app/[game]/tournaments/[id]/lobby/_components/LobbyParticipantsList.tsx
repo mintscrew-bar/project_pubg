@@ -9,6 +9,7 @@ import {
   EmptyPortraitSlot,
   PORTRAIT_GRID_COLS,
   PortraitParticipantCard,
+  PORTRAIT_CARD_HEIGHT,
   portraitCardSize,
 } from "./PortraitParticipantCard";
 import { useCosmeticLoadouts } from "@/components/cosmetics/useCosmeticLoadouts";
@@ -107,18 +108,73 @@ export function LobbyParticipantsList({
   const waitingPlayers = isManualTeamMode
     ? players.filter((player: any) => !player.teamId)
     : players;
+  // 수동 편성도 데스크톱에서는 팀 칸을 대기실 카드로 그린다.
+  // 큰 방(작은 카드)은 팀이 너무 많아 예전 목록 구조를 그대로 쓴다.
+  const manualCards = isManualTeamMode && isCards && cardSize === "lg";
+  // 카드로 그리는 사람들 — 수동 편성 카드 배치는 팀에 들어간 사람까지 전원
+  const cardPlayerIds: string[] = !isCards
+    ? []
+    : manualCards
+      ? players.map((player: any) => player.userId)
+      : isManualTeamMode
+        ? []
+        : waitingPlayers.map((player: any) => player.userId);
   // 참가자들이 장착한 카드 장식 — 초상화 카드에서만 그린다(큰 방의 작은 카드는 장식이 없다)
-  const loadouts = useCosmeticLoadouts(
-    layout === "cards" && !isManualTeamMode
-      ? waitingPlayers.map((player: any) => player.userId)
-      : [],
-  );
+  const loadouts = useCosmeticLoadouts(cardPlayerIds);
   // 배그 방 — 참가자들의 등급 상중하·내전 기록을 한 번에 읽어 카드에 넘긴다
   const pubgCards = usePubgCards(
-    layout === "cards" && !isManualTeamMode && room.gameTitle === "PUBG"
-      ? waitingPlayers.map((player: any) => player.userId)
-      : [],
+    room.gameTitle === "PUBG" ? cardPlayerIds : [],
   );
+  const portraitCard = (participant: any) => (
+    <PortraitParticipantCard
+      key={participant.id}
+      p={participant}
+      size={cardSize}
+      isCurrentUserHost={isCurrentUserHost}
+      isSelf={participant.userId === currentUser?.id}
+      isFriend={friendUserIds.has(participant.userId)}
+      isSent={sentFriendIds.has(participant.userId)}
+      addingFriend={addingFriend}
+      setHoveredPlayer={setHoveredPlayer}
+      scheduleHoverClose={scheduleHoverClose}
+      cancelHoverClose={cancelHoverClose}
+      handleAddFriend={handleAddFriend}
+      setKickTarget={setKickTarget}
+      frameCode={loadouts[participant.userId]?.CARD_FRAME}
+      avatarFrameCode={loadouts[participant.userId]?.AVATAR_FRAME}
+      nameStyleCode={loadouts[participant.userId]?.NAME_STYLE}
+      nameTint={loadouts[participant.userId]?.nameTint}
+      pubgCard={pubgCards.get(participant.userId)}
+    />
+  );
+  // 준비한 채로 팀을 옮기거나 나가면 서버가 준비를 푼다.
+  // 도움말·부제목 안내는 잘 안 읽혀서, 누르기 직전(버튼)과 직후(토스트)에 알린다.
+  const willUnready = Boolean(currentUserParticipant?.isReady);
+  /** 팀으로 이동(team) 또는 대기석으로 나가기(null) */
+  const moveToTeam = (team: any | null) =>
+    team
+      ? selectTeam(
+          team.id,
+          (err) => addToast(err, "error"),
+          () =>
+            willUnready
+              ? addToast(
+                  `${team.name}으로 이동해 준비가 해제됐습니다. 다시 준비해주세요.`,
+                  "warning",
+                )
+              : addToast(
+                  `${team.name}을 선택했습니다. 준비 상태를 확인해주세요.`,
+                  "success",
+                ),
+        )
+      : selectTeam(
+          null,
+          (err) => addToast(err, "error"),
+          () =>
+            willUnready
+              ? addToast("대기석으로 이동해 준비가 해제됐습니다.", "warning")
+              : addToast("대기석으로 이동했습니다.", "info"),
+        );
   const participantCard = (participant: any) => (
     <CompactParticipantCard
       key={participant.id}
@@ -169,7 +225,89 @@ export function LobbyParticipantsList({
           </button>
         )}
 
-      {isManualTeamMode && (
+      {manualCards && (
+        <div className="mb-4 flex flex-col gap-3">
+          {manualTeams.map((team: any) => {
+            const members = players.filter(
+              (player: any) => player.teamId === team.id,
+            );
+            const selected = currentUserParticipant?.teamId === team.id;
+            const full = members.length >= teamSize;
+            const canJoin = !currentUserIsSpectator && !selected && !full;
+            return (
+              <div
+                key={team.id}
+                className={`border ${
+                  selected ? "border-accent-primary/70" : "border-bg-tertiary"
+                }`}
+              >
+                <div
+                  className="flex items-center justify-between gap-2 px-3 py-2"
+                  style={{ background: `${team.color || "#64748b"}1f` }}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                      style={{ backgroundColor: team.color || "#64748b" }}
+                    />
+                    <span className="truncate text-sm font-bold text-text-primary">
+                      {team.name}
+                    </span>
+                    {selected && (
+                      <span className="flex-shrink-0 bg-accent-primary px-1.5 py-0.5 text-[10px] font-bold text-accent-on">
+                        내 팀
+                      </span>
+                    )}
+                    <span className="flex-shrink-0 text-xs tabular-nums text-text-secondary">
+                      {members.length}/{teamSize}
+                    </span>
+                  </span>
+                  {selected && (
+                    <button
+                      type="button"
+                      onClick={() => moveToTeam(null)}
+                      className="flex-shrink-0 bg-bg-tertiary px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-bg-elevated"
+                    >
+                      {willUnready ? "팀 나가기 · 준비 해제" : "팀 나가기"}
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-2 p-2">
+                  {members.map(portraitCard)}
+                  {/* 빈 자리 — 누르면 그 팀으로 들어간다 */}
+                  {Array.from(
+                    { length: Math.max(0, teamSize - members.length) },
+                    (_, i) => (
+                      <button
+                        key={`empty-${i}`}
+                        type="button"
+                        disabled={!canJoin}
+                        onClick={() => moveToTeam(team)}
+                        className={`flex flex-col items-center justify-center gap-1 border border-dashed text-xs transition-colors ${PORTRAIT_CARD_HEIGHT[cardSize]} ${
+                          canJoin
+                            ? "border-accent-primary/50 text-accent-primary hover:bg-accent-primary/10"
+                            : "cursor-default border-bg-elevated/70 text-text-tertiary"
+                        }`}
+                      >
+                        <span>빈 자리</span>
+                        {canJoin && (
+                          <span className="font-bold">
+                            {willUnready
+                              ? "이동 · 준비 해제"
+                              : "이 팀으로 이동"}
+                          </span>
+                        )}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {isManualTeamMode && !manualCards && (
         <div className="mb-4 rounded-xl border border-bg-tertiary bg-bg-tertiary/25 p-3">
           <div className="mb-3">
             <p className="text-sm font-semibold text-text-primary">팀 선택</p>
@@ -194,9 +332,6 @@ export function LobbyParticipantsList({
               );
               const selected = currentUserParticipant?.teamId === team.id;
               const full = members.length >= teamSize;
-              // 준비한 채로 팀을 옮기거나 나가면 서버가 준비를 푼다.
-              // 도움말·부제목 안내는 잘 안 읽혀서, 누르기 직전(버튼)과 직후(토스트)에 알린다.
-              const willUnready = Boolean(currentUserParticipant?.isReady);
               return (
                 <div
                   key={team.id}
@@ -237,34 +372,7 @@ export function LobbyParticipantsList({
                     type="button"
                     // 선택된 팀이면 '팀 나가기'로 동작 → 이동/나가기 동선을 카드 한 곳에 통일
                     disabled={currentUserIsSpectator || (!selected && full)}
-                    onClick={() =>
-                      selected
-                        ? selectTeam(
-                            null,
-                            (err) => addToast(err, "error"),
-                            () =>
-                              willUnready
-                                ? addToast(
-                                    "대기석으로 이동해 준비가 해제됐습니다.",
-                                    "warning",
-                                  )
-                                : addToast("대기석으로 이동했습니다.", "info"),
-                          )
-                        : selectTeam(
-                            team.id,
-                            (err) => addToast(err, "error"),
-                            () =>
-                              willUnready
-                                ? addToast(
-                                    `${team.name}으로 이동해 준비가 해제됐습니다. 다시 준비해주세요.`,
-                                    "warning",
-                                  )
-                                : addToast(
-                                    `${team.name}을 선택했습니다. 준비 상태를 확인해주세요.`,
-                                    "success",
-                                  ),
-                          )
-                    }
+                    onClick={() => moveToTeam(selected ? null : team)}
                     className={`w-full rounded-md px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       selected
                         ? "bg-accent-primary/15 text-accent-primary hover:bg-accent-primary/25"
@@ -303,35 +411,15 @@ export function LobbyParticipantsList({
       )}
 
       {/* 데스크톱 초상화 카드 — 팀 선택 모드는 팀 박스 구조라 아래 목록을 그대로 쓴다 */}
-      {isCards && !isManualTeamMode && (
+      {isCards && (!isManualTeamMode || manualCards) && (
         <div className={`grid gap-3 ${PORTRAIT_GRID_COLS[cardSize]}`}>
           {(expandedWaiting
             ? waitingPlayers
             : waitingPlayers.slice(0, WAITING_LIST_CHUNK)
-          ).map((participant: any) => (
-            <PortraitParticipantCard
-              key={participant.id}
-              p={participant}
-              size={cardSize}
-              isCurrentUserHost={isCurrentUserHost}
-              isSelf={participant.userId === currentUser?.id}
-              isFriend={friendUserIds.has(participant.userId)}
-              isSent={sentFriendIds.has(participant.userId)}
-              addingFriend={addingFriend}
-              setHoveredPlayer={setHoveredPlayer}
-              scheduleHoverClose={scheduleHoverClose}
-              cancelHoverClose={cancelHoverClose}
-              handleAddFriend={handleAddFriend}
-              setKickTarget={setKickTarget}
-              frameCode={loadouts[participant.userId]?.CARD_FRAME}
-              avatarFrameCode={loadouts[participant.userId]?.AVATAR_FRAME}
-              nameStyleCode={loadouts[participant.userId]?.NAME_STYLE}
-              nameTint={loadouts[participant.userId]?.nameTint}
-              pubgCard={pubgCards.get(participant.userId)}
-            />
-          ))}
+          ).map(portraitCard)}
           {/* 빈 자리도 칸으로 — 단, 큰 방(xs)은 수십 칸이 되니 아래 한 줄로만 */}
           {cardSize !== "xs" &&
+            !isManualTeamMode &&
             Array.from({ length: emptySlots }, (_, i) => (
               <EmptyPortraitSlot
                 key={`empty-${i}`}
@@ -343,7 +431,7 @@ export function LobbyParticipantsList({
       )}
 
       {/* 플레이어 목록 또는 자유 팀 편성 대기석 */}
-      {(!isCards || isManualTeamMode) && (
+      {(!isCards || (isManualTeamMode && !manualCards)) && (
         <div className="grid grid-cols-2 gap-1.5">
           {(expandedWaiting
             ? waitingPlayers
