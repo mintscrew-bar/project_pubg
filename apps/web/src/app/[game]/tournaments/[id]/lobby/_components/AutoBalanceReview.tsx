@@ -12,6 +12,9 @@ import {
 import { ChampionIcon, PositionIcon, POSITION_LABELS } from "./icons";
 import { TierBadge } from "@/components/domain/TierBadge";
 import { pubgTierLabel } from "@nexus/types";
+import { usePubgCards } from "@/components/pubg/usePubgCards";
+import { useCosmeticLoadouts } from "@/components/cosmetics/useCosmeticLoadouts";
+import { PortraitParticipantCard } from "./PortraitParticipantCard";
 import { cn } from "@/lib/utils";
 import { GAME_SFX, playSfx } from "@/lib/sfx";
 
@@ -146,6 +149,8 @@ function scoreAtRole(member: ReviewMember, role: string | null) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+const noop = () => {};
+
 interface AutoBalanceReviewProps {
   teams: ReviewTeam[];
   isHost: boolean;
@@ -197,6 +202,13 @@ export function AutoBalanceReview({
   // 확정하면 넘어가는 화면의 이름. 라인이 없는 게임(배그)은 대진표가 없고
   // 스크림 설정 화면으로 간다 — 로비의 단계 이동(getRoomStagePath)과 같은 기준이다.
   const nextStageLabel = showRoles ? "대진표" : "스크림 설정";
+  // 배그 방은 팀원을 대기실 카드로 그린다 — 등급 구간·내전 기록과 장착한 꾸미기를 읽는다.
+  // 롤 방(showRoles)에서는 읽지 않는다.
+  const pubgMemberIds = showRoles
+    ? []
+    : teams.flatMap((team) => team.members.map((member) => member.userId));
+  const pubgCards = usePubgCards(pubgMemberIds);
+  const cosmeticLoadouts = useCosmeticLoadouts(pubgMemberIds);
   // 팀이 하나뿐이면(벽킬내기 한 스쿼드) 다시 돌려도·맞바꿔도 달라질 게 없다.
   const hasMultipleTeams = teams.length > 1;
   // ─── 드래그 교체 ───
@@ -703,204 +715,317 @@ export function AutoBalanceReview({
                 )}
               </div>
 
-              <ul className="divide-y divide-bg-tertiary/60">
-                {sortByRoleSlot(team.members).map((member) => {
-                  const isPinned = pinned.has(member.userId);
-                  return (
-                    <li
-                      key={member.userId}
-                      data-swap-user={isHost ? member.userId : undefined}
-                      onMouseEnter={(event) => {
-                        // 드래그 중에는 프로필 카드가 교체 대상 위를 가리지 않게 한다.
-                        if (draggingRef.current) return;
-                        onMemberHover?.(
-                          member.userId,
-                          event.currentTarget.getBoundingClientRect(),
-                        );
-                      }}
-                      onMouseLeave={onMemberHoverLeave}
-                      onPointerDown={
-                        isHost
-                          ? (event) => {
-                              onMemberHoverLeave?.();
-                              handlePointerDown(event, member.userId);
-                            }
-                          : undefined
-                      }
-                      onPointerMove={isHost ? handlePointerMove : undefined}
-                      onPointerUp={isHost ? handlePointerUp : undefined}
-                      onPointerCancel={isHost ? cancelDrag : undefined}
-                      title={
-                        isHost
-                          ? "선수 카드를 끌어 바꿀 인원 위에 놓으세요"
-                          : undefined
-                      }
-                      className={`relative flex items-center gap-3 px-4 py-3 transition-[opacity,transform,box-shadow,background-color] duration-150 ${
-                        isHost
-                          ? `select-none ${swapFrom ? "touch-none" : "touch-pan-y"} cursor-grab active:cursor-grabbing`
-                          : ""
-                      } ${
-                        swapFrom === member.userId
-                          ? "z-10 scale-[1.015] bg-accent-warning/12 opacity-45 shadow-lg ring-1 ring-accent-warning/50"
-                          : dropTarget === member.userId
-                            ? "scale-[0.985] bg-accent-primary/18 opacity-60 ring-2 ring-inset ring-accent-primary"
-                            : isHost
-                              ? "hover:bg-bg-tertiary/70"
-                              : ""
-                      }`}
-                    >
-                      {/* 라인은 롤에만 있는 개념이다. 배그에서는 빈 칸도 두지 않는다. */}
-                      {showRoles && (
-                        <span className="flex w-9 flex-shrink-0 flex-col items-center gap-0.5">
-                          {member.assignedRole ? (
-                            <PositionIcon
-                              position={member.assignedRole}
-                              className="!h-5 !w-5"
-                            />
-                          ) : (
-                            <span className="h-5 w-5" />
-                          )}
-                          <span className="text-[10px] leading-none text-text-tertiary">
-                            {member.assignedRole
-                              ? (POSITION_LABELS[member.assignedRole] ??
-                                member.assignedRole)
-                              : "-"}
-                          </span>
-                        </span>
-                      )}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={
-                          member.avatar ||
-                          "/images/placeholders/non-avatar-128.png"
+              {showRoles ? (
+                <ul className="divide-y divide-bg-tertiary/60">
+                  {sortByRoleSlot(team.members).map((member) => {
+                    const isPinned = pinned.has(member.userId);
+                    return (
+                      <li
+                        key={member.userId}
+                        data-swap-user={isHost ? member.userId : undefined}
+                        onMouseEnter={(event) => {
+                          // 드래그 중에는 프로필 카드가 교체 대상 위를 가리지 않게 한다.
+                          if (draggingRef.current) return;
+                          onMemberHover?.(
+                            member.userId,
+                            event.currentTarget.getBoundingClientRect(),
+                          );
+                        }}
+                        onMouseLeave={onMemberHoverLeave}
+                        onPointerDown={
+                          isHost
+                            ? (event) => {
+                                onMemberHoverLeave?.();
+                                handlePointerDown(event, member.userId);
+                              }
+                            : undefined
                         }
-                        alt=""
-                        draggable={false}
-                        className="h-10 w-10 flex-shrink-0 rounded-full bg-bg-elevated object-cover"
-                      />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        {/* 1줄: 닉네임 + 배정 라인 선호 배지 */}
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <span
-                            className={`min-w-0 truncate text-sm text-text-primary ${
-                              isHost ? "font-semibold" : ""
-                            }`}
-                          >
-                            {member.username}
+                        onPointerMove={isHost ? handlePointerMove : undefined}
+                        onPointerUp={isHost ? handlePointerUp : undefined}
+                        onPointerCancel={isHost ? cancelDrag : undefined}
+                        title={
+                          isHost
+                            ? "선수 카드를 끌어 바꿀 인원 위에 놓으세요"
+                            : undefined
+                        }
+                        className={`relative flex items-center gap-3 px-4 py-3 transition-[opacity,transform,box-shadow,background-color] duration-150 ${
+                          isHost
+                            ? `select-none ${swapFrom ? "touch-none" : "touch-pan-y"} cursor-grab active:cursor-grabbing`
+                            : ""
+                        } ${
+                          swapFrom === member.userId
+                            ? "z-10 scale-[1.015] bg-accent-warning/12 opacity-45 shadow-lg ring-1 ring-accent-warning/50"
+                            : dropTarget === member.userId
+                              ? "scale-[0.985] bg-accent-primary/18 opacity-60 ring-2 ring-inset ring-accent-primary"
+                              : isHost
+                                ? "hover:bg-bg-tertiary/70"
+                                : ""
+                        }`}
+                      >
+                        {/* 라인은 롤에만 있는 개념이다. 배그에서는 빈 칸도 두지 않는다. */}
+                        {showRoles && (
+                          <span className="flex w-9 flex-shrink-0 flex-col items-center gap-0.5">
+                            {member.assignedRole ? (
+                              <PositionIcon
+                                position={member.assignedRole}
+                                className="!h-5 !w-5"
+                              />
+                            ) : (
+                              <span className="h-5 w-5" />
+                            )}
+                            <span className="text-[10px] leading-none text-text-tertiary">
+                              {member.assignedRole
+                                ? (POSITION_LABELS[member.assignedRole] ??
+                                  member.assignedRole)
+                                : "-"}
+                            </span>
                           </span>
-                          {showRoles &&
-                            (() => {
-                              const badge = rolePreferenceBadge(member);
-                              return badge ? (
-                                <span
-                                  title={badge.title}
-                                  className={`flex-shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${badge.className}`}
-                                >
-                                  {badge.label}
-                                </span>
-                              ) : null;
-                            })()}
-                        </span>
-                        {/* 배그 2줄: 편성 등급 + 인게임 닉네임 (라인이 없어 이 줄이 비어 있었다) */}
-                        {!showRoles && (
+                        )}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={
+                            member.avatar ||
+                            "/images/placeholders/non-avatar-128.png"
+                          }
+                          alt=""
+                          draggable={false}
+                          className="h-10 w-10 flex-shrink-0 rounded-full bg-bg-elevated object-cover"
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          {/* 1줄: 닉네임 + 배정 라인 선호 배지 */}
                           <span className="flex min-w-0 items-center gap-1.5">
                             <span
-                              className={cn(
-                                "flex-shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold",
-                                member.pubgTier
-                                  ? "bg-accent-primary/15 text-accent-primary"
-                                  : "bg-bg-tertiary text-text-muted",
-                              )}
-                              title="편성 등급"
+                              className={`min-w-0 truncate text-sm text-text-primary ${
+                                isHost ? "font-semibold" : ""
+                              }`}
                             >
-                              {pubgTierLabel(member.pubgTier)}
+                              {member.username}
                             </span>
-                            {member.pubgName && (
-                              <span className="truncate text-[11px] text-text-tertiary">
-                                {member.pubgName}
-                              </span>
-                            )}
+                            {showRoles &&
+                              (() => {
+                                const badge = rolePreferenceBadge(member);
+                                return badge ? (
+                                  <span
+                                    title={badge.title}
+                                    className={`flex-shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${badge.className}`}
+                                  >
+                                    {badge.label}
+                                  </span>
+                                ) : null;
+                              })()}
                           </span>
-                        )}
-                        {/* 2줄: 배정 라인 티어 + 그 라인 선호 챔피언 */}
-                        {showRoles && (
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            {(() => {
-                              const tier = displayTier(member);
-                              return tier ? (
-                                <span
-                                  className="flex-shrink-0"
-                                  title={
-                                    tier.source === "role"
-                                      ? "배정 라인 티어"
-                                      : "솔로랭크 티어 (이 라인 티어 미등록)"
-                                  }
-                                >
-                                  <TierBadge
-                                    tier={tier.tier}
-                                    rank={tier.rank || undefined}
-                                    size="sm"
-                                    showIcon={false}
-                                  />
-                                </span>
-                              ) : (
-                                <span className="text-[11px] text-text-muted">
-                                  티어 없음
-                                </span>
-                              );
-                            })()}
-                            {roleChampions(member).length > 0 && (
+                          {/* 배그 2줄: 편성 등급 + 인게임 닉네임 (라인이 없어 이 줄이 비어 있었다) */}
+                          {!showRoles && (
+                            <span className="flex min-w-0 items-center gap-1.5">
                               <span
-                                className="flex flex-shrink-0 items-center gap-0.5"
-                                title="이 라인 선호 챔피언"
+                                className={cn(
+                                  "flex-shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold",
+                                  member.pubgTier
+                                    ? "bg-accent-primary/15 text-accent-primary"
+                                    : "bg-bg-tertiary text-text-muted",
+                                )}
+                                title="편성 등급"
                               >
-                                {roleChampions(member).map((championId) => (
-                                  <ChampionIcon
-                                    key={championId}
-                                    championId={championId}
-                                    size={20}
-                                  />
-                                ))}
+                                {pubgTierLabel(member.pubgTier)}
                               </span>
-                            )}
+                              {member.pubgName && (
+                                <span className="truncate text-[11px] text-text-tertiary">
+                                  {member.pubgName}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          {/* 2줄: 배정 라인 티어 + 그 라인 선호 챔피언 */}
+                          {showRoles && (
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              {(() => {
+                                const tier = displayTier(member);
+                                return tier ? (
+                                  <span
+                                    className="flex-shrink-0"
+                                    title={
+                                      tier.source === "role"
+                                        ? "배정 라인 티어"
+                                        : "솔로랭크 티어 (이 라인 티어 미등록)"
+                                    }
+                                  >
+                                    <TierBadge
+                                      tier={tier.tier}
+                                      rank={tier.rank || undefined}
+                                      size="sm"
+                                      showIcon={false}
+                                    />
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-text-muted">
+                                    티어 없음
+                                  </span>
+                                );
+                              })()}
+                              {roleChampions(member).length > 0 && (
+                                <span
+                                  className="flex flex-shrink-0 items-center gap-0.5"
+                                  title="이 라인 선호 챔피언"
+                                >
+                                  {roleChampions(member).map((championId) => (
+                                    <ChampionIcon
+                                      key={championId}
+                                      championId={championId}
+                                      size={20}
+                                    />
+                                  ))}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                        </span>
+                        {/* 배그의 개인 편성 점수는 운영자에게만 온다. 없으면 칸을 비운다 */}
+                        {(showRoles || member.score !== null) && (
+                          <span className="w-12 flex-shrink-0 text-right text-base font-black tabular-nums text-text-secondary">
+                            {member.score !== null
+                              ? member.score.toFixed(showRoles ? 1 : 0)
+                              : "–"}
                           </span>
                         )}
-                      </span>
-                      {/* 배그의 개인 편성 점수는 운영자에게만 온다. 없으면 칸을 비운다 */}
-                      {(showRoles || member.score !== null) && (
-                        <span className="w-12 flex-shrink-0 text-right text-base font-black tabular-nums text-text-secondary">
-                          {member.score !== null
-                            ? member.score.toFixed(showRoles ? 1 : 0)
-                            : "–"}
-                        </span>
-                      )}
-                      {isHost && (
-                        <button
-                          type="button"
-                          onPointerDown={(event) => event.stopPropagation()}
-                          onClick={() => togglePin(member.userId)}
-                          title={
-                            isPinned
-                              ? "고정 해제 — 다시 돌릴 때 자리가 바뀔 수 있습니다"
-                              : "이 자리 고정 — 다시 돌려도 팀과 라인이 유지됩니다"
-                          }
-                          className={`flex-shrink-0 rounded p-1 transition-colors ${
-                            isPinned
-                              ? "bg-accent-primary/20 text-accent-primary"
-                              : "text-text-muted hover:bg-bg-tertiary hover:text-text-secondary"
-                          }`}
-                        >
-                          {isPinned ? (
-                            <Lock className="h-4 w-4" />
-                          ) : (
-                            <Unlock className="h-4 w-4" />
-                          )}
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                        {isHost && (
+                          <button
+                            type="button"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={() => togglePin(member.userId)}
+                            title={
+                              isPinned
+                                ? "고정 해제 — 다시 돌릴 때 자리가 바뀔 수 있습니다"
+                                : "이 자리 고정 — 다시 돌려도 팀과 라인이 유지됩니다"
+                            }
+                            className={`flex-shrink-0 rounded p-1 transition-colors ${
+                              isPinned
+                                ? "bg-accent-primary/20 text-accent-primary"
+                                : "text-text-muted hover:bg-bg-tertiary hover:text-text-secondary"
+                            }`}
+                          >
+                            {isPinned ? (
+                              <Lock className="h-4 w-4" />
+                            ) : (
+                              <Unlock className="h-4 w-4" />
+                            )}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                // 배그: 팀원을 대기실 카드로 — 끌어서 교체하는 영역은 카드 전체다
+                <div className="grid grid-cols-2 gap-2 p-2">
+                  {team.members.map((member) => {
+                    const isPinned = pinned.has(member.userId);
+                    const card = pubgCards.get(member.userId);
+                    const loadout = cosmeticLoadouts[member.userId];
+                    return (
+                      <div
+                        key={member.userId}
+                        data-swap-user={isHost ? member.userId : undefined}
+                        onPointerDown={
+                          isHost
+                            ? (event) => {
+                                onMemberHoverLeave?.();
+                                handlePointerDown(event, member.userId);
+                              }
+                            : undefined
+                        }
+                        onPointerMove={isHost ? handlePointerMove : undefined}
+                        onPointerUp={isHost ? handlePointerUp : undefined}
+                        onPointerCancel={isHost ? cancelDrag : undefined}
+                        title={
+                          isHost
+                            ? "선수 카드를 끌어 바꿀 인원 위에 놓으세요"
+                            : undefined
+                        }
+                        className={`relative h-[206px] min-w-0 transition-[opacity,transform] duration-150 ${
+                          isHost
+                            ? `select-none ${swapFrom ? "touch-none" : "touch-pan-y"} cursor-grab active:cursor-grabbing`
+                            : ""
+                        } ${
+                          swapFrom === member.userId
+                            ? "z-10 opacity-45 outline outline-2 outline-accent-warning"
+                            : dropTarget === member.userId
+                              ? "scale-[0.97] outline outline-2 outline-accent-primary"
+                              : ""
+                        }`}
+                      >
+                        <PortraitParticipantCard
+                          p={{
+                            userId: member.userId,
+                            username: member.username,
+                            avatar: member.avatar ?? card?.avatar ?? null,
+                            pubgAccount: {
+                              playerName: member.pubgName ?? member.username,
+                              nexusTier: member.pubgTier ?? null,
+                            },
+                            // 편성 확인 단계에는 사람별 준비가 없다
+                            isReady: true,
+                            isHost: false,
+                          }}
+                          size="lg"
+                          roster
+                          isCurrentUserHost={false}
+                          isSelf={false}
+                          // 친구 추가·강퇴 버튼은 띄우지 않는다
+                          isFriend
+                          isSent={false}
+                          addingFriend={null}
+                          setHoveredPlayer={(value) => {
+                            // 드래그 중에는 프로필 카드가 교체 대상 위를 가리지 않게 한다
+                            if (!value || draggingRef.current) return;
+                            onMemberHover?.(value.id, value.rect);
+                          }}
+                          scheduleHoverClose={() => onMemberHoverLeave?.()}
+                          cancelHoverClose={noop}
+                          handleAddFriend={noop}
+                          setKickTarget={noop}
+                          frameCode={loadout?.CARD_FRAME}
+                          avatarFrameCode={loadout?.AVATAR_FRAME}
+                          nameStyleCode={loadout?.NAME_STYLE}
+                          nameTint={loadout?.nameTint}
+                          pubgCard={card}
+                        />
+                        {/* 개인 편성 점수는 운영자에게만 온다 */}
+                        {member.score !== null && (
+                          <span
+                            className="absolute bottom-[52px] right-1.5 z-20 bg-black/60 px-1 font-mono text-[10px] font-semibold text-white/80"
+                            title="편성 점수"
+                          >
+                            {member.score}점
+                          </span>
+                        )}
+                        {isHost && hasMultipleTeams && (
+                          <button
+                            type="button"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={() => togglePin(member.userId)}
+                            title={
+                              isPinned
+                                ? "고정 해제 — 다시 돌릴 때 자리가 바뀔 수 있습니다"
+                                : "이 자리 고정 — 다시 돌려도 팀이 유지됩니다"
+                            }
+                            className={`absolute right-1.5 top-1.5 z-20 p-1 transition-colors ${
+                              isPinned
+                                ? "bg-accent-primary text-accent-on"
+                                : "bg-black/55 text-white/70 hover:text-white"
+                            }`}
+                          >
+                            {isPinned ? (
+                              <Lock className="h-3.5 w-3.5" />
+                            ) : (
+                              <Unlock className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
@@ -911,7 +1036,8 @@ export function AutoBalanceReview({
         행 수가 라인 수(5)로 고정이라 2팀이든 8팀(40인)이든 이 영역의 높이는
         같고, 팀이 많아 목록이 길어지면 자연스럽게 아래로 밀린다.
       */}
-      {hasMultipleTeams && (
+      {/* 추천 교체는 라인별 점수로 계산한다 — 라인이 없는 배그에서는 띄우지 않는다 */}
+      {hasMultipleTeams && showRoles && (
         <div className="mt-4 flex flex-1 flex-col gap-3 rounded-lg border border-bg-tertiary bg-bg-primary/60 p-4">
           {/* ─── 추천 교체 ─── 행 수가 3개로 고정이라 팀이 늘어도 높이는 그대로다 */}
           <div className="flex flex-1 flex-col gap-2">

@@ -5,7 +5,7 @@ import { TierBadge } from "@/components/domain";
 import { PlayerHoverCard } from "@/components/domain/PlayerHoverCard";
 import { PlayerProfileModal } from "@/components/domain/PlayerProfileModal";
 import { PositionIcon } from "@/app/[game]/tournaments/[id]/lobby/_components/icons";
-import { Clock, Crown, Users, Swords } from "lucide-react";
+import { Check, Clock, Crown, Users, Swords } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useResetOn } from "@/hooks/useResetOn";
 import { canSeePubgScore } from "@nexus/types";
@@ -573,28 +573,21 @@ export function DraftBoard({
               ({draftState.availablePlayers.length})
             </span>
           </h2>
-          {isMyTurn ? (
-            <button
-              onClick={handlePickPlayer}
-              disabled={!selected || disabled || isPicking}
-              className={cn(
-                "px-5 py-2 text-sm font-bold transition-colors",
-                selected && !disabled && !isPicking
-                  ? "bg-accent-primary text-accent-on hover:bg-accent-primary/90"
-                  : "cursor-not-allowed bg-bg-tertiary text-text-muted",
-              )}
-            >
-              {isPicking
-                ? "선택 중..."
-                : selected
-                  ? `${selected.pubgName ?? selected.username} 선택 확정`
-                  : "선수를 선택하세요"}
-            </button>
-          ) : (
-            <span className="text-sm text-text-secondary">
-              다른 팀의 픽을 기다리는 중...
-            </span>
-          )}
+          {/* 확정은 카드 안에서 한다 — 여기에는 지금 할 일만 한 줄로 적는다 */}
+          <span
+            className={cn(
+              "text-sm",
+              isMyTurn
+                ? "font-bold text-accent-primary"
+                : "text-text-secondary",
+            )}
+          >
+            {!isMyTurn
+              ? "다른 팀의 픽을 기다리는 중..."
+              : selected
+                ? "고른 카드의 선택 확정을 누르세요"
+                : "카드를 눌러 선수를 고르세요"}
+          </span>
         </div>
         {draftState.availablePlayers.length === 0 ? (
           <div className="py-10 text-center text-text-secondary">
@@ -607,15 +600,25 @@ export function DraftBoard({
               const loadout = cosmeticLoadouts[player.id];
               const isSelected = selectedPlayer === player.id;
               return (
-                <button
+                <div
                   key={player.id}
-                  type="button"
-                  onClick={() => setSelectedPlayer(player.id)}
-                  disabled={!canPick}
+                  // 안에 확정 버튼이 들어가 바깥은 버튼 태그를 쓰지 않는다(버튼 안 버튼 금지)
+                  role="button"
+                  tabIndex={canPick ? 0 : -1}
                   aria-pressed={isSelected}
+                  aria-disabled={!canPick}
+                  onClick={() => canPick && setSelectedPlayer(player.id)}
+                  onKeyDown={(e) => {
+                    if (canPick && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      setSelectedPlayer(player.id);
+                    }
+                  }}
                   className={cn(
                     "relative min-w-0 text-left transition-transform",
-                    canPick ? "hover:-translate-y-0.5" : "cursor-default",
+                    canPick
+                      ? "cursor-pointer hover:-translate-y-0.5"
+                      : "cursor-default",
                     isSelected &&
                       "outline outline-2 outline-offset-2 outline-accent-primary",
                   )}
@@ -659,10 +662,20 @@ export function DraftBoard({
                     nameTint={loadout?.nameTint}
                     pubgCard={card}
                   />
+                  {/* 고른 카드 — 내전 기록 자리가 선택 확정 버튼으로 바뀐다 */}
                   {isSelected && (
-                    <span className="absolute right-1.5 top-1.5 z-20 bg-accent-primary px-1.5 py-0.5 text-[10px] font-black text-accent-on">
-                      선택
-                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePickPlayer();
+                      }}
+                      disabled={disabled || isPicking}
+                      className="absolute inset-x-1.5 bottom-1.5 z-20 flex h-[42px] items-center justify-center gap-1 bg-accent-primary text-sm font-black text-accent-on transition-colors hover:bg-accent-primary/90 disabled:opacity-60"
+                    >
+                      <Check className="h-4 w-4" />
+                      {isPicking ? "선택 중..." : "선택 확정"}
+                    </button>
                   )}
                   {showPubgScore && card?.score != null && (
                     <span
@@ -672,7 +685,7 @@ export function DraftBoard({
                       {card.score}점
                     </span>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>
