@@ -315,7 +315,7 @@ export function PlayerHoverCard({
 
   return createPortal(
     <div
-      className="fixed z-[9999] max-h-[calc(100vh-16px)] overflow-y-auto rounded-[18px] border border-accent-primary/40 bg-bg-primary text-text-primary shadow-[0_32px_70px_rgba(0,0,0,0.30)] animate-fade-in dark:shadow-[0_32px_70px_rgba(0,0,0,0.82)]"
+      className="fixed z-[9999] max-h-[calc(100vh-16px)] overflow-y-auto rounded-none border border-accent-primary/40 bg-bg-primary text-text-primary shadow-[0_32px_70px_rgba(0,0,0,0.30)] animate-fade-in dark:shadow-[0_32px_70px_rgba(0,0,0,0.82)]"
       style={{
         left,
         top,

@@ -321,7 +321,7 @@ function HoverCardPreview({ p }: { p: (typeof MOCK_PROFILES)[number] }) {
 
   return (
     <div
-      className="w-[300px] overflow-hidden rounded-[18px] bg-[#101010] text-white shadow-[0_32px_70px_rgba(0,0,0,0.82)]"
+      className="w-[300px] overflow-hidden rounded-none bg-[#101010] text-white shadow-[0_32px_70px_rgba(0,0,0,0.82)]"
       style={{
         border: `1px solid ${ACCENT}66`,
         boxShadow: `0 32px 70px rgba(0,0,0,0.82), 0 0 0 1px ${ACCENT}18`,

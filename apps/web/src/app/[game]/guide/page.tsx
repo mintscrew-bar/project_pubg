@@ -446,7 +446,7 @@ export default async function GuidePage({
   return (
     <main className="flex-grow">
       <div className="mx-auto max-w-[1320px] px-4 py-10 md:px-6 md:py-16">
-        <header className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-bg-secondary via-bg-secondary to-accent-primary/[0.07] p-7 shadow-[0_28px_80px_rgb(0_0_0/0.16)] md:p-10 lg:p-12">
+        <header className="relative overflow-hidden rounded-none bg-gradient-to-br from-bg-secondary via-bg-secondary to-accent-primary/[0.07] p-7 shadow-[0_28px_80px_rgb(0_0_0/0.16)] md:p-10 lg:p-12">
           <div
             aria-hidden="true"
             className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-accent-primary/[0.08] blur-3xl"
@@ -483,7 +483,7 @@ export default async function GuidePage({
               </div>
             </div>
 
-            <div className="rounded-[24px] bg-bg-primary/55 p-5 shadow-[0_24px_60px_rgb(0_0_0/0.18)] md:p-6">
+            <div className="rounded-none bg-bg-primary/55 p-5 shadow-[0_24px_60px_rgb(0_0_0/0.18)] md:p-6">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="font-bold text-text-primary">
@@ -523,7 +523,7 @@ export default async function GuidePage({
                 key={category.href}
                 href={category.href}
                 data-guide-card
-                className="group grid w-[84vw] max-w-[480px] flex-none snap-start grid-rows-[230px_190px] overflow-hidden rounded-[28px] bg-bg-secondary shadow-[0_16px_45px_rgb(0_0_0/0.14)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgb(0_0_0/0.24)] sm:w-[440px] sm:grid-rows-[250px_180px] lg:w-[480px]"
+                className="group grid w-[84vw] max-w-[480px] flex-none snap-start grid-rows-[230px_190px] overflow-hidden rounded-none bg-bg-secondary shadow-[0_16px_45px_rgb(0_0_0/0.14)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_rgb(0_0_0/0.24)] sm:w-[440px] sm:grid-rows-[250px_180px] lg:w-[480px]"
               >
                 <div>
                   <GuideCardVisual type={category.visual} />
@@ -549,7 +549,7 @@ export default async function GuidePage({
           })}
         </GuideCarousel>
 
-        <section className="mt-14 rounded-[28px] bg-bg-secondary/45 p-6 md:p-8">
+        <section className="mt-14 rounded-none bg-bg-secondary/45 p-6 md:p-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h2 className="text-2xl font-black tracking-[-0.035em] text-text-primary">

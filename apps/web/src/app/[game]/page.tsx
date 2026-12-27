@@ -9,7 +9,7 @@ import { GAMES, gameFromSlug } from "@nexus/types";
 
 const DashboardContent = dynamic(
   () => import("@/components/home/DashboardContent").then((mod) => mod.DashboardContent),
-  { ssr: false, loading: () => <Skeleton className="h-[70vh] rounded-[28px]" /> },
+  { ssr: false, loading: () => <Skeleton className="h-[70vh] rounded-none" /> },
 );
 
 export default function GameHome() {
@@ -19,7 +19,7 @@ export default function GameHome() {
   const isLoading = useAuthStore((state) => state.isLoading);
 
   if (!title) return null;
-  if (isLoading) return <div className="flex flex-1 p-4 md:p-6"><Skeleton className="h-[70vh] w-full rounded-[28px]" /></div>;
+  if (isLoading) return <div className="flex flex-1 p-4 md:p-6"><Skeleton className="h-[70vh] w-full rounded-none" /></div>;
   if (!isAuthenticated) {
     return (
       <main className="flex min-h-full flex-1 items-center justify-center p-6">

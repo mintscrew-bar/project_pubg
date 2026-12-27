@@ -21,7 +21,7 @@ export default function GlobalError({
           <div style={{
             backgroundColor: '#1a1a1a',
             border: '1px solid #242424',
-            borderRadius: '12px',
+            borderRadius: 0,
             padding: '2rem',
             maxWidth: '28rem',
             width: '100%',
@@ -41,7 +41,7 @@ export default function GlobalError({
                 backgroundColor: '#0bc4e2',
                 color: 'white',
                 fontWeight: 500,
-                borderRadius: '8px',
+                borderRadius: 0,
                 border: 'none',
                 cursor: 'pointer',
                 fontSize: '0.875rem',

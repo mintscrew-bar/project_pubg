@@ -63,6 +63,18 @@ const config: Config = {
        * 테마가 형태까지 정하게 한다.
        */
       borderRadius: {
+        /**
+         * 사이트 전체 직각 (2026-12-27 사용자 결정 — 도트 로고와 맞춘다).
+         * rounded·rounded-md·rounded-xl 같은 단계를 모두 0 으로 눕힌다.
+         * 원형(rounded-full: 프로필 사진·점·알약 배지)만 그대로 둔다.
+         */
+        sm: "0px",
+        DEFAULT: "0px",
+        md: "0px",
+        lg: "0px",
+        xl: "0px",
+        "2xl": "0px",
+        "3xl": "0px",
         /** 큰 패널·카드 */
         panel: "var(--radius-panel)",
         /** 버튼·입력처럼 손대는 것 */

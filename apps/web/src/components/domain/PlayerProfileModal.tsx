@@ -327,7 +327,7 @@ export function PlayerProfileModal({
       onClose={onClose}
       size="full"
       showCloseButton={false}
-      className="max-w-5xl overflow-hidden rounded-[18px] border-accent-primary/40 bg-bg-primary text-text-primary shadow-[0_32px_70px_rgba(0,0,0,0.82)]"
+      className="max-w-5xl overflow-hidden rounded-none border-accent-primary/40 bg-bg-primary text-text-primary shadow-[0_32px_70px_rgba(0,0,0,0.82)]"
     >
       {profileLoading && (
         <div className="flex min-h-[360px] items-center justify-center">

@@ -56,7 +56,7 @@
   font-weight: 800;
   background: var(--ink);
   color: #fff;
-  border-radius: 6px;
+  border-radius: 0;
   transition: background 0.15s;
 }
 .btn:hover {
@@ -127,7 +127,7 @@
   width: 290px;
   height: 410px;
   margin: -205px 0 0 -145px;
-  border-radius: 14px;
+  border-radius: 0;
   overflow: hidden;
   background: #111;
   color: #fff;
@@ -176,7 +176,7 @@
   position: absolute;
   inset: 0;
   z-index: 3;
-  border-radius: 14px;
+  border-radius: 0;
   border: 1px solid rgba(255, 255, 255, 0.28);
   pointer-events: none;
 }
@@ -200,7 +200,7 @@
 /* 플랫폼(스팀/카카오) 배지 — 배그 랭크 아이콘 대신 글자로 */
 .chip {
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 12px;
   font-weight: 800;
   color: var(--ink);
@@ -268,7 +268,7 @@
   display: flex;
   background: var(--ink);
   color: #fff;
-  border-radius: 8px;
+  border-radius: 0;
   white-space: nowrap;
   box-shadow: 0 24px 40px -16px rgba(20, 18, 12, 0.6);
 }
@@ -340,7 +340,7 @@
 }
 .modes li {
   background: #15161d;
-  border-radius: 12px;
+  border-radius: 0;
   padding: 32px 32px 28px;
   display: flex;
   flex-direction: column;
@@ -443,7 +443,7 @@
 }
 .decoRow li {
   background: #141414;
-  border-radius: 14px;
+  border-radius: 0;
   overflow: hidden;
   box-shadow: 0 40px 70px -40px rgba(20, 18, 12, 0.7);
 }

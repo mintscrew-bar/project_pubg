@@ -418,7 +418,7 @@ export default function ProfileModalDevPage() {
       </div>
 
       <div
-        className="mx-auto max-w-5xl rounded-[18px] bg-[#101010] p-3 text-white shadow-[0_32px_70px_rgba(0,0,0,0.82)] sm:p-4"
+        className="mx-auto max-w-5xl rounded-none bg-[#101010] p-3 text-white shadow-[0_32px_70px_rgba(0,0,0,0.82)] sm:p-4"
         style={{
           border: `1px solid ${ACCENT}66`,
           boxShadow: `0 32px 70px rgba(0,0,0,0.82), 0 0 0 1px ${ACCENT}18`,

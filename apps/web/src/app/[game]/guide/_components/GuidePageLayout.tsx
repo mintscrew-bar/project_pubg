@@ -32,7 +32,7 @@ export function GuidePageLayout({
           <ArrowLeft className="h-4 w-4" /> 가이드 홈
         </Link>
 
-        <header className="mt-6 rounded-[28px] bg-gradient-to-br from-bg-secondary via-bg-secondary to-accent-primary/[0.07] p-7 shadow-[0_24px_70px_rgb(0_0_0/0.14)] md:p-10">
+        <header className="mt-6 rounded-none bg-gradient-to-br from-bg-secondary via-bg-secondary to-accent-primary/[0.07] p-7 shadow-[0_24px_70px_rgb(0_0_0/0.14)] md:p-10">
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent-primary/10 text-accent-primary">
             <Icon className="h-6 w-6" />
           </span>
@@ -64,7 +64,7 @@ export function GuideSection({
   return (
     <section
       className={cn(
-        "rounded-[24px] bg-bg-secondary/50 p-6 shadow-[0_12px_36px_rgb(0_0_0/0.08)] md:p-8",
+        "rounded-none bg-bg-secondary/50 p-6 shadow-[0_12px_36px_rgb(0_0_0/0.08)] md:p-8",
         className
       )}
     >

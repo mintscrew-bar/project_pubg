@@ -531,7 +531,7 @@ export function PortraitParticipantCard({
   return (
     <div
       className={cn(
-        "relative isolate overflow-hidden rounded-[15px] p-[3px]",
+        "relative isolate overflow-hidden rounded-none p-[3px]",
         frame.className,
       )}
     >

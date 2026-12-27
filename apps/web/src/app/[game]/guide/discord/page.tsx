@@ -68,7 +68,7 @@ function LolDiscordGuidePage() {
       description="모집 알림부터 음성 채널 이동까지 내전 운영 흐름을 Discord와 연결하는 방법입니다."
     >
       {/* 맨 위 강조 — 봇을 넣은 관리자가 설정 명령을 못 찾아 헤매지 않게 /nexus setup 하나를 먼저 보인다 */}
-      <section className="rounded-[28px] bg-gradient-to-br from-accent-primary/[0.16] via-bg-secondary to-bg-secondary p-6 shadow-[0_16px_50px_rgb(0_0_0/0.12)] md:p-8">
+      <section className="rounded-none bg-gradient-to-br from-accent-primary/[0.16] via-bg-secondary to-bg-secondary p-6 shadow-[0_16px_50px_rgb(0_0_0/0.12)] md:p-8">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-bold text-accent-primary">
