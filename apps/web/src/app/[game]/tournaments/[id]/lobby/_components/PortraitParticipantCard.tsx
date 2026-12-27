@@ -178,13 +178,15 @@ export function PortraitParticipantCard({
   const riot = p.riotAccount;
   const pubg = p.pubgAccount;
   // 배그 계정의 접속 플랫폼 — 스팀·카카오 서버가 달라 같은 방에 섞이면 안 돼서 카드에 보인다
-  const pubgPlatform = !pubg
-    ? null
-    : pubg.lastMatchShard === "STEAM"
-      ? "스팀"
-      : pubg.lastMatchShard === "KAKAO"
-        ? "카카오"
-        : "플랫폼 미확인";
+  // 드래프트처럼 플랫폼 값을 싣지 않는 화면에서는 줄 자체를 비운다
+  const pubgPlatform =
+    !pubg || pubg.lastMatchShard === undefined
+      ? null
+      : pubg.lastMatchShard === "STEAM"
+        ? "스팀"
+        : pubg.lastMatchShard === "KAKAO"
+          ? "카카오"
+          : "플랫폼 미확인";
   const mainRole = riot?.mainRole || null;
   const subRole = riot?.subRole || null;
   const displayTier = getRoleTier(riot, mainRole);
