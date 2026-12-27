@@ -6,6 +6,9 @@ import { canSeePubgScore, pubgTierLabel } from "@nexus/types";
 import { Button, Card, CardContent } from "@/components/ui";
 import { TeamModeHelp } from "@/components/rooms/TeamModeHelp";
 import { usePubgCards } from "@/components/pubg/usePubgCards";
+import { PubgTierTag } from "@/components/pubg/PubgTierTag";
+import { useCosmeticLoadouts } from "@/components/cosmetics/useCosmeticLoadouts";
+import { PortraitParticipantCard } from "@/app/[game]/tournaments/[id]/lobby/_components/PortraitParticipantCard";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +30,8 @@ export interface CaptainCandidate {
   nexusTier?: string | null;
   pubgName?: string | null;
 }
+
+const noop = () => {};
 
 export interface CaptainSelectionPhaseView {
   mode: string;
@@ -82,9 +87,11 @@ export function CaptainSelectionPanel({
   const scoreLabel = isPubg ? "편성 점수" : "MMR";
   // 편성 점수는 운영자(관리자·부운영자)만 본다. 방 응답에는 없어 카드 조회로 받는다.
   const showPubgScore = canSeePubgScore(useAuthStore((s) => s.user?.role));
-  const pubgCards = usePubgCards(
-    isPubg && showPubgScore ? (phase.participants ?? []).map((p) => p.id) : [],
-  );
+  // 배그 방은 참가자를 대기실 카드로 그린다 — 등급 구간·내전 기록과 장착한 꾸미기를 읽는다.
+  // (점수는 카드 조회가 운영자에게만 실어 준다)
+  const pubgIds = isPubg ? (phase.participants ?? []).map((p) => p.id) : [];
+  const pubgCards = usePubgCards(pubgIds);
+  const cosmeticLoadouts = useCosmeticLoadouts(pubgIds);
   /** 이름 아래 한 줄. 보여줄 게 없으면 빈 문자열 */
   const playerLine = (p: CaptainCandidate, withScore = false) => {
     if (p.nexusTier !== undefined) {
@@ -113,11 +120,11 @@ export function CaptainSelectionPanel({
     selectedCaptains.includes(p.id),
   );
   const selectedCaptainSummary = selectedCaptainParticipants
-    .map((p: any) => p.username)
+    .map((p: any) => p.pubgName ?? p.username)
     .join(", ");
   const volunteerConfirmSummary = volunteerParticipants
     .slice(0, requiredCount)
-    .map((p: any) => p.username)
+    .map((p: any) => p.pubgName ?? p.username)
     .join(", ");
   const captainFooterSummary =
     mode === "MANUAL" || tooManyVolunteers
@@ -134,9 +141,205 @@ export function CaptainSelectionPanel({
   const willBeFilledByMmr =
     !tooManyVolunteers && volunteers.length < requiredCount;
 
+  // ── 배그 방 전용 구성 ──
+  // 위: 팀장 자리(필요한 수만큼) / 아래: 참가자 전원을 대기실 카드로.
+  // 자원 모집이면 내 카드 안에서 지원·취소하고, 방장이 고르는 상황이면 카드를 눌러 고른다.
+  const hostPicks = isHost && (mode === "MANUAL" || tooManyVolunteers);
+  // 팀장 자리에 앉은 사람 — 방장이 고르는 중이면 고른 사람, 아니면 지원한 순서대로
+  const seatedIds = (
+    mode === "MANUAL" || tooManyVolunteers ? selectedCaptains : volunteers
+  ).slice(0, requiredCount);
+  const toggleCaptain = (id: string) =>
+    setSelectedCaptains((prev) =>
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length < requiredCount
+          ? [...prev, id]
+          : prev,
+    );
+  const pubgBoard = !isPubg ? null : (
+    <div className="flex flex-col gap-3">
+      {/* 팀장 자리 */}
+      <div
+        className="grid grid-cols-2 gap-2 sm:[grid-template-columns:repeat(var(--seats),minmax(0,1fr))]"
+        style={{ "--seats": Math.min(requiredCount, 8) } as React.CSSProperties}
+      >
+        {Array.from({ length: requiredCount }).map((_, index) => {
+          const seated = (participants ?? []).find(
+            (p) => p.id === seatedIds[index],
+          );
+          return (
+            <div
+              key={index}
+              className={cn(
+                "flex min-w-0 items-center gap-2 border px-3 py-2",
+                seated
+                  ? "border-accent-primary/60 bg-accent-primary/10"
+                  : "border-dashed border-bg-tertiary bg-bg-secondary",
+              )}
+            >
+              <span className="flex-shrink-0 text-[11px] font-bold text-text-tertiary">
+                팀장 {index + 1}
+              </span>
+              {seated ? (
+                <>
+                  <span className="min-w-0 flex-1 truncate text-sm font-bold text-text-primary">
+                    {seated.pubgName ?? seated.username}
+                  </span>
+                  <PubgTierTag
+                    tier={seated.nexusTier}
+                    band={pubgCards.get(seated.id)?.band ?? null}
+                    tone="tint"
+                    className="flex-shrink-0 px-1 py-0 text-[10px]"
+                  />
+                </>
+              ) : (
+                <span className="min-w-0 flex-1 truncate text-xs text-text-muted">
+                  {mode === "MANUAL"
+                    ? "빈 자리"
+                    : `빈 자리 · ${scoreLabel} 상위로 자동 선정`}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 지금 할 일 한 줄 */}
+      <p className="text-center text-sm text-text-secondary">
+        {hostPicks
+          ? tooManyVolunteers
+            ? `자원자가 초과되었습니다. 지원한 카드 중 ${requiredCount}명을 눌러 고르세요.`
+            : `카드를 눌러 팀장 ${requiredCount}명을 고르세요.`
+          : mode === "MANUAL"
+            ? "방장이 팀장을 선택 중입니다"
+            : tooManyVolunteers
+              ? "자원자가 초과되어 방장이 선택합니다."
+              : "팀장을 하려면 내 카드에서 지원하세요."}
+      </p>
+
+      {/* 참가자 카드 */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(148px,1fr))]">
+        {(participants ?? []).map((p) => {
+          const card = pubgCards.get(p.id);
+          const loadout = cosmeticLoadouts[p.id];
+          const isMe = p.id === currentUserId;
+          const volunteered = volunteers.includes(p.id);
+          const picked = hostPicks && selectedCaptains.includes(p.id);
+          // 방장이 고를 수 있는 카드 — 지명이면 전원, 자원 초과면 지원한 사람만
+          const pickable = hostPicks && (mode === "MANUAL" || volunteered);
+          return (
+            <div
+              key={p.id}
+              data-captain-card
+              role={pickable ? "button" : undefined}
+              tabIndex={pickable ? 0 : undefined}
+              aria-pressed={pickable ? picked : undefined}
+              onClick={pickable ? () => toggleCaptain(p.id) : undefined}
+              onKeyDown={
+                pickable
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleCaptain(p.id);
+                      }
+                    }
+                  : undefined
+              }
+              className={cn(
+                "relative h-[206px] min-w-0 transition-transform",
+                pickable && "cursor-pointer hover:-translate-y-0.5",
+                // 방장이 고르는 중에는 고를 수 없는 카드를 눌러 둔다
+                hostPicks && !pickable && "opacity-40",
+                (picked || (!hostPicks && volunteered)) &&
+                  "outline outline-2 outline-offset-2 outline-accent-primary",
+              )}
+            >
+              <PortraitParticipantCard
+                p={{
+                  userId: p.id,
+                  username: p.username,
+                  avatar: card?.avatar ?? null,
+                  pubgAccount: {
+                    playerName: p.pubgName ?? p.username,
+                    nexusTier: p.nexusTier,
+                  },
+                  // 팀장 선정에는 사람별 준비가 없다 — 흑백으로 눌리지 않게 켜 둔다
+                  isReady: true,
+                  isHost: p.id === phase.hostId,
+                }}
+                size="lg"
+                roster
+                isCurrentUserHost={false}
+                isSelf={isMe}
+                // 친구 추가·강퇴 버튼은 띄우지 않는다
+                isFriend
+                isSent={false}
+                addingFriend={null}
+                setHoveredPlayer={noop}
+                scheduleHoverClose={noop}
+                cancelHoverClose={noop}
+                handleAddFriend={noop}
+                setKickTarget={noop}
+                frameCode={loadout?.CARD_FRAME}
+                avatarFrameCode={loadout?.AVATAR_FRAME}
+                nameStyleCode={loadout?.NAME_STYLE}
+                nameTint={loadout?.nameTint}
+                pubgCard={card}
+              />
+              {(picked || volunteered) && (
+                <span className="absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 bg-accent-primary px-1.5 py-0.5 text-[10px] font-black text-accent-on">
+                  {picked ? (
+                    <Check className="h-3 w-3" />
+                  ) : (
+                    <Hand className="h-3 w-3" />
+                  )}
+                  {picked ? "팀장" : "지원"}
+                </span>
+              )}
+              {showPubgScore && card?.score != null && (
+                <span
+                  className="absolute bottom-[52px] right-1.5 z-20 bg-black/60 px-1 font-mono text-[10px] font-semibold text-white/80"
+                  title="편성 점수"
+                >
+                  {card.score}점
+                </span>
+              )}
+              {/* 자원 모집 — 내 카드의 내전 기록 자리에서 지원·취소한다 */}
+              {mode === "VOLUNTEER" && isMe && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onVolunteer();
+                  }}
+                  className={cn(
+                    "absolute inset-x-1.5 bottom-1.5 z-20 flex h-[42px] items-center justify-center gap-1 text-sm font-black transition-colors",
+                    isVolunteer
+                      ? "bg-bg-elevated text-text-primary hover:bg-bg-tertiary"
+                      : "bg-accent-primary text-accent-on hover:bg-accent-primary/90",
+                  )}
+                >
+                  {!isVolunteer && <Hand className="h-4 w-4" />}
+                  {isVolunteer ? "지원 취소" : "팀장 지원하기"}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex-grow min-h-0 p-4 md:p-8">
-      <div className="container mx-auto flex h-[calc(100vh-6rem)] max-w-4xl min-h-[520px] flex-col">
+      <div
+        className={cn(
+          "container mx-auto flex h-[calc(100vh-6rem)] min-h-[520px] flex-col",
+          // 배그는 카드 격자라 폭을 넓게 쓴다
+          isPubg ? "max-w-6xl" : "max-w-4xl",
+        )}
+      >
         {headerExtra && (
           <div className="mb-2 flex flex-shrink-0 items-center justify-end gap-2">
             {headerExtra}
@@ -185,8 +388,9 @@ export function CaptainSelectionPanel({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1 pb-4">
+          {isPubg && pubgBoard}
           {/* ─── VOLUNTEER 모드 ─── */}
-          {mode === "VOLUNTEER" && (
+          {!isPubg && mode === "VOLUNTEER" && (
             <>
               {/* 1) 본인 액션 카드 — 가장 큰 시각 비중, 명시적 지원/취소 버튼 */}
               {meParticipant && (
@@ -378,7 +582,7 @@ export function CaptainSelectionPanel({
           )}
 
           {/* ─── MANUAL 모드 ─── */}
-          {mode === "MANUAL" && (
+          {!isPubg && mode === "MANUAL" && (
             <>
               {isHost ? (
                 <div className="mb-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
