@@ -195,6 +195,8 @@ const config: Config = {
     // `.game-pubg` 는 래퍼와 body 양쪽에 붙어 포털 모달까지 덮는다.
     plugin(({ addVariant }) => {
       addVariant("pubg", ".game-pubg &");
+      // `bn:` 변형 — 배너 틀(컨테이너)이 좁을 때(폰). 화면 폭이 아니라 틀 폭을 본다.
+      addVariant("bn", "@container (max-width: 520px)");
     }),
   ],
 };

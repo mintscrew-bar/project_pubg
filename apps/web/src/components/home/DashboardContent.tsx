@@ -20,10 +20,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useAuthStore } from "@/stores/auth-store";
 import { useRiotStore, type RiotAccount } from "@/stores/riot-store";
-import { DiscordBanner } from "@/components/home/DiscordBanner";
-import { AuctionBanner } from "@/components/home/AuctionBanner";
-import { StatsBanner } from "@/components/home/StatsBanner";
-import { CreatorBanner } from "@/components/home/CreatorBanner";
+import { HomeBannerCarousel } from "@/components/home/HomeBannerCarousel";
 import { LiveStreamersSection } from "@/components/home/LiveStreamersSection";
 import {
   userApi,
@@ -480,7 +477,7 @@ function AttendanceBannerRow() {
         )}
       </GlassCard>
       <ErrorBoundary>
-        <BannerCarousel className="aspect-[3/2] lg:aspect-auto lg:h-full lg:min-h-[300px]" />
+        <HomeBannerCarousel className="h-[380px] sm:h-auto sm:aspect-[3/2] lg:aspect-auto lg:h-full lg:min-h-[300px]" />
       </ErrorBoundary>
     </div>
   );
@@ -617,149 +614,6 @@ function ShopCarousel() {
         </button>
       </div>
     </GlassCard>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Banner Carousel — 보라 테마 통일
-// ─────────────────────────────────────────────────────────────────────────────
-
-// 배너 슬라이드 총 개수 — 각각 전용 컴포넌트로 렌더링
-const TOTAL_SLIDES = 4;
-
-function BannerCarousel({ className }: { className?: string }) {
-  const [current, setCurrent] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // ── 터치 스와이프 지원 ──
-  const touchStartX = useRef(0);
-  const touchEndX = useRef(0);
-  const SWIPE_THRESHOLD = 50; // 최소 스와이프 거리(px)
-
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
-  }, []);
-
-  // 자동 넘김 타이머 — 스와이프 처리보다 먼저 정의해야 그 안에서 쓸 수 있다
-  const startTimer = useCallback(() => {
-    timerRef.current = setInterval(() => {
-      setCurrent((c) => (c + 1) % TOTAL_SLIDES);
-    }, 5000);
-  }, []);
-
-  const handleTouchEnd = useCallback(
-    (e: React.TouchEvent) => {
-      touchEndX.current = e.changedTouches[0].clientX;
-      const diff = touchStartX.current - touchEndX.current;
-
-      if (Math.abs(diff) < SWIPE_THRESHOLD) return;
-
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (diff > 0) {
-        // 왼쪽 스와이프 → 다음 슬라이드
-        setCurrent((c) => (c + 1) % TOTAL_SLIDES);
-      } else {
-        // 오른쪽 스와이프 → 이전 슬라이드
-        setCurrent((c) => (c - 1 + TOTAL_SLIDES) % TOTAL_SLIDES);
-      }
-      startTimer();
-    },
-    [startTimer],
-  );
-
-  useEffect(() => {
-    startTimer();
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [startTimer]);
-
-  const goTo = (idx: number) => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    setCurrent(idx);
-    startTimer();
-  };
-
-  // 슬라이드 목록 — 모든 슬라이드를 렌더링하되 현재만 보이게 (페이드 전환)
-  // isActive prop으로 활성 슬라이드에서만 애니메이션 시작
-  const slides = [
-    <CreatorBanner
-      key="creator"
-      className="h-full aspect-auto"
-      isActive={current === 0}
-      priority
-    />,
-    <AuctionBanner key="auction" isActive={current === 1} />,
-    <StatsBanner key="stats" isActive={current === 2} />,
-    <DiscordBanner key="discord" />,
-  ];
-
-  return (
-    // 모든 배너는 3:2 고정 비율로 통일 — 새 배너 추가 시 1536x1024 기준
-    <div
-      // 배너 글자·배치는 화면 폭이 아니라 이 틀의 폭을 따른다(컨테이너 쿼리) —
-      // 홈에서 3분의 1 폭으로 줄였을 때 큰 화면용 글자가 넘치지 않게
-      className={cn(
-        "relative w-full overflow-hidden rounded-panel [container-type:inline-size]",
-        className ?? "aspect-[3/2]",
-      )}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      {/* 페이드 크로스페이드 전환 — 모든 슬라이드를 절대 배치, 현재만 visible */}
-      {slides.map((slide, i) => (
-        <div
-          key={i}
-          className="absolute inset-0 transition-all duration-500 ease-out"
-          style={{
-            opacity: i === current ? 1 : 0,
-            // 비활성 슬라이드는 마우스/터치 이벤트 무시 + 스케일 살짝 줄여 깊이감
-            pointerEvents: i === current ? "auto" : "none",
-            transform: i === current ? "scale(1)" : "scale(0.98)",
-          }}
-        >
-          {slide}
-        </div>
-      ))}
-
-      {/* 좌우 화살표 — 좁은 틀에서는 글과 겹치므로 틀이 넓을 때만(지금 홈에서는 점으로만 넘긴다) */}
-      <button
-        onClick={() => goTo((current - 1 + TOTAL_SLIDES) % TOTAL_SLIDES)}
-        aria-label="이전 슬라이드"
-        className="hidden [@container(min-width:640px)]:block absolute left-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-white/5 text-white/45 hover:bg-white/10 hover:text-white transition-all z-20 backdrop-blur-sm"
-      >
-        <ChevronLeft className="h-3.5 w-3.5" />
-      </button>
-      <button
-        onClick={() => goTo((current + 1) % TOTAL_SLIDES)}
-        aria-label="다음 슬라이드"
-        className="hidden [@container(min-width:640px)]:block absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-white/5 text-white/45 hover:bg-white/10 hover:text-white transition-all z-20 backdrop-blur-sm"
-      >
-        <ChevronRight className="h-3.5 w-3.5" />
-      </button>
-
-      {/* 닷 네비게이션 — 터치 영역 확대 (시각 6px, 터치 44px) */}
-      <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-1 z-20">
-        {Array.from({ length: TOTAL_SLIDES }).map((_, i) => (
-          <button
-            key={i}
-            onClick={() => goTo(i)}
-            aria-label={`슬라이드 ${i + 1}/${TOTAL_SLIDES}`}
-            aria-current={i === current ? "true" : undefined}
-            className="flex items-center justify-center h-7 px-1"
-          >
-            <span
-              className={cn(
-                "block rounded-full transition-all duration-500",
-                i === current
-                  ? "h-1.5 w-6 bg-violet-500"
-                  : "h-1.5 w-1.5 bg-white/50",
-              )}
-            />
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
