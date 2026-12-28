@@ -41,7 +41,7 @@
   },
   "pnpm": {
     "overrides": {
-      "axios": "^1.20.0",
+      "axios": "^1.21.0",
       "follow-redirects": "^1.16.2",
       "postcss": "^8.5.18",
       "qs": "6.16.1",
@@ -85,7 +85,12 @@
       "browserslist@<=4.28.6": "4.28.8",
       "@tiptap/core@>=2.0.0-alpha.0 <3.30.4": "3.30.5",
       "fast-uri": "3.1.9",
-      "postcss-selector-parser@6": "6.1.5"
+      "postcss-selector-parser@6": "6.1.5",
+      "mysql2": "^3.25.0",
+      "es-toolkit": "^1.53.1",
+      "parse5@7": "^8.1.1",
+      "semver@7": "^7.8.6",
+      "semver@6": "^6.3.2"
     },
     "onlyBuiltDependencies": [
       "@prisma/client",
