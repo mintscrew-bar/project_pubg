@@ -200,6 +200,14 @@ function sceneKeyOf({
  * /broadcast/[token] — OBS 브라우저 소스용 읽기전용 방송 오버레이.
  * 로그인 불필요(토큰 인증). 스냅샷 hydrate + 소켓 이벤트로 갱신.
  */
+/** 방송 주소가 죽었는지 — 스냅샷 조회가 404 로 끝났으면 그 주소는 다시 살아나지 않는다 */
+function isDeadBroadcastLink(error: unknown): boolean {
+  return (
+    (error as { response?: { status?: number } } | null)?.response?.status ===
+    404
+  );
+}
+
 export default function BroadcastPage() {
   const params = useParams();
   const search = useSearchParams();
@@ -265,8 +273,15 @@ export default function BroadcastPage() {
       return data;
     },
     enabled: Boolean(token),
-    // 룸 status 전환(대기→경매 등)은 룸 네임스페이스 미구독이라 폴백 폴링으로 커버
-    refetchInterval: 5000,
+    // 룸 status 전환(대기→경매 등)은 룸 네임스페이스 미구독이라 폴백 폴링으로 커버.
+    // 단, 404 는 대부분 죽은 방송 주소(다시 발급해 옛 주소가 된 것)라 기다려도 살아나지 않는다.
+    // 방송 프로그램에 옛 주소가 남아 있으면 끝없이 불러 하루 5만 건이 넘는 404 를 냈다 —
+    // 404 를 받으면 재시도를 하지 않고 조회 주기를 1분으로 늦춘다.
+    // (아예 멈추지 않는 이유: 방이 지워지는 순간에도 404 가 한 번 날 수 있어, 그때는 되살아나야 한다)
+    retry: (failureCount, error) =>
+      !isDeadBroadcastLink(error) && failureCount < 3,
+    refetchInterval: (query) =>
+      isDeadBroadcastLink(query.state.error) ? 60_000 : 5000,
     staleTime: 2000,
   });
 
