@@ -717,14 +717,30 @@ export function HomeBannerCarousel({ className }: { className?: string }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef(0);
 
-  // 자동 넘김 — 마우스를 올리면 멈춘다. current 가 바뀔 때마다 새로 잰다
+  // 자동 넘김 — 마우스를 올리면 그 자리에서 멈추고, 떼면 남은 시간만큼만 더 기다린다.
+  // (예전에는 올렸다 떼면 처음부터 다시 셌다)
+  const remainingRef = useRef(SLIDE_MS);
+  const timedSlideRef = useRef(-1);
   useEffect(() => {
+    // 장이 바뀌었으면 남은 시간을 처음으로 되돌린다
+    if (timedSlideRef.current !== current) {
+      timedSlideRef.current = current;
+      remainingRef.current = SLIDE_MS;
+    }
     if (paused) return;
+    const startedAt = performance.now();
     const timer = setTimeout(
       () => setCurrent((c) => (c + 1) % total),
-      SLIDE_MS,
+      remainingRef.current,
     );
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      // 멈춘 순간까지 흐른 만큼 남은 시간에서 뺀다
+      remainingRef.current = Math.max(
+        0,
+        remainingRef.current - (performance.now() - startedAt),
+      );
+    };
   }, [current, paused, total]);
 
   const go = useCallback(
@@ -831,13 +847,13 @@ export function HomeBannerCarousel({ className }: { className?: string }) {
               <span className="relative block h-[3px] w-full overflow-hidden bg-white/15 group-hover/dot:bg-white/30">
                 {i === current && (
                   <span
-                    key={`${current}-${paused}`}
+                    // 장이 바뀔 때만 새로 시작한다 — 멈춤은 움직임을 그 자리에 세워 둘 뿐이다
+                    key={current}
                     className="absolute inset-y-0 left-0 w-full origin-left"
                     style={{
                       background: BRAND,
-                      animation: paused
-                        ? undefined
-                        : `nx-banner-fill ${SLIDE_MS}ms linear forwards`,
+                      animation: `nx-banner-fill ${SLIDE_MS}ms linear forwards`,
+                      animationPlayState: paused ? "paused" : "running",
                     }}
                   />
                 )}
