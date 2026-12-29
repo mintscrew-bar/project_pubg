@@ -27,7 +27,7 @@ import { PubgSeasonStatsCard } from "./PubgSeasonStats";
 /**
  * 배그 전적.
  *
- * 전적 검색 사이트처럼 왼쪽에 사람 요약(편성 등급·K/D·자주 보는 지표), 오른쪽에 내전
+ * 전적 검색 사이트처럼 왼쪽에 사람 요약(편성 등급·KDA·자주 보는 지표), 오른쪽에 내전
  * 목록을 둔다. 판은 내전(방) 단위로 묶는다 — 킬내기·벽킬내기는 여러 판의 합으로 승부가
  * 나기 때문이다. 내전을 펼치면 판 목록이, 판을 펼치면 팀원 기록표가 나온다.
  *
@@ -252,7 +252,7 @@ function ProfileCard({
   );
 }
 
-/** 전적 요약 — K/D 를 맨 위에 크게 두고, 자주 보는 지표를 같은 크기 칸으로 묶는다 */
+/** 전적 요약 — KDA 를 맨 위에 크게 두고(카드·티어표와 같은 지표), K/D 는 아래 작은 글씨로. 자주 보는 지표를 같은 크기 칸으로 묶는다 */
 function StatsCard({ stats }: { stats: PubgPlayerStats }) {
   const { games, wins, top10 } = stats;
   const percent = (count: number) =>
@@ -315,9 +315,9 @@ function StatsCard({ stats }: { stats: PubgPlayerStats }) {
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <BigTile
-              label="K/D"
-              value={dash(stats.kd)}
-              sub={`KDA ${dash(stats.kda)}`}
+              label="KDA"
+              value={dash(stats.kda)}
+              sub={`K/D ${dash(stats.kd)}`}
             />
             <BigTile
               label="평균 딜량"
