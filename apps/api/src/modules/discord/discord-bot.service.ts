@@ -71,6 +71,7 @@ import {
   type GameTitle,
   type PubgGameMode,
   type PubgPlatform,
+  enabledGames,
 } from "@nexus/types";
 import { RankingService } from "../ranking/ranking.service";
 import { PubgRankingService } from "../pubg/pubg-ranking.service";
@@ -1287,11 +1288,6 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
                 // 디스코드 선택지는 조건부로 바꿀 수 없어 세 게임·모드를 한
                 // 목록에 담고, 맞지 않는 조합은 서버가 걸러 이유를 돌려준다.
                 .addChoices(
-                  { name: "[롤] 10명 (5v5)", value: 10 },
-                  { name: "[롤] 15명 (3팀)", value: 15 },
-                  { name: "[롤] 20명 (4팀)", value: 20 },
-                  { name: "[롤] 30명 (6팀)", value: 30 },
-                  { name: "[롤] 40명 (8팀)", value: 40 },
                   // 킬내기 정원표는 pubgRoomSizes("KILL_MATCH") = 8·12·16 (4인 스쿼드 2~4팀).
                   // 옛 6·14명은 서버가 거절한다. 벽킬내기(4명~)는 이 명령으로 못 연다 —
                   // 승부 방식 옵션이 없어 항상 겨루기로 만들어진다.
@@ -1655,7 +1651,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       .setDescription(
         [
           "아래 버튼을 눌러 인증을 진행하세요.",
-          "SQUADUP 웹사이트에서 Discord 연동 + Riot 계정 등록이 완료되어 있어야 합니다.",
+          "SQUADUP 웹사이트에서 Discord 연동 + 배그 계정 등록이 완료되어 있어야 합니다.",
         ].join("\n"),
       );
 
@@ -1676,9 +1672,9 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   private async handleVerifyButton(interaction: ButtonInteraction) {
     const input = new TextInputBuilder()
       .setCustomId(VERIFY_RIOT_ID_INPUT_ID)
-      .setLabel("대표 Riot ID (gameName#tagLine)")
+      .setLabel("대표 배그 닉네임")
       .setStyle(TextInputStyle.Short)
-      .setPlaceholder("예: Faker#KR1")
+      .setPlaceholder("사이트에 등록한 배그 닉네임")
       .setRequired(true)
       .setMaxLength(70);
 
@@ -1714,24 +1710,26 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    const primaryAccount = user.riotAccounts.find((acc) => acc.isPrimary);
+    // 배그 전용 사이트라 라이엇 계정이 아니라 대표 배그 계정으로 본인을 확인한다.
+    const primaryAccount =
+      user.pubgAccounts.find((acc) => acc.isPrimary) ?? user.pubgAccounts[0];
     if (!primaryAccount) {
       await interaction.editReply(
-        "❌ 대표 Riot 계정이 없습니다. 웹사이트에서 Riot 계정을 등록하고 대표 계정을 지정해주세요.",
+        "❌ 등록된 배그 계정이 없습니다. 웹사이트에서 배그 계정을 먼저 등록해주세요.",
       );
       return;
     }
 
-    const inputRiotId = this.normalizeRiotId(
+    // 입력 칸 ID 는 예전 이름 그대로 쓴다(열려 있던 인증 창이 깨지지 않게).
+    // 닉네임은 대소문자·공백 차이를 무시하고 견준다.
+    const inputName = this.normalizeRiotId(
       interaction.fields.getTextInputValue(VERIFY_RIOT_ID_INPUT_ID),
     );
-    const primaryRiotId = this.normalizeRiotId(
-      `${primaryAccount.gameName}#${primaryAccount.tagLine}`,
-    );
+    const primaryName = this.normalizeRiotId(primaryAccount.playerName);
 
-    if (inputRiotId !== primaryRiotId) {
+    if (inputName !== primaryName) {
       await interaction.editReply(
-        `❌ Riot ID가 대표 계정과 일치하지 않습니다. 대표 계정: ${primaryAccount.gameName}#${primaryAccount.tagLine}`,
+        `❌ 배그 닉네임이 대표 계정과 일치하지 않습니다. 대표 계정: ${primaryAccount.playerName}`,
       );
       return;
     }
@@ -1931,9 +1929,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     const embed = new EmbedBuilder()
       .setColor(Colors.Blue)
       .setTitle("🎮 SQUADUP 명령어 도움말")
-      .setDescription(
-        "롤·배그 내전을 열고 기록하는 SQUADUP의 Discord 봇입니다.",
-      )
+      .setDescription("배그 내전을 열고 기록하는 SQUADUP의 Discord 봇입니다.")
       .addFields(
         {
           name: "📋 기본 명령어",
@@ -2004,13 +2000,13 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           `**${existingUser.username}** 계정으로 이미 연동되어 있습니다.`,
         )
         .addFields({
-          name: "연동된 Riot 계정",
+          name: "연동된 배그 계정",
           value:
-            existingUser.riotAccounts.length > 0
-              ? existingUser.riotAccounts
+            existingUser.pubgAccounts.length > 0
+              ? existingUser.pubgAccounts
                   .map(
-                    (r: (typeof existingUser.riotAccounts)[number]) =>
-                      `${r.gameName}#${r.tagLine}`,
+                    (r: (typeof existingUser.pubgAccounts)[number]) =>
+                      r.playerName,
                   )
                   .join(", ")
               : "없음",
@@ -2075,7 +2071,9 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         ...(await this.lolSummaryFields(user.id)),
       );
 
-    if (primaryAccount) {
+    // 롤을 꺼 둔 사이트에서는 예전에 연결해 둔 라이엇 계정·랭크를 보여 주지 않는다.
+    const lolEnabled = enabledGames().some((game) => game.title === "LOL");
+    if (lolEnabled && primaryAccount) {
       const tierEmoji = TIER_EMOJI[primaryAccount.tier] || "❓";
       const mainRoleEmoji = primaryAccount.mainRole
         ? ROLE_EMOJI[primaryAccount.mainRole]
@@ -2112,10 +2110,13 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           inline: true,
         });
       }
-    } else if (user.riotAccounts.length === 0) {
+    } else {
+      // 라이엇 계정이 없는 배그 유저 — 대표 배그 계정을 보여 준다.
+      const pubgPrimary =
+        user.pubgAccounts.find((acc) => acc.isPrimary) ?? user.pubgAccounts[0];
       embed.addFields({
-        name: "🎮 Riot 계정",
-        value: "연동된 계정 없음",
+        name: "🎮 배그 계정",
+        value: pubgPrimary ? pubgPrimary.playerName : "연동된 계정 없음",
         inline: false,
       });
     }
@@ -3125,6 +3126,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         user: {
           include: {
             riotAccounts: true,
+            pubgAccounts: true,
           },
         },
       },
