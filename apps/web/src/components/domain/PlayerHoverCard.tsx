@@ -15,7 +15,8 @@ import {
 } from "@/lib/commendation";
 import { useQuery } from "@tanstack/react-query";
 import { pubgApi, userApi } from "@/lib/api-client";
-import { PubgSeasonStatsCompact } from "@/components/pubg/PubgSeasonStats";
+import { PubgAbilityHexagon } from "@/components/pubg/PubgAbilityHexagon";
+import { pubgStatTiles } from "@/components/pubg/pubgStatTiles";
 import { PubgTierTag } from "@/components/pubg/PubgTierTag";
 import {
   ChampionIcon,
@@ -43,6 +44,16 @@ interface PlayerHoverCardProps {
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }
+
+/** 호버 창에는 세부 스탯 12칸 중 여섯 칸만 — 나머지는 프로필에서 */
+const HOVER_TILES = [
+  "승률",
+  "Top 10",
+  "평균 순위",
+  "평균 킬",
+  "헤드샷",
+  "평균 생존",
+];
 
 const ACCENT = "#667EEA"; // 사이트 메인 accent (로고 인디고)
 
@@ -267,7 +278,8 @@ export function PlayerHoverCard({
   const TOOLTIP_W = isMobileScreen
     ? Math.min(300, window.innerWidth - 16)
     : 300;
-  const TOOLTIP_H = 468;
+  // 배그 창은 능력치 6각형이 들어가 더 길다
+  const TOOLTIP_H = currentGame === "PUBG" ? 580 : 468;
   const spaceOnRight = window.innerWidth - anchorRect.right;
   const rawLeft =
     spaceOnRight >= TOOLTIP_W + TOOLTIP_OFFSET
@@ -307,6 +319,32 @@ export function PlayerHoverCard({
   for (const role of Object.keys(champsByRole)) {
     if (!rolesToShow.includes(role)) rolesToShow.push(role);
   }
+
+  const isPubg = currentGame === "PUBG";
+  // 배그 세 칸 — 편성 점수는 운영자(관리자·부운영자)에게만 실려 와서 그때만 앞에 붙는다
+  const pubgCells = [
+    ...(pubg?.nexusScore != null
+      ? [{ label: "편성 점수", value: String(pubg.nexusScore), own: true }]
+      : []),
+    {
+      label: "판",
+      value: scrimStats?.games ? String(scrimStats.games) : "–",
+      own: false,
+    },
+    {
+      label: "KDA",
+      value: scrimStats?.kda != null ? scrimStats.kda.toFixed(2) : "–",
+      own: false,
+    },
+    {
+      label: "평딜",
+      value:
+        scrimStats?.averageDamage != null
+          ? String(scrimStats.averageDamage)
+          : "–",
+      own: false,
+    },
+  ];
 
   const hasChampions = champions.length > 0;
   const isApexTier =
@@ -391,10 +429,7 @@ export function PlayerHoverCard({
                     </span>
                   )}
                   {data.clan?.tag && (
-                    <span
-                      className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-black leading-none"
-                      style={{ color: ACCENT, backgroundColor: `${ACCENT}22` }}
-                    >
+                    <span className="shrink-0 bg-accent-primary/15 px-1.5 py-0.5 text-[10px] font-black leading-none text-accent-primary">
                       {data.clan.tag}
                     </span>
                   )}
@@ -485,150 +520,172 @@ export function PlayerHoverCard({
           </div>
 
           <div className="space-y-2.5 px-4 pb-4">
-            {/* ── 배그 공식 시즌 지표 ── */}
-            {/* ── 배그 내전 기록 — 대기실 카드·티어표 카드와 같은 세 칸 ── */}
-            {pubg && (
-              <div>
-                <p className="mb-1.5 text-[10px] font-semibold text-text-muted">
-                  내전 기록
-                </p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[
-                    // 편성 점수는 운영자(관리자·부운영자)에게만 실려 온다 — 그때는 판 대신 점수
-                    pubg.nexusScore != null
-                      ? {
-                          label: "편성 점수",
-                          value: String(pubg.nexusScore),
-                          own: true,
-                        }
-                      : {
-                          label: "판",
-                          value: scrimStats?.games
-                            ? String(scrimStats.games)
-                            : "–",
-                          own: false,
-                        },
-                    {
-                      label: "KDA",
-                      value:
-                        scrimStats?.kda != null
-                          ? scrimStats.kda.toFixed(2)
-                          : "–",
-                      own: false,
-                    },
-                    {
-                      label: "평딜",
-                      value:
-                        scrimStats?.averageDamage != null
-                          ? String(scrimStats.averageDamage)
-                          : "–",
-                      own: false,
-                    },
-                  ].map((cell) => (
+            {/* ── 배그: 내전 기록 세 칸 · 능력치 · 세부 스탯 — 티어표 세부 칸과 같은 구성 ── */}
+            {isPubg && (
+              <>
+                <div
+                  className="grid gap-1.5"
+                  style={{
+                    gridTemplateColumns: `repeat(${pubgCells.length}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {pubgCells.map((cell) => (
                     <div
                       key={cell.label}
-                      className="rounded-lg bg-accent-primary/10 px-2 py-1.5 text-center"
+                      className="bg-bg-secondary px-1 py-2 text-center"
                     >
-                      <p className="whitespace-nowrap text-[10px] text-text-tertiary">
-                        {cell.label}
-                      </p>
                       <p
-                        className={`whitespace-nowrap text-sm font-black tabular-nums ${
+                        className={`text-base font-black tabular-nums leading-tight ${
                           cell.own ? "text-accent-primary" : "text-text-primary"
                         }`}
                       >
                         {cell.value}
                       </p>
+                      <p className="whitespace-nowrap text-[10px] text-text-tertiary">
+                        {cell.label}
+                      </p>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-            {pubg && <PubgSeasonStatsCompact season={pubgHistory?.season} />}
-            {/* ── 선호 라인 ── */}
-            {(mainRole || subRole) && (
-              <div className="flex items-center gap-2">
-                {mainRole && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-bg-tertiary bg-bg-secondary px-2.5 py-1.5">
-                    <PositionIcon
-                      position={mainRole}
-                      className="!h-4 !w-4 !invert-0 dark:!invert"
-                    />
-                    <span className="text-xs font-bold text-text-primary">
-                      {POSITION_LABELS[mainRole] || mainRole}
-                    </span>
-                    <span className="rounded bg-bg-tertiary px-1 text-[9px] font-black text-text-muted">
-                      주
-                    </span>
-                  </div>
-                )}
-                {subRole && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-bg-tertiary bg-bg-secondary px-2.5 py-1.5">
-                    <PositionIcon
-                      position={subRole}
-                      className="!h-4 !w-4 !invert-0 dark:!invert"
-                      opacity={0.6}
-                    />
-                    <span className="text-xs font-semibold text-text-secondary">
-                      {POSITION_LABELS[subRole] || subRole}
-                    </span>
-                    <span className="rounded bg-bg-tertiary px-1 text-[9px] font-black text-text-muted">
-                      부
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <RoleTierBadges roleTiers={riot?.roleTiers} compact />
-            <RoleBalanceScores scores={riot?.balanceScores} compact />
-
-            {/* ── 승률 / KDA ── */}
-            {!isActualBot && (
-              <div className="grid grid-cols-2 gap-2">
-                <WinRateStatCard
-                  wins={data.stats.wins}
-                  losses={data.stats.losses}
-                />
-                <KdaStatCard kda={data.kda} />
-              </div>
-            )}
-
-            {/* ── 선호 챔피언 ── */}
-            {hasChampions && (
-              <div className="rounded-xl border border-bg-tertiary bg-bg-secondary px-3 py-3">
-                <p className="mb-2 text-[10px] font-medium text-text-muted">
-                  선호 챔피언
-                </p>
-                <div className="space-y-2">
-                  {rolesToShow.map((role) => {
-                    const champs = champsByRole[role] ?? [];
-                    if (!champs.length) return null;
-                    const label =
-                      role === mainRole ? "주" : role === subRole ? "부" : null;
-                    return (
-                      <div key={role} className="flex items-center gap-2">
-                        <div className="flex w-12 shrink-0 items-center gap-1">
-                          <PositionIcon
-                            position={role}
-                            className="!h-3.5 !w-3.5 !invert-0 opacity-70 dark:!invert"
+                {!pubg ? (
+                  <p className="break-keep bg-bg-secondary px-3 py-4 text-center text-xs text-text-tertiary">
+                    배그 계정을 아직 연결하지 않았어요.
+                  </p>
+                ) : (
+                  <>
+                    {pubgHistory?.abilities && (
+                      <div className="bg-bg-secondary px-2 pt-2">
+                        <p className="px-1 text-[11px] font-bold text-text-muted">
+                          능력치
+                        </p>
+                        {/* 도형 둘레의 빈 여백만큼 위아래를 당긴다 */}
+                        <div className="mx-auto -mb-1 -mt-6 max-w-[200px]">
+                          <PubgAbilityHexagon
+                            abilities={pubgHistory.abilities}
                           />
-                          {label && (
-                            <span className="text-[9px] font-black text-text-tertiary">
-                              {label}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {champs.slice(0, 5).map((id, i) => (
-                            <ChampionIcon key={i} championId={id} size={25} />
-                          ))}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
+                    )}
+                    {scrimStats && scrimStats.games > 0 && (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {pubgStatTiles(scrimStats)
+                          .filter(([label]) => HOVER_TILES.includes(label))
+                          .map(([label, value]) => (
+                            <div
+                              key={label}
+                              className="bg-bg-secondary px-1 py-1.5 text-center"
+                            >
+                              <p className="whitespace-nowrap text-[10px] text-text-tertiary">
+                                {label}
+                              </p>
+                              <p className="whitespace-nowrap text-sm font-black tabular-nums text-text-primary">
+                                {value}
+                              </p>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {/* ── 아래는 롤 방에서만 — 라인·티어·승률·선호 챔피언 ── */}
+            {!isPubg && (
+              <>
+                {/* ── 선호 라인 ── */}
+                {(mainRole || subRole) && (
+                  <div className="flex items-center gap-2">
+                    {mainRole && (
+                      <div className="flex items-center gap-1.5 rounded-lg border border-bg-tertiary bg-bg-secondary px-2.5 py-1.5">
+                        <PositionIcon
+                          position={mainRole}
+                          className="!h-4 !w-4 !invert-0 dark:!invert"
+                        />
+                        <span className="text-xs font-bold text-text-primary">
+                          {POSITION_LABELS[mainRole] || mainRole}
+                        </span>
+                        <span className="rounded bg-bg-tertiary px-1 text-[9px] font-black text-text-muted">
+                          주
+                        </span>
+                      </div>
+                    )}
+                    {subRole && (
+                      <div className="flex items-center gap-1.5 rounded-lg border border-bg-tertiary bg-bg-secondary px-2.5 py-1.5">
+                        <PositionIcon
+                          position={subRole}
+                          className="!h-4 !w-4 !invert-0 dark:!invert"
+                          opacity={0.6}
+                        />
+                        <span className="text-xs font-semibold text-text-secondary">
+                          {POSITION_LABELS[subRole] || subRole}
+                        </span>
+                        <span className="rounded bg-bg-tertiary px-1 text-[9px] font-black text-text-muted">
+                          부
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <RoleTierBadges roleTiers={riot?.roleTiers} compact />
+                <RoleBalanceScores scores={riot?.balanceScores} compact />
+
+                {/* ── 승률 / KDA ── */}
+                {!isActualBot && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <WinRateStatCard
+                      wins={data.stats.wins}
+                      losses={data.stats.losses}
+                    />
+                    <KdaStatCard kda={data.kda} />
+                  </div>
+                )}
+
+                {/* ── 선호 챔피언 ── */}
+                {hasChampions && (
+                  <div className="rounded-xl border border-bg-tertiary bg-bg-secondary px-3 py-3">
+                    <p className="mb-2 text-[10px] font-medium text-text-muted">
+                      선호 챔피언
+                    </p>
+                    <div className="space-y-2">
+                      {rolesToShow.map((role) => {
+                        const champs = champsByRole[role] ?? [];
+                        if (!champs.length) return null;
+                        const label =
+                          role === mainRole
+                            ? "주"
+                            : role === subRole
+                              ? "부"
+                              : null;
+                        return (
+                          <div key={role} className="flex items-center gap-2">
+                            <div className="flex w-12 shrink-0 items-center gap-1">
+                              <PositionIcon
+                                position={role}
+                                className="!h-3.5 !w-3.5 !invert-0 opacity-70 dark:!invert"
+                              />
+                              {label && (
+                                <span className="text-[9px] font-black text-text-tertiary">
+                                  {label}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {champs.slice(0, 5).map((id, i) => (
+                                <ChampionIcon
+                                  key={i}
+                                  championId={id}
+                                  size={25}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             {/* ── 평판(받은 칭찬) ── */}
@@ -643,10 +700,7 @@ export function PlayerHoverCard({
               <button
                 type="button"
                 onClick={() => onOpenProfile(userId)}
-                className="group flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-black text-white transition-all hover:brightness-110"
-                style={{
-                  background: `linear-gradient(135deg, ${ACCENT}CC, ${ACCENT}88)`,
-                }}
+                className="group flex w-full items-center justify-center gap-1.5 bg-accent-primary py-2.5 text-xs font-black text-accent-on transition-all hover:brightness-110"
               >
                 프로필 보기
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />

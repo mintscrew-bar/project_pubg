@@ -4,49 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { Radio, X } from "lucide-react";
 import type { PubgPlayerCard } from "@nexus/types";
-import type { PubgPlayerStats } from "@/lib/api-client";
 import { userProfilePath } from "@/lib/profile-routes";
 import { useAuthStore } from "@/stores/auth-store";
 import { Skeleton } from "@/components/ui";
 import { PubgAbilityHexagon } from "@/components/pubg/PubgAbilityHexagon";
 import { usePubgHistory } from "@/components/pubg/PubgProfileGrade";
 import { PubgTierTag } from "@/components/pubg/PubgTierTag";
+import { pubgStatTiles } from "@/components/pubg/pubgStatTiles";
 
 const AVATAR_PLACEHOLDER = "/images/placeholders/non-avatar-256.png";
-
-const dash = (value: number | null | undefined, unit = "") =>
-  value === null || value === undefined ? "–" : `${value}${unit}`;
-
-const minSec = (seconds: number | null | undefined) =>
-  seconds === null || seconds === undefined
-    ? "–"
-    : `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
-
-/** 세부 스탯 12칸 — 전적 화면의 「전적 요약」과 같은 항목 */
-function tilesOf(stats: PubgPlayerStats): [string, string][] {
-  const { games, wins, top10 } = stats;
-  const percent = (count: number) =>
-    games > 0 ? `${Math.round((count / games) * 1000) / 10}%` : "–";
-  return [
-    ["승률", percent(wins)],
-    ["Top 10", percent(top10)],
-    ["평균 순위", dash(stats.averageRank, "위")],
-    ["평균 킬", dash(stats.averageKills)],
-    ["평균 어시", dash(stats.averageAssists)],
-    ["평균 기절", dash(stats.averageKnocks)],
-    ["헤드샷", dash(stats.headshotRate, "%")],
-    ["최다 킬", games > 0 ? String(stats.mostKills) : "–"],
-    ["저격", dash(stats.longestKill, "m")],
-    ["평균 생존", minSec(stats.averageSurvivedSec)],
-    ["부활", dash(stats.averageRevives)],
-    [
-      "이동",
-      stats.averageMoveDistance === null
-        ? "–"
-        : `${Math.round(stats.averageMoveDistance / 100) / 10}km`,
-    ],
-  ];
-}
 
 /**
  * 티어표에서 카드를 눌렀을 때의 세부 스탯.
@@ -189,7 +155,7 @@ export function PubgTierDetail({
             )}
             {stats && stats.games > 0 && (
               <div className="grid grid-cols-3 gap-1.5">
-                {tilesOf(stats).map(([label, value]) => (
+                {pubgStatTiles(stats).map(([label, value]) => (
                   <div
                     key={label}
                     className="rounded-lg bg-bg-primary/50 px-1 py-1.5 text-center"
