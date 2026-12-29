@@ -45,6 +45,7 @@ import {
   BROADCAST_ANNOUNCEMENT_PRESET_MAX,
   DEFAULT_BROADCAST_SETTINGS,
   normalizeBroadcastSettings,
+  enabledGames,
   type BroadcastSettings,
 } from "@nexus/types";
 import { ScreenTextPanel } from "./ScreenTextPanel";
@@ -112,7 +113,7 @@ const SCENES: Record<string, SceneDef> = {
   "match-intro": {
     scene: "match-intro",
     label: "경기 소개",
-    description: "VS · 라인별 선수",
+    description: "VS · 팀별 선수",
     icon: Swords,
   },
   match: {
@@ -147,20 +148,29 @@ const SCENES: Record<string, SceneDef> = {
   },
 };
 
-const ALL_SCENES: BroadcastControlScene[] = [
-  "auto",
-  "idle",
-  "room",
-  "auction",
+// 라인 선택·밴픽은 롤 방에만 있는 장면이다 — 롤을 꺼 둔 사이트에서는 목록에서 뺀다.
+const LOL_ONLY_SCENES: BroadcastControlScene[] = [
   "role-selection",
-  "bracket",
-  "match-intro",
-  "match",
-  "result",
-  "summary",
-  "break",
   "champ-select",
 ];
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
+
+const ALL_SCENES: BroadcastControlScene[] = (
+  [
+    "auto",
+    "idle",
+    "room",
+    "auction",
+    "role-selection",
+    "bracket",
+    "match-intro",
+    "match",
+    "result",
+    "summary",
+    "break",
+    "champ-select",
+  ] as BroadcastControlScene[]
+).filter((scene) => LOL_ENABLED || !LOL_ONLY_SCENES.includes(scene));
 
 const ROOM_STATUS_KO: Record<string, string> = {
   WAITING: "참가자 모집",

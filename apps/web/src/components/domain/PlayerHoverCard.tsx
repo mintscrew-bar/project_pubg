@@ -638,12 +638,6 @@ export function PlayerHoverCard({
               />
             )}
 
-            {!riot && (
-              <p className="text-xs italic text-text-tertiary">
-                등록된 라이엇 계정이 없습니다
-              </p>
-            )}
-
             {/* ── 프로필 보기 버튼 ── */}
             {!isActualBot && (
               <button

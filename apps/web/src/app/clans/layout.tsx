@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     images: DEFAULT_OG_IMAGES,
     title: "클랜 브라우저 | DROP.ing",
     description:
-      "롤 내전 클랜을 찾고 합류하세요. 클랜 랭킹과 모집 현황을 실시간으로 확인할 수 있습니다.",
+      "배그 내전 클랜을 찾고 합류하세요. 클랜 랭킹과 모집 현황을 실시간으로 확인할 수 있습니다.",
     url: absoluteUrl("/clans"),
   },
 };
@@ -22,7 +22,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebPage",
   name: `클랜 브라우저 | ${SITE_NAME}`,
-  description: "롤 내전 클랜 목록 및 검색 페이지",
+  description: "배그 내전 클랜 목록 및 검색 페이지",
   url: absoluteUrl("/clans"),
   breadcrumb: {
     "@type": "BreadcrumbList",

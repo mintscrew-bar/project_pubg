@@ -736,7 +736,7 @@ function RecordsCard({
         <CalendarView sessions={sessions} upcomingDates={upcomingDates} />
       )}
       <p className="mt-4 text-xs text-text-tertiary">
-        승·패와 챔피언·KDA 는 스트리머 기준 · 스트리머가 관전만 한 판은 회색
+        승·패와 KDA 는 스트리머 기준 · 스트리머가 관전만 한 판은 회색
       </p>
     </div>
   );

@@ -895,7 +895,9 @@ export function AutoBalanceReview({
                             title={
                               isPinned
                                 ? "고정 해제 — 다시 돌릴 때 자리가 바뀔 수 있습니다"
-                                : "이 자리 고정 — 다시 돌려도 팀과 라인이 유지됩니다"
+                                : showRoles
+                                  ? "이 자리 고정 — 다시 돌려도 팀과 라인이 유지됩니다"
+                                  : "이 자리 고정 — 다시 돌려도 팀이 유지됩니다"
                             }
                             className={`flex-shrink-0 rounded p-1 transition-colors ${
                               isPinned

@@ -112,7 +112,7 @@ export function CosmeticPreview({
               {username}
             </StyledName>
           </span>
-          : 다음 판 미드 갑니다
+          : 다음 판도 같이 가요
         </div>
       </div>
     );

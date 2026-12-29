@@ -165,7 +165,7 @@ const SPEED_LABELS: Record<BroadcastSettings["transition"]["speed"], string> = {
 };
 const NAME_LABELS: Record<BroadcastSettings["nameDisplay"], string> = {
   nickname: "사이트 닉네임",
-  riotId: "Riot ID",
+  riotId: "게임 닉네임",
   both: "둘 다",
 };
 

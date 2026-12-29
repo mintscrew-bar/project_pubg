@@ -131,7 +131,7 @@ function LoginPageContent() {
             <span className="text-accent-primary">DROP.ing</span>
           </h1>
           <p className="text-text-secondary">
-            롤과 배그 내전 운영 플랫폼에 오신 것을 환영합니다
+            배그 내전 운영 플랫폼에 오신 것을 환영합니다
           </p>
         </div>
 
@@ -186,7 +186,7 @@ function LoginPageContent() {
                 만 받아 계정 식별과 내전 알림에 사용합니다.
               </li>
               <li>
-                Riot 계정은 로그인 후 별도 단계에서 직접 입력합니다.{" "}
+                배그 닉네임은 로그인 후 별도 단계에서 직접 입력합니다.{" "}
                 <span className="text-text-secondary">
                   비밀번호는 어떤 경우에도 요청하지 않습니다.
                 </span>

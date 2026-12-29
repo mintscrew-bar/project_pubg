@@ -81,7 +81,7 @@ function buildSteps(game: GameTitle): GuidedTourStep[] {
       eyebrow: EYEBROW,
       title: "진행 이야기는 로비 채팅에서",
       description:
-        "포지션이나 진행 방식을 여기서 조율하세요. 채팅은 방에 있는 사람 모두에게 보이고, 음성 진행은 Discord 채널에서 합니다.",
+        "팀 구성이나 진행 방식을 여기서 조율하세요. 채팅은 방에 있는 사람 모두에게 보이고, 음성 진행은 Discord 채널에서 합니다.",
     },
   ];
 }
