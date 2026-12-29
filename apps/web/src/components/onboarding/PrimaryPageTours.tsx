@@ -78,7 +78,7 @@ const CLANS_STEPS: GuidedTourStep[] = [
     eyebrow: "클랜 가이드",
     title: "조건에 맞는 클랜을 찾으세요",
     description:
-      "이름과 태그를 검색하고 활동순, 최소 티어, 모집 여부를 조합해 가입할 클랜을 좁힐 수 있습니다.",
+      "이름과 태그를 검색하고 활동순, 모집 여부를 조합해 가입할 클랜을 좁힐 수 있습니다.",
   },
   {
     selector: '[data-tour="clans-roles"]',
@@ -92,7 +92,7 @@ const CLANS_STEPS: GuidedTourStep[] = [
     eyebrow: "클랜 가이드",
     title: "카드에서 모집 정보를 확인하세요",
     description:
-      "멤버 수, 활동 상태, 최소 티어와 모집 포지션을 확인한 뒤 클랜 상세 또는 가입으로 이어가세요.",
+      "멤버 수와 활동 상태, 모집 여부를 확인한 뒤 클랜 상세 또는 가입으로 이어가세요.",
   },
 ];
 

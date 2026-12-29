@@ -24,7 +24,7 @@ import {
 } from "@/components/domain/ProfileStats";
 import { ClanTag } from "@/components/domain/ClanEmblem";
 import { matchApi, pubgApi, reputationApi, userApi } from "@/lib/api-client";
-import { pubgTierBandLabel } from "@nexus/types";
+import { enabledGames, pubgTierBandLabel } from "@nexus/types";
 import { PubgSeasonStatsCompact } from "@/components/pubg/PubgSeasonStats";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCurrentGame } from "@/hooks/useCurrentGame";
@@ -286,7 +286,10 @@ export function PlayerProfileModal({
   // 공개 프로필(page.tsx)과 동일한 privacy 설정 반영
   // showRiotAccounts: false → Riot 계정·티어 숨김 / showChampionStats: false → 선호 챔피언 숨김
   const settings = profile?.settings;
-  const showRiot = settings?.showRiotAccounts !== false;
+  // 롤을 꺼 둔 사이트에서는 예전에 연결해 둔 라이엇 계정·티어를 그리지 않는다.
+  const showRiot =
+    enabledGames().some((game) => game.title === "LOL") &&
+    settings?.showRiotAccounts !== false;
   const showChampStats = settings?.showChampionStats !== false;
 
   // 스트리머 정보 — 활성 채널 배지 + 추가 링크 카드 (공개 프로필과 동일)

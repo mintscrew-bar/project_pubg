@@ -1,3 +1,4 @@
+import { enabledGames } from "@nexus/types";
 // 유저 관리 탭이 공유하는 타입과 상수. UsersTab.tsx 에서 동작 변경 없이 옮겼다.
 
 export type UserRole = "USER" | "MODERATOR" | "ADMIN";
@@ -88,8 +89,13 @@ export const USER_STATUS_FILTERS: Array<{
   { value: "restricted", label: "제재 중" },
   { value: "reported", label: "신고 있음" },
   { value: "streamer", label: "스트리머" },
-  { value: "no-riot", label: "라이엇 미연동" },
-  { value: "hidden-riot", label: "롤 계정 숨김" },
+  // 라이엇 계정 필터는 롤을 켠 사이트에서만
+  ...(enabledGames().some((game) => game.title === "LOL")
+    ? [
+        { value: "no-riot" as const, label: "라이엇 미연동" },
+        { value: "hidden-riot" as const, label: "롤 계정 숨김" },
+      ]
+    : []),
 ];
 export const USER_PRESENCE_FILTERS: Array<{
   value: UserPresenceFilter;

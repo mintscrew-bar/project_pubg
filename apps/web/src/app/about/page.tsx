@@ -107,10 +107,10 @@ export default function AboutPage() {
             DROP.ing은 배그 내전을 운영 가능한 기록으로 바꾸는 서비스입니다.
           </h1>
           <p className="mt-5 max-w-3xl text-sm leading-relaxed text-text-secondary md:text-lg">
-            많은 내전은 디스코드 공지, 채팅 투표, 엑셀 표, 수동 대진표를 오가며
-            진행됩니다. DROP.ing은 그 과정을 한곳에 모아 참가자 모집, 팀 구성,
-            역할 선택, 경기 결과 기록까지 이어지도록 만든 배틀그라운드 커뮤니티
-            플랫폼입니다.
+            많은 내전은 디스코드 공지, 채팅 투표, 엑셀 표, 수동 점수 집계를
+            오가며 진행됩니다. DROP.ing은 그 과정을 한곳에 모아 참가자 모집, 팀
+            구성, 점수 집계, 경기 결과 기록까지 이어지도록 만든 배틀그라운드
+            커뮤니티 플랫폼입니다.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
@@ -167,11 +167,10 @@ export default function AboutPage() {
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-text-secondary md:text-base">
                 내전은 참가자 수가 많아질수록 운영자가 확인해야 할 항목이
-                늘어납니다. 누가 준비했는지, 팀장이 누구인지, 어떤 포지션이
-                비었는지, 다음 라운드가 어디인지가 흩어지면 경기 시작이
-                늦어집니다. DROP.ing은 이 정보를 방 단위로 묶고, 로비에서 다음
-                단계로 넘어갈 때 필요한 조건을 화면에 드러내는 방식으로 운영
-                부담을 줄입니다.
+                늘어납니다. 누가 준비했는지, 팀장이 누구인지, 어느 팀에 자리가
+                비었는지, 지금 몇 판째인지가 흩어지면 경기 시작이 늦어집니다.
+                DROP.ing은 이 정보를 방 단위로 묶고, 로비에서 다음 단계로 넘어갈
+                때 필요한 조건을 화면에 드러내는 방식으로 운영 부담을 줄입니다.
               </p>
             </div>
           </div>

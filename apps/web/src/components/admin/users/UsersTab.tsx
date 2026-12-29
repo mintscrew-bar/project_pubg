@@ -1,5 +1,6 @@
 "use client";
 
+import { enabledGames } from "@nexus/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminApi } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,9 @@ import {
 import { UserDetailContent, RiotAccountsCell } from "./UserDetail";
 import { useQueryFieldSetter } from "@/hooks/useQuerySetter";
 import { useQuery } from "@tanstack/react-query";
+
+// 롤 닉 칸은 롤을 켠 사이트에서만 그린다.
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
 
 export function UsersTab({
   addToast,
@@ -708,7 +712,9 @@ export function UsersTab({
                       />
                     </th>
                     <th className="text-left px-4 py-3 font-medium">유저</th>
-                    <th className="text-left px-4 py-3 font-medium">롤 닉</th>
+                    {LOL_ENABLED && (
+                      <th className="text-left px-4 py-3 font-medium">롤 닉</th>
+                    )}
                     <th className="text-left px-4 py-3 font-medium">상태</th>
                     <th className="text-left px-4 py-3 font-medium">신고</th>
                     <th className="text-left px-4 py-3 font-medium">권한</th>
@@ -719,7 +725,7 @@ export function UsersTab({
                   {users.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={7}
+                        colSpan={LOL_ENABLED ? 7 : 6}
                         className="px-4 py-12 text-center text-sm text-text-muted"
                       >
                         조건에 맞는 {kind === "bots" ? "테스트 봇" : "유저"}가
@@ -782,9 +788,11 @@ export function UsersTab({
                               </p>
                             </div>
                           </td>
-                          <td className="px-4 py-3">
-                            <RiotAccountsCell accounts={u.riotAccounts} />
-                          </td>
+                          {LOL_ENABLED && (
+                            <td className="px-4 py-3">
+                              <RiotAccountsCell accounts={u.riotAccounts} />
+                            </td>
+                          )}
                           <td className="px-4 py-3">
                             <div className="flex flex-col gap-1.5">
                               <div className="flex flex-wrap gap-1">

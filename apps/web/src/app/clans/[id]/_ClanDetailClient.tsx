@@ -1,5 +1,6 @@
 "use client";
 
+import { enabledGames } from "@nexus/types";
 import dynamic from "next/dynamic";
 import { useState, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -78,7 +79,7 @@ const ClanChat = dynamic(
         <LoadingSpinner size="sm" />
       </div>
     ),
-  }
+  },
 );
 
 const ClanStats = dynamic(
@@ -89,12 +90,15 @@ const ClanStats = dynamic(
         <LoadingSpinner size="sm" />
       </div>
     ),
-  }
+  },
 );
 
 // ─────────────────────────────────────────────────────────────
 // 타입 정의
 // ─────────────────────────────────────────────────────────────
+
+// 최소 티어·모집 라인·라이엇 계정은 롤 클랜에만 있는 정보다 — 롤을 꺼 둔 사이트에서는 그리지 않는다.
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
 
 export interface ClanMember {
   id: string;
@@ -241,58 +245,60 @@ function RecruitmentSection({
           <Badge variant={isRecruiting ? "success" : "default"} size="sm">
             {isRecruiting ? "모집 중" : "모집 안 함"}
           </Badge>
-          {minTier && (
+          {LOL_ENABLED && minTier && (
             <Badge variant="default" size="sm">
               최소 {minTier}
             </Badge>
           )}
         </div>
 
-        {/* 모집 포지션 */}
-        <div>
-          <p className="mb-2 text-xs font-semibold text-text-tertiary">
-            모집 포지션
-          </p>
-          {canManageSettings ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {RECRUIT_ROLE_OPTIONS.map((role) => {
-                const active = roles.includes(role);
-                return (
-                  <button
+        {/* 모집 포지션 — 롤 라인이라 롤 클랜에서만 */}
+        {LOL_ENABLED && (
+          <div>
+            <p className="mb-2 text-xs font-semibold text-text-tertiary">
+              모집 포지션
+            </p>
+            {canManageSettings ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {RECRUIT_ROLE_OPTIONS.map((role) => {
+                  const active = roles.includes(role);
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => toggleRole(role)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                        active
+                          ? "border-accent-primary bg-accent-primary/10 text-accent-primary"
+                          : "border-bg-elevated bg-bg-tertiary text-text-tertiary hover:text-text-secondary",
+                      )}
+                    >
+                      <PositionIcon position={role} className="!h-3.5 !w-3.5" />
+                      {POSITION_LABELS[role] || role}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : roles.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {roles.map((role) => (
+                  <span
                     key={role}
-                    type="button"
-                    onClick={() => toggleRole(role)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                      active
-                        ? "border-accent-primary bg-accent-primary/10 text-accent-primary"
-                        : "border-bg-elevated bg-bg-tertiary text-text-tertiary hover:text-text-secondary",
-                    )}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-bg-tertiary px-2.5 py-1.5 text-xs font-medium text-text-secondary"
                   >
                     <PositionIcon position={role} className="!h-3.5 !w-3.5" />
                     {POSITION_LABELS[role] || role}
-                  </button>
-                );
-              })}
-            </div>
-          ) : roles.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {roles.map((role) => (
-                <span
-                  key={role}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-bg-tertiary px-2.5 py-1.5 text-xs font-medium text-text-secondary"
-                >
-                  <PositionIcon position={role} className="!h-3.5 !w-3.5" />
-                  {POSITION_LABELS[role] || role}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="text-text-tertiary">
-              지정된 모집 포지션이 없습니다.
-            </p>
-          )}
-        </div>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-text-tertiary">
+                지정된 모집 포지션이 없습니다.
+              </p>
+            )}
+          </div>
+        )}
 
         {canManageSettings && dirty && (
           <div className="flex justify-end">
@@ -314,7 +320,10 @@ interface AnnouncementSectionProps {
   canPost: boolean; // OWNER 또는 OFFICER 여부
 }
 
-export function AnnouncementSection({ clanId, canPost }: AnnouncementSectionProps) {
+export function AnnouncementSection({
+  clanId,
+  canPost,
+}: AnnouncementSectionProps) {
   const [newContent, setNewContent] = useState("");
   const [isPosting, setIsPosting] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -337,9 +346,14 @@ export function AnnouncementSection({ clanId, canPost }: AnnouncementSectionProp
       addToast("공지사항이 작성되었습니다.", "success");
       setNewContent("");
       setShowForm(false);
-      queryClient.invalidateQueries({ queryKey: ["clanAnnouncements", clanId] });
+      queryClient.invalidateQueries({
+        queryKey: ["clanAnnouncements", clanId],
+      });
     } catch (err: any) {
-      addToast(err.response?.data?.message || "공지 작성에 실패했습니다.", "error");
+      addToast(
+        err.response?.data?.message || "공지 작성에 실패했습니다.",
+        "error",
+      );
     } finally {
       setIsPosting(false);
     }
@@ -349,7 +363,9 @@ export function AnnouncementSection({ clanId, canPost }: AnnouncementSectionProp
     try {
       await clanApi.deleteAnnouncement(clanId, announcementId);
       addToast("공지사항이 삭제되었습니다.", "info");
-      queryClient.invalidateQueries({ queryKey: ["clanAnnouncements", clanId] });
+      queryClient.invalidateQueries({
+        queryKey: ["clanAnnouncements", clanId],
+      });
     } catch {
       addToast("공지 삭제에 실패했습니다.", "error");
     }
@@ -491,7 +507,7 @@ function JoinByCodeModal({ isOpen, onClose, onSuccess }: JoinByCodeModalProps) {
     } catch (err: any) {
       addToast(
         err.response?.data?.message || "초대 코드가 유효하지 않습니다.",
-        "error"
+        "error",
       );
     } finally {
       setIsLoading(false);
@@ -541,10 +557,10 @@ export default function ClanDetailClient({
   const params = useParams();
   const router = useRouter();
   const clanId = clanIdOverride ?? (params.id as string);
-  const user = useAuthStore(state => state.user);
-  const isAuthenticated = useAuthStore(state => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   // presence-store에서 온라인 상태 조회
-  const getFriendStatus = usePresenceStore(state => state.getFriendStatus);
+  const getFriendStatus = usePresenceStore((state) => state.getFriendStatus);
 
   // 클랜 정보는 React Query 로 — 예전엔 효과에서 fetchClan() 으로 setClan·setIsLoading
   // (react-hooks/set-state-in-effect). 내 가입 여부·역할은 응답에서 계산한다.
@@ -555,7 +571,8 @@ export default function ClanDetailClient({
   const clan = clanQuery.data ?? null;
   const isLoading = clanQuery.isLoading;
   const error = clanQuery.isError
-    ? (clanQuery.error as Error)?.message || "클랜 정보를 불러오는데 실패했습니다."
+    ? (clanQuery.error as Error)?.message ||
+      "클랜 정보를 불러오는데 실패했습니다."
     : null;
   const membership = user
     ? clan?.members.find((m: ClanMember) => m.userId === user.id)
@@ -641,14 +658,14 @@ export default function ClanDetailClient({
   if (error || !clan) {
     return (
       <div className="flex-grow p-8 text-center">
-        <p className="text-accent-danger">{error || "클랜을 찾을 수 없습니다."}</p>
+        <p className="text-accent-danger">
+          {error || "클랜을 찾을 수 없습니다."}
+        </p>
         <Button
           variant="secondary"
           className="mt-4"
           onClick={() =>
-            router.push(
-              `/clans?game=${clanGameFromLocation().toLowerCase()}`,
-            )
+            router.push(`/clans?game=${clanGameFromLocation().toLowerCase()}`)
           }
         >
           클랜 목록으로
@@ -667,8 +684,7 @@ export default function ClanDetailClient({
         clan.officerCanManageAnnouncements ||
         clan.officerCanManageInvitations));
   const canPost =
-    isMember &&
-    (isOwner || (isOfficer && clan.officerCanManageAnnouncements));
+    isMember && (isOwner || (isOfficer && clan.officerCanManageAnnouncements));
   const canManageSettings =
     isOwner || (isOfficer && clan.officerCanManageSettings);
 
@@ -684,10 +700,16 @@ export default function ClanDetailClient({
         <div className="container mx-auto max-w-7xl">
           {/* 머리 — 내 클랜 홈은 [내 클랜 | 둘러보기] 탭(앱과 같은 것), 남의 클랜은 제목 + 둘러보기 */}
           {isClanHome ? (
-            <ClanViewTabs active="home" gameTitle={clan.gameTitle} className="mb-4" />
+            <ClanViewTabs
+              active="home"
+              gameTitle={clan.gameTitle}
+              className="mb-4"
+            />
           ) : (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h1 className="text-xl font-bold text-text-primary">{clan.name} 클랜</h1>
+              <h1 className="text-xl font-bold text-text-primary">
+                {clan.name} 클랜
+              </h1>
               <Button
                 variant="secondary"
                 size="sm"
@@ -788,7 +810,8 @@ export default function ClanDetailClient({
                             </span>
                             <span className="flex items-center gap-1">
                               <span className="h-2 w-2 rounded-full bg-accent-success" />
-                              {discordStats.onlineCount?.toLocaleString()} 온라인
+                              {discordStats.onlineCount?.toLocaleString()}{" "}
+                              온라인
                             </span>
                           </span>
                         )}
@@ -871,10 +894,12 @@ export default function ClanDetailClient({
           <Tabs defaultValue="info">
             <TabsList className="mb-6 w-full">
               <TabsTrigger value="info" className="flex items-center gap-1.5">
-                <Info className="h-4 w-4" />
-                홈
+                <Info className="h-4 w-4" />홈
               </TabsTrigger>
-              <TabsTrigger value="members" className="flex items-center gap-1.5">
+              <TabsTrigger
+                value="members"
+                className="flex items-center gap-1.5"
+              >
                 <Users className="h-4 w-4" />
                 멤버 ({clan.members.length})
               </TabsTrigger>
@@ -937,7 +962,7 @@ export default function ClanDetailClient({
                           {clan.isRecruiting ? "모집 중" : "모집 안 함"}
                         </p>
                       </div>
-                      {clan.minTier && (
+                      {LOL_ENABLED && clan.minTier && (
                         <div>
                           <p className="text-text-tertiary mb-0.5">최소 티어</p>
                           <p className="text-text-primary font-medium">
@@ -980,16 +1005,15 @@ export default function ClanDetailClient({
                     {sortedMembers.map((member, index) => {
                       // presence-store에서 온라인 상태 조회 (친구 관계인 경우에만 반환됨)
                       const presenceStatus = getFriendStatus(member.userId);
-                      const onlineStatus =
-                        presenceStatus?.status ?? "OFFLINE";
+                      const onlineStatus = presenceStatus?.status ?? "OFFLINE";
 
                       // OWNER: 골드 ring, OFFICER: 블루 ring
                       const ringClass =
                         member.role === "OWNER"
                           ? "ring-2 ring-accent-gold"
                           : member.role === "OFFICER"
-                          ? "ring-2 ring-accent-primary"
-                          : "";
+                            ? "ring-2 ring-accent-primary"
+                            : "";
 
                       // 역할 그룹 헤더 (운영진 / 멤버) — 카테고리 전환 시 노출
                       const category =
@@ -998,8 +1022,8 @@ export default function ClanDetailClient({
                         index === 0
                           ? null
                           : sortedMembers[index - 1].role === "MEMBER"
-                          ? "member"
-                          : "leader";
+                            ? "member"
+                            : "leader";
                       const showHeader = category !== prevCategory;
                       const groupCount =
                         category === "leader"

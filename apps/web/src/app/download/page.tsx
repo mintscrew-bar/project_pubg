@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { enabledGames } from "@nexus/types";
 import {
   Download,
   Eye,
@@ -49,6 +51,8 @@ const features = [
 ];
 
 export default function DownloadPage() {
+  // 이 앱은 롤 밴픽용이다 — 롤을 꺼 둔 사이트에서는 받는 페이지를 열지 않는다.
+  if (!enabledGames().some((game) => game.title === "LOL")) notFound();
   return (
     <main className="flex-grow">
       <section className="mx-auto max-w-4xl px-4 py-10 md:px-6 md:py-16">

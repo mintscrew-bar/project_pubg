@@ -1,5 +1,6 @@
 "use client";
 
+import { enabledGames } from "@nexus/types";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui";
 import { MEDAL_LABEL } from "@/components/cosmetics/catalog";
@@ -205,6 +206,9 @@ export function ActivityTab({ detail }: { detail: AdminUserDetail }) {
   );
 }
 
+// 롤 계정·챔피언 통계 공개 여부는 롤을 켠 사이트에서만 보여 준다.
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
+
 const PRIVACY_ROWS: [
   keyof AdminUserDetail["privacy"],
   string,
@@ -223,7 +227,11 @@ export function PrivacyTab({ detail }: { detail: AdminUserDetail }) {
   return (
     <div className="space-y-3 text-sm">
       <div className="space-y-1.5">
-        {PRIVACY_ROWS.map(([key, label, [on, off]]) => {
+        {PRIVACY_ROWS.filter(
+          ([key]) =>
+            LOL_ENABLED ||
+            (key !== "showRiotAccounts" && key !== "showChampionStats"),
+        ).map(([key, label, [on, off]]) => {
           const open = p[key] as boolean;
           return (
             <div

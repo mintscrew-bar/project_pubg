@@ -502,7 +502,9 @@ export default function UserProfilePage() {
   )?.clan;
   const friendBtn = getFriendButtonConfig();
   const settings = profile.settings;
-  const showRiot = settings?.showRiotAccounts !== false;
+  // 롤을 꺼 둔 사이트에서는 예전에 연결해 둔 라이엇 계정·대표 챔피언도 그리지 않는다.
+  const lolEnabled = enabledGames().some((game) => game.title === "LOL");
+  const showRiot = lolEnabled && settings?.showRiotAccounts !== false;
   // 배그 대표 계정 — 왼쪽 카드의 편성 등급 칸에 쓴다
   const pubgPrimary =
     profile?.pubgAccounts?.find((account) => account.isPrimary) ??
@@ -777,7 +779,7 @@ export default function UserProfilePage() {
                 </Link>
               </section>
             )}
-            {highlightChampionId && (
+            {lolEnabled && highlightChampionId && (
               <p className="flex items-center gap-1.5 text-xs text-text-tertiary">
                 대표 챔피언
                 <ChampionImage

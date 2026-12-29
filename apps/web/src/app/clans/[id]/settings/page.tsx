@@ -3,6 +3,7 @@
 // Task 19: 활동 로그 섹션 (한글 변환, 색상 코딩, 커서 페이지네이션)
 "use client";
 
+import { enabledGames } from "@nexus/types";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -72,6 +73,9 @@ const CLAN_TIERS = [
 // ─────────────────────────────────────────────────────────────
 // 타입 정의
 // ─────────────────────────────────────────────────────────────
+
+// 최소 티어·모집 라인·라이엇 계정은 롤 클랜에만 있는 정보다 — 롤을 꺼 둔 사이트에서는 그리지 않는다.
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
 
 interface ClanMember {
   id: string;
@@ -217,7 +221,6 @@ export default function ClanSettingsPage() {
   const clanId = params.id as string;
   const { user, isAuthenticated } = useAuthStore();
 
-
   // ── 정보 수정 폼 상태 ──
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -227,32 +230,46 @@ export default function ClanSettingsPage() {
   const [maxMembers, setMaxMembers] = useState("50");
   // 정체성: 대표색 + 로고/배너(즉시 업로드)
   const [accentColor, setAccentColor] = useState(DEFAULT_CLAN_ACCENT);
-  const [uploadingImage, setUploadingImage] = useState<"logo" | "banner" | null>(
-    null,
-  );
+  const [uploadingImage, setUploadingImage] = useState<
+    "logo" | "banner" | null
+  >(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
-  const [officerCanManageSettings, setOfficerCanManageSettings] = useState(true);
+  const [officerCanManageSettings, setOfficerCanManageSettings] =
+    useState(true);
   const [officerCanManageMembers, setOfficerCanManageMembers] = useState(true);
-  const [officerCanManageAnnouncements, setOfficerCanManageAnnouncements] = useState(true);
-  const [officerCanManageInvitations, setOfficerCanManageInvitations] = useState(true);
+  const [officerCanManageAnnouncements, setOfficerCanManageAnnouncements] =
+    useState(true);
+  const [officerCanManageInvitations, setOfficerCanManageInvitations] =
+    useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ── 멤버 관리 상태 ──
   const [memberSearch, setMemberSearch] = useState("");
-  const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(new Set());
+  const [selectedMemberIds, setSelectedMemberIds] = useState<Set<string>>(
+    new Set(),
+  );
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   // ── 초대 코드 상태 ──
-  const [inviteCode, setInviteCode] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [inviteCode, setInviteCode] = useState<{
+    code: string;
+    expiresAt: string;
+  } | null>(null);
   const [isGeneratingCode, setIsGeneratingCode] = useState(false);
   const [inviteSearchQuery, setInviteSearchQuery] = useState("");
   const [isInviting, setIsInviting] = useState(false);
-  const [cancelingInvitationId, setCancelingInvitationId] = useState<string | null>(null);
+  const [cancelingInvitationId, setCancelingInvitationId] = useState<
+    string | null
+  >(null);
 
   // ── 가입 요청 상태 ──
-  const [resolvingRequestId, setResolvingRequestId] = useState<string | null>(null);
-  const [selectedJoinRequestIds, setSelectedJoinRequestIds] = useState<Set<string>>(new Set());
+  const [resolvingRequestId, setResolvingRequestId] = useState<string | null>(
+    null,
+  );
+  const [selectedJoinRequestIds, setSelectedJoinRequestIds] = useState<
+    Set<string>
+  >(new Set());
   const [isBulkResolvingRequests, setIsBulkResolvingRequests] = useState(false);
 
   // ── 확인 모달 상태 ──
@@ -335,7 +352,10 @@ export default function ClanSettingsPage() {
     queryFn: () => clanApi.getPendingJoinRequests(clanId),
   });
   const joinRequests = joinRequestsQuery.data ?? [];
-  const setJoinRequests = useQueryDataSetter<JoinRequest[]>(joinRequestsKey, []);
+  const setJoinRequests = useQueryDataSetter<JoinRequest[]>(
+    joinRequestsKey,
+    [],
+  );
   const isLoadingRequests = joinRequestsQuery.isLoading;
 
   // ── 보낸 초대 목록 ──
@@ -501,12 +521,17 @@ export default function ClanSettingsPage() {
     const ids = Array.from(selectedMemberIds);
     setBulkKickConfirm(false);
     try {
-      await Promise.all(ids.map((userId) => clanApi.kickMember(clanId, userId)));
+      await Promise.all(
+        ids.map((userId) => clanApi.kickMember(clanId, userId)),
+      );
       addToast(`${ids.length}명을 추방했습니다.`, "success");
       setSelectedMemberIds(new Set());
       fetchClan();
     } catch (err: any) {
-      addToast(err.response?.data?.message || "벌크 추방에 실패했습니다.", "error");
+      addToast(
+        err.response?.data?.message || "벌크 추방에 실패했습니다.",
+        "error",
+      );
     }
   };
 
@@ -518,15 +543,23 @@ export default function ClanSettingsPage() {
       await clanApi.updateMemberRole(
         clanId,
         promoteTarget.member.userId,
-        promoteTarget.newRole
+        promoteTarget.newRole,
       );
       const action =
-        promoteTarget.newRole === "OFFICER" ? "임원으로 승격" : "일반 멤버로 강등";
-      addToast(`${promoteTarget.member.user.username}을(를) ${action}했습니다.`, "success");
+        promoteTarget.newRole === "OFFICER"
+          ? "임원으로 승격"
+          : "일반 멤버로 강등";
+      addToast(
+        `${promoteTarget.member.user.username}을(를) ${action}했습니다.`,
+        "success",
+      );
       setPromoteTarget(null);
       fetchClan();
     } catch (err: any) {
-      addToast(err.response?.data?.message || "역할 변경에 실패했습니다.", "error");
+      addToast(
+        err.response?.data?.message || "역할 변경에 실패했습니다.",
+        "error",
+      );
     } finally {
       setActionLoading(null);
     }
@@ -540,14 +573,14 @@ export default function ClanSettingsPage() {
       await clanApi.transferOwnership(clanId, transferTarget.userId);
       addToast(
         `${transferTarget.user.username}에게 클랜 소유권을 이전했습니다.`,
-        "success"
+        "success",
       );
       setTransferTarget(null);
       router.push(`/clans/${clanId}`);
     } catch (err: any) {
       addToast(
         err.response?.data?.message || "소유권 이전에 실패했습니다.",
-        "error"
+        "error",
       );
     } finally {
       setActionLoading(null);
@@ -560,13 +593,11 @@ export default function ClanSettingsPage() {
       await clanApi.deleteClan(clanId);
       await queryClient.invalidateQueries({ queryKey: ["clans", "my"] });
       addToast("클랜이 해체되었습니다.", "info");
-      router.push(
-        `/clans?game=${clan?.gameTitle.toLowerCase() ?? "lol"}`,
-      );
+      router.push(`/clans?game=${clan?.gameTitle.toLowerCase() ?? "lol"}`);
     } catch (err: any) {
       addToast(
         err.response?.data?.message || "클랜 해체에 실패했습니다.",
-        "error"
+        "error",
       );
     }
   };
@@ -583,7 +614,7 @@ export default function ClanSettingsPage() {
     } catch (err: any) {
       addToast(
         err.response?.data?.message || "초대 코드 생성에 실패했습니다.",
-        "error"
+        "error",
       );
     } finally {
       setIsGeneratingCode(false);
@@ -607,10 +638,7 @@ export default function ClanSettingsPage() {
       setInviteSearchQuery("");
       fetchSentInvitations();
     } catch (err: any) {
-      addToast(
-        err.response?.data?.message || "초대에 실패했습니다.",
-        "error"
-      );
+      addToast(err.response?.data?.message || "초대에 실패했습니다.", "error");
     } finally {
       setIsInviting(false);
     }
@@ -621,11 +649,13 @@ export default function ClanSettingsPage() {
     try {
       await clanApi.cancelInvitation(clanId, invitationId);
       addToast("초대를 취소했습니다.", "success");
-      setSentInvitations((prev) => prev.filter((inv) => inv.id !== invitationId));
+      setSentInvitations((prev) =>
+        prev.filter((inv) => inv.id !== invitationId),
+      );
     } catch (err: any) {
       addToast(
         err.response?.data?.message || "초대 취소에 실패했습니다.",
-        "error"
+        "error",
       );
     } finally {
       setCancelingInvitationId(null);
@@ -639,7 +669,10 @@ export default function ClanSettingsPage() {
     setResolvingRequestId(requestId);
     try {
       await clanApi.resolveJoinRequest(clanId, requestId, accept);
-      addToast(accept ? "가입 요청을 수락했습니다." : "가입 요청을 거절했습니다.", "success");
+      addToast(
+        accept ? "가입 요청을 수락했습니다." : "가입 요청을 거절했습니다.",
+        "success",
+      );
       // 목록에서 제거
       setJoinRequests((prev) => prev.filter((r) => r.id !== requestId));
       setSelectedJoinRequestIds((prev) => {
@@ -649,10 +682,7 @@ export default function ClanSettingsPage() {
       });
       if (accept) fetchClan(); // 멤버 목록 갱신
     } catch (err: any) {
-      addToast(
-        err.response?.data?.message || "처리에 실패했습니다.",
-        "error"
-      );
+      addToast(err.response?.data?.message || "처리에 실패했습니다.", "error");
     } finally {
       setResolvingRequestId(null);
     }
@@ -666,22 +696,24 @@ export default function ClanSettingsPage() {
     try {
       await Promise.all(
         requestIds.map((requestId) =>
-          clanApi.resolveJoinRequest(clanId, requestId, accept)
-        )
+          clanApi.resolveJoinRequest(clanId, requestId, accept),
+        ),
       );
       addToast(
         accept
           ? `${requestIds.length}개의 가입 요청을 수락했습니다.`
           : `${requestIds.length}개의 가입 요청을 거절했습니다.`,
-        "success"
+        "success",
       );
-      setJoinRequests((prev) => prev.filter((r) => !selectedJoinRequestIds.has(r.id)));
+      setJoinRequests((prev) =>
+        prev.filter((r) => !selectedJoinRequestIds.has(r.id)),
+      );
       setSelectedJoinRequestIds(new Set());
       if (accept) fetchClan();
     } catch (err: any) {
       addToast(
         err.response?.data?.message || "일괄 처리에 실패했습니다.",
-        "error"
+        "error",
       );
     } finally {
       setIsBulkResolvingRequests(false);
@@ -692,15 +724,19 @@ export default function ClanSettingsPage() {
   // 파생 값 계산
   // ─────────────────────────────────────────────────────────────
   const isOwner = myRole === "OWNER";
-  const canManageSettings = isOwner || (myRole === "OFFICER" && clan?.officerCanManageSettings);
-  const canManageMembers = isOwner || (myRole === "OFFICER" && clan?.officerCanManageMembers);
+  const canManageSettings =
+    isOwner || (myRole === "OFFICER" && clan?.officerCanManageSettings);
+  const canManageMembers =
+    isOwner || (myRole === "OFFICER" && clan?.officerCanManageMembers);
   const canManageInvitations =
     isOwner || (myRole === "OFFICER" && clan?.officerCanManageInvitations);
-  const memberUserIds = new Set((clan?.members ?? []).map((member) => member.userId));
+  const memberUserIds = new Set(
+    (clan?.members ?? []).map((member) => member.userId),
+  );
   const invitedUserIds = new Set(
     sentInvitations
       .map((invitation) => invitation.invitee?.id)
-      .filter((id): id is string => Boolean(id))
+      .filter((id): id is string => Boolean(id)),
   );
 
   // 멤버 검색 필터 적용
@@ -713,7 +749,7 @@ export default function ClanSettingsPage() {
     .filter((m) =>
       memberSearch
         ? m.user.username.toLowerCase().includes(memberSearch.toLowerCase())
-        : true
+        : true,
     );
 
   if (isLoading) {
@@ -741,8 +777,8 @@ export default function ClanSettingsPage() {
           </Button>
 
           <h1 className="text-2xl font-bold text-text-primary mb-6 flex items-center gap-2">
-            <Shield className="h-6 w-6 text-accent-primary" />
-            [{clan.tag}] {clan.name} — 설정
+            <Shield className="h-6 w-6 text-accent-primary" />[{clan.tag}]{" "}
+            {clan.name} — 설정
           </h1>
 
           {/* ── 클랜 정보 수정 ── */}
@@ -754,7 +790,8 @@ export default function ClanSettingsPage() {
               <form onSubmit={handleUpdateClan} className="space-y-5">
                 {!canManageSettings && (
                   <div className="rounded-lg border border-bg-elevated bg-bg-secondary px-3 py-3 text-sm text-text-tertiary">
-                    현재 이 클랜에서는 임원이 클랜 정보 수정 권한을 갖고 있지 않습니다.
+                    현재 이 클랜에서는 임원이 클랜 정보 수정 권한을 갖고 있지
+                    않습니다.
                   </div>
                 )}
 
@@ -809,13 +846,16 @@ export default function ClanSettingsPage() {
                         </span>
                       </div>
                       <p className="pt-7 text-xs text-text-tertiary">
-                        엠블럼·배너를 눌러 이미지를 변경하세요. 대표색은 저장 시 반영됩니다.
+                        엠블럼·배너를 눌러 이미지를 변경하세요. 대표색은 저장 시
+                        반영됩니다.
                       </p>
                     </div>
 
                     {/* 대표색 팔레트 */}
                     <div className="flex flex-wrap items-center gap-2 px-4 pb-4 pt-3">
-                      <span className="text-[10px] text-text-tertiary">대표색</span>
+                      <span className="text-[10px] text-text-tertiary">
+                        대표색
+                      </span>
                       {CLAN_ACCENT_PRESETS.map((c) => (
                         <button
                           key={c}
@@ -887,22 +927,24 @@ export default function ClanSettingsPage() {
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2">
-                      <div>
-                        <Label htmlFor="minTier">가입 최소 티어</Label>
-                        <select
-                          id="minTier"
-                          value={minTier}
-                          onChange={(e) => setMinTier(e.target.value)}
-                          className="mt-1 w-full px-3 py-2 bg-bg-tertiary border border-bg-elevated rounded-lg text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-primary"
-                        >
-                          <option value="">제한 없음</option>
-                          {CLAN_TIERS.map((tier) => (
-                            <option key={tier} value={tier}>
-                              {tier}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                      {LOL_ENABLED && (
+                        <div>
+                          <Label htmlFor="minTier">가입 최소 티어</Label>
+                          <select
+                            id="minTier"
+                            value={minTier}
+                            onChange={(e) => setMinTier(e.target.value)}
+                            className="mt-1 w-full px-3 py-2 bg-bg-tertiary border border-bg-elevated rounded-lg text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-primary"
+                          >
+                            <option value="">제한 없음</option>
+                            {CLAN_TIERS.map((tier) => (
+                              <option key={tier} value={tier}>
+                                {tier}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                       <div>
                         <Label htmlFor="maxMembers">클랜 정원</Label>
@@ -935,7 +977,8 @@ export default function ClanSettingsPage() {
                         {
                           key: "settings",
                           label: "클랜 정보 수정",
-                          description: "소개, 디스코드, 모집 상태를 수정할 수 있습니다.",
+                          description:
+                            "소개, 디스코드, 모집 상태를 수정할 수 있습니다.",
                           enabled: officerCanManageSettings,
                           onToggle: setOfficerCanManageSettings,
                         },
@@ -956,7 +999,8 @@ export default function ClanSettingsPage() {
                         {
                           key: "invitations",
                           label: "초대 및 가입 요청",
-                          description: "초대 발송과 가입 요청 승인/거절을 처리할 수 있습니다.",
+                          description:
+                            "초대 발송과 가입 요청 승인/거절을 처리할 수 있습니다.",
                           enabled: officerCanManageInvitations,
                           onToggle: setOfficerCanManageInvitations,
                         },
@@ -975,15 +1019,21 @@ export default function ClanSettingsPage() {
                           </div>
                           <button
                             type="button"
-                            onClick={() => permission.onToggle(!permission.enabled)}
+                            onClick={() =>
+                              permission.onToggle(!permission.enabled)
+                            }
                             aria-label={`${permission.label} 권한 토글`}
                             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                              permission.enabled ? "bg-accent-primary" : "bg-bg-elevated"
+                              permission.enabled
+                                ? "bg-accent-primary"
+                                : "bg-bg-elevated"
                             }`}
                           >
                             <span
                               className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                permission.enabled ? "translate-x-6" : "translate-x-1"
+                                permission.enabled
+                                  ? "translate-x-6"
+                                  : "translate-x-1"
                               }`}
                             />
                           </button>
@@ -1023,7 +1073,8 @@ export default function ClanSettingsPage() {
                     className="mt-1"
                   />
                   <p className="mt-1 text-xs text-text-tertiary">
-                    봇 설치 없이 서버 전체 인원과 온라인 인원의 근사치를 표시합니다.
+                    봇 설치 없이 서버 전체 인원과 온라인 인원의 근사치를
+                    표시합니다.
                   </p>
                 </div>
 
@@ -1135,7 +1186,9 @@ export default function ClanSettingsPage() {
                           {
                             key: "promote",
                             label: "임원으로 승격",
-                            icon: <Crown className="h-4 w-4 text-accent-gold" />,
+                            icon: (
+                              <Crown className="h-4 w-4 text-accent-gold" />
+                            ),
                             onClick: () =>
                               setPromoteTarget({ member, newRole: "OFFICER" }),
                           },
@@ -1157,7 +1210,9 @@ export default function ClanSettingsPage() {
                           {
                             key: "transfer",
                             label: "소유권 이전",
-                            icon: <RefreshCw className="h-4 w-4 text-accent-gold" />,
+                            icon: (
+                              <RefreshCw className="h-4 w-4 text-accent-gold" />
+                            ),
                             onClick: () => setTransferTarget(member),
                           },
                         ]
@@ -1305,7 +1360,8 @@ export default function ClanSettingsPage() {
             <CardContent className="space-y-6">
               {!canManageInvitations && (
                 <div className="rounded-lg border border-bg-elevated bg-bg-secondary px-3 py-3 text-sm text-text-tertiary">
-                  현재 이 클랜에서는 임원이 초대 및 가입 요청 관리 권한을 갖고 있지 않습니다.
+                  현재 이 클랜에서는 임원이 초대 및 가입 요청 관리 권한을 갖고
+                  있지 않습니다.
                 </div>
               )}
               {/* 초대 코드 생성/복사 */}
@@ -1376,8 +1432,8 @@ export default function ClanSettingsPage() {
                   <div className="mt-3 rounded-lg border border-dashed border-bg-elevated bg-bg-tertiary/60">
                     {inviteSearchQuery.trim().length < 2 ? (
                       <div className="flex items-center gap-2 px-3 py-4 text-sm text-text-tertiary">
-                        <Sparkles className="h-4 w-4" />
-                        두 글자 이상 입력하면 초대 가능한 유저를 검색합니다.
+                        <Sparkles className="h-4 w-4" />두 글자 이상 입력하면
+                        초대 가능한 유저를 검색합니다.
                       </div>
                     ) : isSearchingUsers ? (
                       <div className="flex justify-center py-4">
@@ -1390,10 +1446,16 @@ export default function ClanSettingsPage() {
                     ) : (
                       <div className="divide-y divide-bg-elevated">
                         {inviteSearchResults.map((candidate) => {
-                          const isMemberCandidate = memberUserIds.has(candidate.id);
-                          const isInvitedCandidate = invitedUserIds.has(candidate.id);
+                          const isMemberCandidate = memberUserIds.has(
+                            candidate.id,
+                          );
+                          const isInvitedCandidate = invitedUserIds.has(
+                            candidate.id,
+                          );
                           const canInvite =
-                            !isMemberCandidate && !isInvitedCandidate && !isInviting;
+                            !isMemberCandidate &&
+                            !isInvitedCandidate &&
+                            !isInviting;
 
                           return (
                             <div
@@ -1440,7 +1502,9 @@ export default function ClanSettingsPage() {
                                             ? ` · ${candidate.primaryRiotAccount.tier}`
                                             : ""
                                         }`
-                                      : "대표 라이엇 계정 정보 없음"}
+                                      : LOL_ENABLED
+                                        ? "대표 라이엇 계정 정보 없음"
+                                        : ""}
                                   </p>
                                 </div>
                               </div>
@@ -1512,11 +1576,19 @@ export default function ClanSettingsPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-medium text-text-primary truncate">
-                              {invitation.invitee?.username ?? invitation.invitee?.id ?? "알 수 없는 유저"}
+                              {invitation.invitee?.username ??
+                                invitation.invitee?.id ??
+                                "알 수 없는 유저"}
                             </p>
                             <p className="text-xs text-text-tertiary">
-                              발송: {new Date(invitation.createdAt).toLocaleDateString("ko-KR")} ·
-                              만료: {new Date(invitation.expiresAt).toLocaleDateString("ko-KR")}
+                              발송:{" "}
+                              {new Date(
+                                invitation.createdAt,
+                              ).toLocaleDateString("ko-KR")}{" "}
+                              · 만료:{" "}
+                              {new Date(
+                                invitation.expiresAt,
+                              ).toLocaleDateString("ko-KR")}
                             </p>
                           </div>
                         </div>
@@ -1526,7 +1598,8 @@ export default function ClanSettingsPage() {
                           size="sm"
                           variant="ghost"
                           disabled={
-                            cancelingInvitationId === invitation.id || !canManageInvitations
+                            cancelingInvitationId === invitation.id ||
+                            !canManageInvitations
                           }
                           isLoading={cancelingInvitationId === invitation.id}
                           onClick={() => handleCancelInvitation(invitation.id)}
@@ -1571,7 +1644,9 @@ export default function ClanSettingsPage() {
                           onChange={(e) => {
                             if (e.target.checked) {
                               setSelectedJoinRequestIds(
-                                new Set(joinRequests.map((request) => request.id))
+                                new Set(
+                                  joinRequests.map((request) => request.id),
+                                ),
                               );
                             } else {
                               setSelectedJoinRequestIds(new Set());
@@ -1655,7 +1730,9 @@ export default function ClanSettingsPage() {
                               {request.user.username}
                             </p>
                             <p className="text-xs text-text-tertiary">
-                              {new Date(request.createdAt).toLocaleDateString("ko-KR")}
+                              {new Date(request.createdAt).toLocaleDateString(
+                                "ko-KR",
+                              )}
                             </p>
                           </div>
                         </div>
@@ -1663,7 +1740,9 @@ export default function ClanSettingsPage() {
                         {/* 수락/거절 버튼 */}
                         <div className="flex gap-1">
                           <button
-                            onClick={() => handleResolveRequest(request.id, true)}
+                            onClick={() =>
+                              handleResolveRequest(request.id, true)
+                            }
                             disabled={
                               resolvingRequestId === request.id ||
                               isBulkResolvingRequests ||
@@ -1675,7 +1754,9 @@ export default function ClanSettingsPage() {
                             <Check className="h-4 w-4" />
                           </button>
                           <button
-                            onClick={() => handleResolveRequest(request.id, false)}
+                            onClick={() =>
+                              handleResolveRequest(request.id, false)
+                            }
                             disabled={
                               resolvingRequestId === request.id ||
                               isBulkResolvingRequests ||
@@ -1716,8 +1797,7 @@ export default function ClanSettingsPage() {
                 <div className="space-y-2">
                   {activityLogs.map((log) => {
                     const colorClass = getActivityColor(log.type);
-                    const label =
-                      ACTIVITY_TYPE_LABELS[log.type] || log.type;
+                    const label = ACTIVITY_TYPE_LABELS[log.type] || log.type;
                     const description = getActivityDescription(log);
 
                     return (
@@ -1729,7 +1809,7 @@ export default function ClanSettingsPage() {
                         <span
                           className={cn(
                             "text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 mt-0.5",
-                            colorClass
+                            colorClass,
                           )}
                         >
                           {label}

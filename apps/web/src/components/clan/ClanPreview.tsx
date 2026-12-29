@@ -1,5 +1,6 @@
 "use client";
 
+import { enabledGames } from "@nexus/types";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, MessageSquare } from "lucide-react";
@@ -32,6 +33,9 @@ export interface ClanSummary {
   discord: string | null;
   _count: { members: number };
 }
+
+// 최소 티어·모집 라인·라이엇 계정은 롤 클랜에만 있는 정보다 — 롤을 꺼 둔 사이트에서는 그리지 않는다.
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
 
 const ROLE_ORDER = { OWNER: 0, OFFICER: 1, MEMBER: 2 } as const;
 
@@ -113,13 +117,22 @@ export function ClanPreview({
         <p className="mt-1 line-clamp-2 text-[12.5px] text-text-secondary">
           {clan.description || "클랜 소개가 없습니다."}
         </p>
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div
+          className={cn(
+            "mt-3 grid gap-2",
+            LOL_ENABLED ? "grid-cols-3" : "grid-cols-2",
+          )}
+        >
           {[
             ["멤버", `${clan._count.members}/${clan.maxMembers}`],
-            [
-              "최소 티어",
-              clan.minTier ? `${tierText(clan.minTier)}+` : "제한 없음",
-            ],
+            ...(LOL_ENABLED
+              ? [
+                  [
+                    "최소 티어",
+                    clan.minTier ? `${tierText(clan.minTier)}+` : "제한 없음",
+                  ],
+                ]
+              : []),
             [
               "창설",
               detail
@@ -172,25 +185,33 @@ export function ClanPreview({
                       </span>
                     )}
                   </p>
-                  <p className="truncate text-[11px] text-text-muted">
-                    {[
-                      getRoleLabel(acc?.mainRole),
-                      acc ? tierText(acc.tier, acc.rank) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "롤 계정 없음"}
-                  </p>
+                  {LOL_ENABLED && (
+                    <p className="truncate text-[11px] text-text-muted">
+                      {[
+                        getRoleLabel(acc?.mainRole),
+                        acc ? tierText(acc.tier, acc.rank) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "롤 계정 없음"}
+                    </p>
+                  )}
                 </div>
               </Link>
             );
           })}
         </div>
-        <p className="mt-3 text-xs font-bold text-text-muted">구하는 라인</p>
-        <p className="mt-1 text-xs text-text-secondary">
-          {clan.recruitRoles.length
-            ? clan.recruitRoles.map((r) => getRoleLabel(r) ?? r).join(" · ")
-            : "상관없음"}
-        </p>
+        {LOL_ENABLED && (
+          <>
+            <p className="mt-3 text-xs font-bold text-text-muted">
+              구하는 라인
+            </p>
+            <p className="mt-1 text-xs text-text-secondary">
+              {clan.recruitRoles.length
+                ? clan.recruitRoles.map((r) => getRoleLabel(r) ?? r).join(" · ")
+                : "상관없음"}
+            </p>
+          </>
+        )}
       </div>
 
       <div className="flex shrink-0 gap-2 p-4">

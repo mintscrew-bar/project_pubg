@@ -449,13 +449,21 @@ export function DashboardTab({
             icon={<Sword className="h-5 w-5" />}
             label="경기 기록"
             value={stats.totalMatches + (stats.totalScrims ?? 0)}
-            sub={`롤 내전 ${stats.totalMatches.toLocaleString()} · 배그 스크림 ${(stats.totalScrims ?? 0).toLocaleString()}`}
+            sub={
+              GAME_KEYS.includes("LOL")
+                ? `롤 내전 ${stats.totalMatches.toLocaleString()} · 배그 스크림 ${(stats.totalScrims ?? 0).toLocaleString()}`
+                : `배그 스크림 ${(stats.totalScrims ?? 0).toLocaleString()}`
+            }
             details={GAME_KEYS.map((g) => ({
               label: `${label(g)} 최근 7일`,
               value: n(perGame[g]?.records7d),
             }))}
-            onClick={go("matches")}
-            actionLabel="롤 내전 기록으로"
+            onClick={go(GAME_KEYS.includes("LOL") ? "matches" : "scrims")}
+            actionLabel={
+              GAME_KEYS.includes("LOL")
+                ? "롤 내전 기록으로"
+                : "배그 스크림 기록으로"
+            }
           />
           <StatCard
             icon={<Shield className="h-5 w-5" />}

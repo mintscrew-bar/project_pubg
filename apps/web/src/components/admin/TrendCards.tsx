@@ -370,9 +370,9 @@ export function TrendCards({
               유입 경로별 가입 ({days}일)
             </CardTitle>
             <p className="text-[11px] text-text-muted">
-              연동 = 라이엇·PUBG 계정을 연결한 가입자, 내전 완주 = 롤 내전을
-              끝까지 친 가입자(배그는 유저 단위로 셀 수 없음). 경로 없음은 기능
-              도입 이전 가입자이거나 쿠키를 막은 사람입니다.
+              연동 = PUBG 계정을 연결한 가입자. 내전 완주는 배그에서는 유저
+              단위로 셀 수 없습니다. 경로 없음은 기능 도입 이전 가입자이거나
+              쿠키를 막은 사람입니다.
             </p>
           </CardHeader>
           <CardContent>

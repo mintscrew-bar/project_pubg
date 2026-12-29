@@ -1,5 +1,6 @@
 "use client";
 
+import { enabledGames } from "@nexus/types";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui";
@@ -24,6 +25,9 @@ import {
 } from "./user-types";
 
 // 등록된 라이엇 계정 표시 — 주 계정만 노출, 추가 계정은 드롭다운으로 펼침
+// 라이엇 계정 정보는 롤을 켠 사이트에서만 그린다.
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
+
 export function RiotAccountsCell({
   accounts,
 }: {
@@ -185,58 +189,64 @@ function BasicTab({
         )}
       </div>
 
-      <div className="rounded-lg border border-bg-tertiary p-3">
-        <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-text-muted">
-          라이엇 계정
-          {/* 본인이 설정에서 롤 계정을 숨겼으면 — 다른 사람에겐 안 보인다 */}
-          {detail && !detail.privacy.showRiotAccounts && (
-            <Badge variant="danger" className="text-[10px]">
-              본인이 숨김
-            </Badge>
-          )}
-        </p>
-        {user.riotAccounts.length === 0 ? (
-          <p className="text-xs text-text-muted">연동된 계정 없음</p>
-        ) : (
-          <div className="space-y-2">
-            {user.riotAccounts.map((account) => (
-              <div
-                key={account.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-tertiary/50 px-3 py-2"
-              >
-                <div>
-                  <p className="font-medium text-text-primary">
-                    {account.gameName}#{account.tagLine}
-                    {account.isPrimary && (
-                      <span className="ml-2 text-xs text-accent-primary">
-                        주 계정
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-text-muted">
-                    {account.tier}
-                    {account.rank ? ` ${account.rank}` : ""}
-                  </p>
+      {LOL_ENABLED && (
+        <div className="rounded-lg border border-bg-tertiary p-3">
+          <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-text-muted">
+            라이엇 계정
+            {/* 본인이 설정에서 롤 계정을 숨겼으면 — 다른 사람에겐 안 보인다 */}
+            {detail && !detail.privacy.showRiotAccounts && (
+              <Badge variant="danger" className="text-[10px]">
+                본인이 숨김
+              </Badge>
+            )}
+          </p>
+          {user.riotAccounts.length === 0 ? (
+            <p className="text-xs text-text-muted">연동된 계정 없음</p>
+          ) : (
+            <div className="space-y-2">
+              {user.riotAccounts.map((account) => (
+                <div
+                  key={account.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-tertiary/50 px-3 py-2"
+                >
+                  <div>
+                    <p className="font-medium text-text-primary">
+                      {account.gameName}#{account.tagLine}
+                      {account.isPrimary && (
+                        <span className="ml-2 text-xs text-accent-primary">
+                          주 계정
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-text-muted">
+                      {account.tier}
+                      {account.rank ? ` ${account.rank}` : ""}
+                    </p>
+                  </div>
+                  {account.puuid && (
+                    <span className="max-w-[180px] truncate text-[10px] text-text-muted">
+                      {account.puuid}
+                    </span>
+                  )}
                 </div>
-                {account.puuid && (
-                  <span className="max-w-[180px] truncate text-[10px] text-text-muted">
-                    {account.puuid}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="rounded-lg border border-bg-tertiary p-3">
         <p className="mb-2 text-xs font-semibold text-text-muted">
           방송/프로필
         </p>
-        <p className="text-xs text-text-secondary">
-          주 라이엇:{" "}
-          {primaryRiot ? `${primaryRiot.gameName}#${primaryRiot.tagLine}` : "-"}
-        </p>
+        {LOL_ENABLED && (
+          <p className="text-xs text-text-secondary">
+            주 라이엇:{" "}
+            {primaryRiot
+              ? `${primaryRiot.gameName}#${primaryRiot.tagLine}`
+              : "-"}
+          </p>
+        )}
         {activeStreams.length > 0 ? (
           <div className="mt-2 space-y-1">
             {activeStreams.map((profile) => (

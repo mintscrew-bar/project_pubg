@@ -349,8 +349,8 @@ export function ScrimsTab({
             스크림 기록
           </h2>
           <p className="mt-0.5 text-xs text-text-tertiary">
-            여러 팀이 라운드를 반복해 순위·킬 포인트를 누적합니다. 롤 내전과
-            달리 대진표·승패가 없습니다.
+            여러 팀이 라운드를 반복해 순위·킬 포인트를 누적합니다. 대진표·승패는
+            없습니다.
           </p>
         </div>
         <form

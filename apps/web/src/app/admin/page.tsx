@@ -1,5 +1,6 @@
 "use client";
 
+import { enabledGames } from "@nexus/types";
 import { useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/stores/auth-store";
@@ -240,6 +241,10 @@ const TAB_GROUPS: TabGroup[] = [
   },
 ];
 
+// 롤 내전 기록·롤 경매 리허설은 롤을 꺼 둔 사이트에서는 볼 것이 없다.
+const LOL_ONLY_TABS: Tab[] = ["matches", "rehearsal"];
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
+
 const ALL_TABS: TabItem[] = TAB_GROUPS.flatMap((group) => group.tabs);
 
 const isAdminTab = (value: string | null): value is Tab =>
@@ -259,12 +264,14 @@ function AdminPageInner() {
 
   const isAdmin = user?.role === "ADMIN";
 
-  // 권한으로 탭을 걸러내고, 남은 탭이 없는 그룹은 통째로 숨긴다. 게임으로는 거르지 않는다.
+  // 권한으로 탭을 걸러내고, 남은 탭이 없는 그룹은 통째로 숨긴다. 롤 전용 탭은 롤을 켠 사이트에서만.
   const visibleGroups = useMemo(() => {
     return TAB_GROUPS.map((group) => ({
       ...group,
       tabs: group.tabs.filter(
-        (tab) => isAdmin || MODERATOR_TABS.includes(tab.id),
+        (tab) =>
+          (isAdmin || MODERATOR_TABS.includes(tab.id)) &&
+          (LOL_ENABLED || !LOL_ONLY_TABS.includes(tab.id)),
       ),
     })).filter((group) => group.tabs.length > 0);
   }, [isAdmin]);

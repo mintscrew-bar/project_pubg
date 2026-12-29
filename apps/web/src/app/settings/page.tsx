@@ -478,6 +478,9 @@ export default function SettingsPage() {
     }
   };
 
+  const showAppTab =
+    desktop || enabledGames().some((game) => game.title === "LOL");
+
   const tabs = [
     { id: "accounts" as const, label: "계정·연결", icon: LinkIcon },
     { id: "notifications" as const, label: "알림", icon: Bell },
@@ -490,7 +493,8 @@ export default function SettingsPage() {
       icon: MonitorDown,
     },
     { id: "about" as const, label: "정보", icon: Info },
-  ];
+    // 데스크톱 앱은 롤 밴픽용이다 — 롤을 꺼 둔 사이트의 웹 화면에서는 탭을 숨긴다.
+  ].filter((tab) => tab.id !== "app" || showAppTab);
 
   const logoutButtons = (
     <>
@@ -1300,7 +1304,7 @@ export default function SettingsPage() {
               </Card>
             )}
 
-            {activeTab === "app" && (
+            {activeTab === "app" && showAppTab && (
               <div className="space-y-4">
                 {/* 앱(0.1.5+) — 롤 클라이언트처럼 창 크기 세 가지 */}
                 {desktop && (
