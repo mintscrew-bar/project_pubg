@@ -1,4 +1,7 @@
-import { getChampionIcon, getChampionIconById } from "@/components/matches/match-utils";
+import {
+  getChampionIcon,
+  getChampionIconById,
+} from "@/components/matches/match-utils";
 import { getRoleIcon } from "@/lib/role-icon";
 
 export function getChampionIconUrl(championId: string) {
@@ -25,26 +28,63 @@ export function championCdnUrl(championId: string) {
 }
 
 export const POSITION_LABELS: Record<string, string> = {
-  TOP: "탑", JUNGLE: "정글", MID: "미드", MIDDLE: "미드",
-  ADC: "원딜", BOTTOM: "원딜", SUPPORT: "서포터", UTILITY: "서포터",
+  TOP: "탑",
+  JUNGLE: "정글",
+  MID: "미드",
+  MIDDLE: "미드",
+  ADC: "원딜",
+  BOTTOM: "원딜",
+  SUPPORT: "서포터",
+  UTILITY: "서포터",
 };
 
-export function PositionIcon({ position, className = "", opacity = 1, showLabel = false }: { position: string; className?: string; opacity?: number; showLabel?: boolean }) {
+export function PositionIcon({
+  position,
+  className = "",
+  opacity = 1,
+  showLabel = false,
+}: {
+  position: string;
+  className?: string;
+  opacity?: number;
+  showLabel?: boolean;
+}) {
   const iconUrl = getRoleIcon(position);
   if (!iconUrl) return null;
   return (
     <span className="inline-flex items-center gap-1">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={iconUrl} alt={position} className={`w-4 h-4 brightness-0 invert ${className}`} style={{ opacity }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
-      {showLabel && <span className="text-xs text-text-secondary">{POSITION_LABELS[position] || position}</span>}
+      <img
+        src={iconUrl}
+        alt={position}
+        className={`w-4 h-4 brightness-0 invert ${className}`}
+        style={{ opacity }}
+        onError={(e) => {
+          e.currentTarget.style.display = "none";
+        }}
+      />
+      {showLabel && (
+        <span className="text-xs text-text-secondary">
+          {POSITION_LABELS[position] || position}
+        </span>
+      )}
     </span>
   );
 }
 
-export function ChampionIcon({ championId, size = 24 }: { championId: string; size?: number }) {
+export function ChampionIcon({
+  championId,
+  size = 24,
+}: {
+  championId: string;
+  size?: number;
+}) {
   const iconUrl = getChampionIconUrl(championId);
   return (
-    <div className="rounded-full overflow-hidden bg-bg-tertiary flex-shrink-0 border border-bg-tertiary" style={{ width: size, height: size }}>
+    <div
+      className="rounded-full overflow-hidden bg-bg-tertiary flex-shrink-0 border border-bg-tertiary"
+      style={{ width: size, height: size }}
+    >
       {iconUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img

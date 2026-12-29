@@ -20,7 +20,9 @@ export function LobbyErrorState({
   onRetry,
 }: LobbyErrorStateProps) {
   const gamePrefix = useGamePrefix();
-  const [errorType, errorMessage] = error.includes("::") ? error.split("::") : ["UNKNOWN", error];
+  const [errorType, errorMessage] = error.includes("::")
+    ? error.split("::")
+    : ["UNKNOWN", error];
   const isDiscordError = errorType === "DISCORD_NOT_LINKED";
   const isRiotError = errorType === "RIOT_NOT_LINKED";
   // 비로그인 접근과 연결 타임아웃은 사용자가 스스로 복구할 수 있는 상태이므로
@@ -36,12 +38,16 @@ export function LobbyErrorState({
     <div className="flex-grow flex items-center justify-center p-8">
       <div className="bg-bg-secondary border border-bg-tertiary rounded-xl p-8 max-w-md">
         <div className="text-center mb-6">
-          <div className={`w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center ${
-            isRecoverable ? "bg-accent-warning/10" : "bg-accent-danger/10"
-          }`}>
-            <Shield className={`h-8 w-8 ${
-              isRecoverable ? "text-accent-warning" : "text-accent-danger"
-            }`} />
+          <div
+            className={`w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center ${
+              isRecoverable ? "bg-accent-warning/10" : "bg-accent-danger/10"
+            }`}
+          >
+            <Shield
+              className={`h-8 w-8 ${
+                isRecoverable ? "text-accent-warning" : "text-accent-danger"
+              }`}
+            />
           </div>
           <h2 className="text-xl font-bold text-text-primary mb-2">
             {isDiscordError && "Discord 계정 연동 필요"}
@@ -56,26 +62,41 @@ export function LobbyErrorState({
 
         <div className="flex flex-col gap-2">
           {isDiscordError && (
-            <button onClick={onGoSettings} className="w-full px-4 py-3 bg-accent-primary text-accent-on rounded-lg font-medium hover:bg-accent-primary/90 transition-colors">
+            <button
+              onClick={onGoSettings}
+              className="w-full px-4 py-3 bg-accent-primary text-accent-on rounded-lg font-medium hover:bg-accent-primary/90 transition-colors"
+            >
               설정에서 Discord 연동하기
             </button>
           )}
           {isRiotError && (
-            <button onClick={onGoProfile} className="w-full px-4 py-3 bg-accent-primary text-accent-on rounded-lg font-medium hover:bg-accent-primary/90 transition-colors">
+            <button
+              onClick={onGoProfile}
+              className="w-full px-4 py-3 bg-accent-primary text-accent-on rounded-lg font-medium hover:bg-accent-primary/90 transition-colors"
+            >
               프로필에서 Riot 계정 연동하기
             </button>
           )}
           {isAuthRequired && loginHref && (
-            <Link href={loginHref} className="w-full px-4 py-3 bg-accent-primary text-accent-on text-center rounded-lg font-medium hover:bg-accent-primary/90 transition-colors">
+            <Link
+              href={loginHref}
+              className="w-full px-4 py-3 bg-accent-primary text-accent-on text-center rounded-lg font-medium hover:bg-accent-primary/90 transition-colors"
+            >
               로그인하고 입장하기
             </Link>
           )}
           {isTimeout && onRetry && (
-            <button onClick={onRetry} className="w-full px-4 py-3 bg-accent-primary text-accent-on rounded-lg font-medium hover:bg-accent-primary/90 transition-colors">
+            <button
+              onClick={onRetry}
+              className="w-full px-4 py-3 bg-accent-primary text-accent-on rounded-lg font-medium hover:bg-accent-primary/90 transition-colors"
+            >
               다시 시도
             </button>
           )}
-          <Link href={`${gamePrefix}/tournaments`} className="w-full px-4 py-3 bg-bg-tertiary text-text-primary text-center rounded-lg font-medium hover:bg-bg-elevated transition-colors">
+          <Link
+            href={`${gamePrefix}/tournaments`}
+            className="w-full px-4 py-3 bg-bg-tertiary text-text-primary text-center rounded-lg font-medium hover:bg-bg-elevated transition-colors"
+          >
             로비 목록으로 돌아가기
           </Link>
         </div>

@@ -9,7 +9,6 @@ import {
   EmptyPortraitSlot,
   PORTRAIT_GRID_COLS,
   PortraitParticipantCard,
-  PORTRAIT_CARD_HEIGHT,
   portraitCardSize,
 } from "./PortraitParticipantCard";
 import { useCosmeticLoadouts } from "@/components/cosmetics/useCosmeticLoadouts";
@@ -125,9 +124,10 @@ export function LobbyParticipantsList({
   const pubgCards = usePubgCards(
     room.gameTitle === "PUBG" ? cardPlayerIds : [],
   );
-  const portraitCard = (participant: any) => (
+  const portraitCard = (participant: any, slim = false) => (
     <PortraitParticipantCard
       key={participant.id}
+      slim={slim}
       p={participant}
       size={cardSize}
       isCurrentUserHost={isCurrentUserHost}
@@ -226,7 +226,15 @@ export function LobbyParticipantsList({
         )}
 
       {manualCards && (
-        <div className="mb-4 flex flex-col gap-3">
+        // 팀을 2개씩 나란히 놓고 팀원은 낮은 카드 2열로 — 카드 모양은 지키면서 4팀이 한 화면에 들어온다.
+        // (큰 카드로 한 줄씩 깔았더니 4팀에 화면 두 장 분량이 됐다 — 2026-12-27 사용자 지적)
+        <div
+          className={`grid gap-2 ${
+            manualTeams.length > 1
+              ? "grid-cols-2 xl:grid-cols-4"
+              : "grid-cols-1"
+          }`}
+        >
           {manualTeams.map((team: any) => {
             const members = players.filter(
               (player: any) => player.teamId === team.id,
@@ -237,15 +245,15 @@ export function LobbyParticipantsList({
             return (
               <div
                 key={team.id}
-                className={`border ${
+                className={`min-w-0 border ${
                   selected ? "border-accent-primary/70" : "border-bg-tertiary"
                 }`}
               >
                 <div
-                  className="flex items-center justify-between gap-2 px-3 py-2"
+                  className="flex items-center justify-between gap-2 px-2.5 py-2"
                   style={{ background: `${team.color || "#64748b"}1f` }}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5">
                     <span
                       className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
                       style={{ backgroundColor: team.color || "#64748b" }}
@@ -258,22 +266,28 @@ export function LobbyParticipantsList({
                         내 팀
                       </span>
                     )}
-                    <span className="flex-shrink-0 text-xs tabular-nums text-text-secondary">
+                  </span>
+                  <span className="flex flex-shrink-0 items-center gap-2">
+                    {selected && (
+                      <button
+                        type="button"
+                        onClick={() => moveToTeam(null)}
+                        className="bg-bg-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary transition-colors hover:bg-bg-elevated"
+                      >
+                        {willUnready ? "팀 나가기 · 준비 해제" : "팀 나가기"}
+                      </button>
+                    )}
+                    <span className="text-xs tabular-nums text-text-secondary">
                       {members.length}/{teamSize}
                     </span>
                   </span>
-                  {selected && (
-                    <button
-                      type="button"
-                      onClick={() => moveToTeam(null)}
-                      className="flex-shrink-0 bg-bg-tertiary px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-bg-elevated"
-                    >
-                      {willUnready ? "팀 나가기 · 준비 해제" : "팀 나가기"}
-                    </button>
-                  )}
                 </div>
-                <div className="grid grid-cols-4 gap-2 p-2">
-                  {members.map(portraitCard)}
+                <div
+                  className={`grid gap-1.5 p-1.5 ${
+                    manualTeams.length > 1 ? "grid-cols-2" : "grid-cols-4"
+                  }`}
+                >
+                  {members.map((member: any) => portraitCard(member, true))}
                   {/* 빈 자리 — 누르면 그 팀으로 들어간다 */}
                   {Array.from(
                     { length: Math.max(0, teamSize - members.length) },
@@ -283,15 +297,15 @@ export function LobbyParticipantsList({
                         type="button"
                         disabled={!canJoin}
                         onClick={() => moveToTeam(team)}
-                        className={`flex flex-col items-center justify-center gap-1 border border-dashed text-xs transition-colors ${PORTRAIT_CARD_HEIGHT[cardSize]} ${
+                        className={`flex h-[208px] flex-col items-center justify-center gap-1 border border-dashed text-xs transition-colors ${
                           canJoin
-                            ? "border-accent-primary/50 text-accent-primary hover:bg-accent-primary/10"
+                            ? "border-accent-primary/50 font-bold text-accent-primary hover:bg-accent-primary/10"
                             : "cursor-default border-bg-elevated/70 text-text-tertiary"
                         }`}
                       >
                         <span>빈 자리</span>
                         {canJoin && (
-                          <span className="font-bold">
+                          <span>
                             {willUnready
                               ? "이동 · 준비 해제"
                               : "이 팀으로 이동"}
@@ -396,7 +410,7 @@ export function LobbyParticipantsList({
         </div>
       )}
 
-      {isManualTeamMode && (
+      {isManualTeamMode && !manualCards && (
         <div className="mb-2 flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold text-text-primary">대기석</p>
@@ -411,12 +425,12 @@ export function LobbyParticipantsList({
       )}
 
       {/* 데스크톱 초상화 카드 — 팀 선택 모드는 팀 박스 구조라 아래 목록을 그대로 쓴다 */}
-      {isCards && (!isManualTeamMode || manualCards) && (
+      {isCards && !isManualTeamMode && (
         <div className={`grid gap-3 ${PORTRAIT_GRID_COLS[cardSize]}`}>
           {(expandedWaiting
             ? waitingPlayers
             : waitingPlayers.slice(0, WAITING_LIST_CHUNK)
-          ).map(portraitCard)}
+          ).map((participant: any) => portraitCard(participant))}
           {/* 빈 자리도 칸으로 — 단, 큰 방(xs)은 수십 칸이 되니 아래 한 줄로만 */}
           {cardSize !== "xs" &&
             !isManualTeamMode &&
@@ -439,16 +453,18 @@ export function LobbyParticipantsList({
           ).map(participantCard)}
         </div>
       )}
-      {!expandedWaiting && waitingPlayers.length > WAITING_LIST_CHUNK && (
-        <button
-          type="button"
-          onClick={() => setExpandedWaiting(true)}
-          className="mt-2 w-full rounded-lg border border-dashed border-bg-elevated/60 py-2 text-sm text-text-secondary transition-colors hover:text-text-primary"
-        >
-          {waitingPlayers.length - WAITING_LIST_CHUNK}명 더 보기
-        </button>
-      )}
-      {isManualTeamMode && waitingPlayers.length === 0 && (
+      {!manualCards &&
+        !expandedWaiting &&
+        waitingPlayers.length > WAITING_LIST_CHUNK && (
+          <button
+            type="button"
+            onClick={() => setExpandedWaiting(true)}
+            className="mt-2 w-full rounded-lg border border-dashed border-bg-elevated/60 py-2 text-sm text-text-secondary transition-colors hover:text-text-primary"
+          >
+            {waitingPlayers.length - WAITING_LIST_CHUNK}명 더 보기
+          </button>
+        )}
+      {isManualTeamMode && !manualCards && waitingPlayers.length === 0 && (
         <div className="mt-2 text-center py-2 rounded-lg border border-dashed border-bg-elevated/60 text-sm text-text-muted">
           대기석이 비어 있습니다
         </div>

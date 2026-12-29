@@ -70,6 +70,8 @@ import {
 } from "./_components/StartBlockedModal";
 import { LobbyParticipantsList } from "./_components/LobbyParticipantsList";
 import { LobbySpectatorStrip } from "./_components/LobbySpectatorStrip";
+import { portraitCardSize } from "./_components/PortraitParticipantCard";
+import { LobbyFitFrame } from "./_components/LobbyFitFrame";
 import { DesktopLobbyHint } from "@/components/desktop-shell/DesktopLobbyHint";
 import { AutoBalanceReview } from "./_components/AutoBalanceReview";
 import { LobbyErrorState } from "./_components/LobbyErrorState";
@@ -1023,6 +1025,13 @@ export default function TournamentLobbyPage() {
     />
   );
 
+  // 수동 편성의 팀 카드 배치(정원 16명 이하) — 대기석을 관전 띠에 합치고 화면을 고정 비율로 맞춘다
+  const manualFitLobby =
+    room.teamMode === "MANUAL_TEAM" &&
+    room.status === "WAITING" &&
+    (room.teams?.length ?? 0) > 0 &&
+    portraitCardSize(room.maxParticipants) === "lg";
+
   // 데스크톱 초상화 카드 배치 — 전환 버튼·관전자는 LobbySpectatorStrip 이 맡는다
   const participantsCards = (
     <LobbyParticipantsList
@@ -1641,192 +1650,207 @@ export default function TournamentLobbyPage() {
                왼쪽: 참가자 초상화 카드 + 운영·관전 띠 (한 화면에 들어오게 정원별로 카드 크기 조절)
                오른쪽: 방 정보(제목·나가기·설정 값) + 준비·시작 버튼 + 방장 버튼 + 채팅
                예전 위쪽 제목 줄·준비 현황 줄이 세로를 먹던 걸 오른쪽 칸으로 옮겼다. */
-            <div className="container mx-auto hidden min-h-0 min-w-0 flex-1 gap-4 overflow-hidden px-6 py-4 lg:flex">
-              <section
-                data-tour="lobby-participants"
-                className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-bg-tertiary bg-bg-secondary"
+            <LobbyFitFrame enabled={manualFitLobby}>
+              <div
+                className={`hidden min-h-0 min-w-0 flex-1 gap-4 overflow-hidden px-6 py-4 lg:flex ${
+                  // 수동 편성은 팀 4개를 한 줄에 세우느라 카드가 좁아져서 화면 좌우 끝까지 쓴다
+                  room.teamMode === "MANUAL_TEAM"
+                    ? "w-full"
+                    : "container mx-auto"
+                }`}
               >
-                {/* 머리줄: 인원 + 시작 조건 칩 + 막힌 이유 한 줄 */}
-                <div
-                  data-tour="lobby-ready-status"
-                  aria-label="내전 시작 조건"
-                  aria-live="polite"
-                  className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-bg-tertiary px-4 py-3"
-                >
-                  <h2 className="flex flex-none items-center gap-2 text-sm font-bold text-text-primary">
-                    <Users className="h-4 w-4 text-text-secondary" />
-                    {room.teamMode === "MANUAL_TEAM" ? "팀 편성" : "참가자"}
-                    <span className="font-normal text-text-tertiary">
-                      {totalPlayers}/{room.maxParticipants}
-                    </span>
-                  </h2>
-                  <span
-                    className={`inline-flex flex-none items-center gap-1.5 text-sm font-bold ${
-                      canStart ? "text-accent-success" : "text-text-primary"
-                    }`}
-                  >
-                    {canStart ? (
-                      <CheckCircle2 className="h-4 w-4" />
-                    ) : (
-                      <Clock3 className="h-4 w-4 text-accent-primary" />
-                    )}
-                    {readyBarStatus}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {startRequirements.map((requirement) => (
-                      <span
-                        key={requirement.id}
-                        title={requirement.detail}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                          requirement.complete
-                            ? "border-accent-success/30 bg-accent-success/10 text-accent-success"
-                            : "border-accent-warning/30 bg-accent-warning/10 text-accent-warning"
-                        }`}
-                      >
-                        {requirement.complete ? (
-                          <CheckCircle2 className="h-3 w-3 flex-none" />
-                        ) : (
-                          <Clock3 className="h-3 w-3 flex-none" />
-                        )}
-                        {requirement.label}
-                        <span className="font-bold">{requirement.value}</span>
-                      </span>
-                    ))}
-                  </div>
-                  <span
-                    className="min-w-0 flex-1 truncate text-xs text-text-secondary"
-                    title={firstBlockingRequirement?.detail}
-                  >
-                    {firstBlockingRequirement?.detail}
-                  </span>
-                </div>
-                {voiceWarning && (
-                  <div className="px-4 pt-4">{voiceWarning}</div>
-                )}
-                {/* 카드 — 큰 방에서 넘치면 이 칸만 스크롤 */}
-                <div className="min-h-0 flex-1 basis-0 overflow-y-auto overscroll-contain p-4">
-                  {participantsCards}
-                </div>
-                {/* 운영·관전 띠 — 늘 아래에 붙어 있다 */}
-                <div className="flex-shrink-0 space-y-3 px-4 pb-4">
-                  {/* 데스크톱 앱에서만 — 롤 연결 안내 */}
-                  <DesktopLobbyHint />
-                  <LobbySpectatorStrip
-                    room={room}
-                    spectators={spectators}
-                    currentUser={currentUser}
-                    currentUserParticipant={currentUserParticipant}
-                    currentUserIsSpectator={currentUserIsSpectator}
-                    isCurrentUserHost={isCurrentUserHost}
-                    emptySlots={emptySlots}
-                    toggleSpectator={toggleSpectator}
-                    addToast={addToast}
-                  />
-                </div>
-              </section>
-
-              <div className="flex min-h-0 w-80 flex-shrink-0 flex-col gap-4 2xl:w-96">
-                {/* 방 정보 — 제목·나가기·설정 값·행동 버튼·방장 버튼 */}
-                <section className="flex-shrink-0 rounded-xl border border-bg-tertiary bg-bg-secondary p-4">
-                  <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h1
-                        className="truncate text-lg font-bold text-text-primary"
-                        title={room.name}
-                      >
-                        {room.name}
-                      </h1>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs text-accent-primary">
-                          #{room.id.slice(0, 4)}
-                        </span>
-                        {room.isPrivate && (
-                          <span className="flex items-center gap-1 rounded bg-bg-tertiary px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
-                            <Shield className="h-3 w-3" />
-                            비공개
-                          </span>
-                        )}
-                        {room.streamerMode && <StreamerModeBadge />}
-                      </div>
-                    </div>
-                    {/* 나가기 — 사이트 공용 leave 모양 (Button variant="leave") */}
-                    <Button
-                      variant="leave"
-                      size="sm"
-                      onClick={requestLeaveLobby}
-                      className="flex-shrink-0 gap-1.5"
-                      title="방 나가기"
-                    >
-                      <LogOut className="h-4 w-4" />
-                      나가기
-                    </Button>
-                  </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-bg-tertiary pt-4 text-sm">
-                    {roomInfoItems.map((item) => (
-                      <div key={item.label} className="min-w-0">
-                        <dt className="text-[11px] text-text-tertiary">
-                          {item.label}
-                        </dt>
-                        <dd className="truncate font-semibold text-text-primary">
-                          {item.value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <div className="mt-4 border-t border-bg-tertiary pt-4">
-                    {desktopActions}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-text-secondary">
-                    {isCurrentUserHost && (
-                      <button
-                        onClick={() => setIsSettingsModalOpen(true)}
-                        className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-                      >
-                        <Settings className="h-4 w-4" /> 방 설정
-                      </button>
-                    )}
-                    <button
-                      onClick={handleShare}
-                      className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-                      title="내전 방 링크 공유"
-                    >
-                      <Share2 className="h-4 w-4" /> 링크 공유
-                    </button>
-                    {isCurrentUserHost && (
-                      <button
-                        onClick={() => setIsBroadcastModalOpen(true)}
-                        className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-                        title="방송용 오버레이 링크"
-                      >
-                        <Radio className="h-4 w-4" /> 방송 링크
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setIsUserSettingsModalOpen(true)}
-                      className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-                    >
-                      <UserCog className="h-4 w-4" /> 내 설정
-                    </button>
-                  </div>
-                </section>
-
-                {/* 채팅 — 남는 높이를 다 쓴다 */}
                 <section
-                  data-tour="lobby-chat"
-                  className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-bg-tertiary bg-bg-secondary"
+                  data-tour="lobby-participants"
+                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-bg-tertiary bg-bg-secondary"
                 >
-                  <div className="border-b border-bg-tertiary px-4 py-2.5">
-                    <h2 className="flex items-center gap-2 text-sm font-bold text-text-primary">
-                      <MessageSquare className="h-4 w-4 text-text-secondary" />
-                      채팅
+                  {/* 머리줄: 인원 + 시작 조건 칩 + 막힌 이유 한 줄 */}
+                  <div
+                    data-tour="lobby-ready-status"
+                    aria-label="내전 시작 조건"
+                    aria-live="polite"
+                    className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-bg-tertiary px-4 py-3"
+                  >
+                    <h2 className="flex flex-none items-center gap-2 text-sm font-bold text-text-primary">
+                      <Users className="h-4 w-4 text-text-secondary" />
+                      {room.teamMode === "MANUAL_TEAM" ? "팀 편성" : "참가자"}
+                      <span className="font-normal text-text-tertiary">
+                        {totalPlayers}/{room.maxParticipants}
+                      </span>
                     </h2>
+                    <span
+                      className={`inline-flex flex-none items-center gap-1.5 text-sm font-bold ${
+                        canStart ? "text-accent-success" : "text-text-primary"
+                      }`}
+                    >
+                      {canStart ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <Clock3 className="h-4 w-4 text-accent-primary" />
+                      )}
+                      {readyBarStatus}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {startRequirements.map((requirement) => (
+                        <span
+                          key={requirement.id}
+                          title={requirement.detail}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                            requirement.complete
+                              ? "border-accent-success/30 bg-accent-success/10 text-accent-success"
+                              : "border-accent-warning/30 bg-accent-warning/10 text-accent-warning"
+                          }`}
+                        >
+                          {requirement.complete ? (
+                            <CheckCircle2 className="h-3 w-3 flex-none" />
+                          ) : (
+                            <Clock3 className="h-3 w-3 flex-none" />
+                          )}
+                          {requirement.label}
+                          <span className="font-bold">{requirement.value}</span>
+                        </span>
+                      ))}
+                    </div>
+                    <span
+                      className="min-w-0 flex-1 truncate text-xs text-text-secondary"
+                      title={firstBlockingRequirement?.detail}
+                    >
+                      {firstBlockingRequirement?.detail}
+                    </span>
                   </div>
-                  <div className="flex min-h-0 flex-1 basis-0 overflow-hidden">
-                    {chatPanel}
+                  {voiceWarning && (
+                    <div className="px-4 pt-4">{voiceWarning}</div>
+                  )}
+                  {/* 카드 — 큰 방에서 넘치면 이 칸만 스크롤 */}
+                  <div className="min-h-0 flex-1 basis-0 overflow-y-auto overscroll-contain p-4">
+                    {participantsCards}
+                  </div>
+                  {/* 운영·관전 띠 — 늘 아래에 붙어 있다 */}
+                  <div className="flex-shrink-0 space-y-3 px-4 pb-4">
+                    {/* 데스크톱 앱에서만 — 롤 연결 안내 */}
+                    <DesktopLobbyHint />
+                    <LobbySpectatorStrip
+                      room={room}
+                      spectators={spectators}
+                      currentUser={currentUser}
+                      currentUserParticipant={currentUserParticipant}
+                      currentUserIsSpectator={currentUserIsSpectator}
+                      isCurrentUserHost={isCurrentUserHost}
+                      emptySlots={emptySlots}
+                      toggleSpectator={toggleSpectator}
+                      addToast={addToast}
+                      // 수동 편성(팀 카드 배치)은 대기석을 관전 띠와 한 줄로 합친다
+                      waitingPlayers={
+                        manualFitLobby
+                          ? players.filter((player: any) => !player.teamId)
+                          : undefined
+                      }
+                    />
                   </div>
                 </section>
+
+                <div className="flex min-h-0 w-80 flex-shrink-0 flex-col gap-4 2xl:w-96">
+                  {/* 방 정보 — 제목·나가기·설정 값·행동 버튼·방장 버튼 */}
+                  <section className="flex-shrink-0 rounded-xl border border-bg-tertiary bg-bg-secondary p-4">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <h1
+                          className="truncate text-lg font-bold text-text-primary"
+                          title={room.name}
+                        >
+                          {room.name}
+                        </h1>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs text-accent-primary">
+                            #{room.id.slice(0, 4)}
+                          </span>
+                          {room.isPrivate && (
+                            <span className="flex items-center gap-1 rounded bg-bg-tertiary px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
+                              <Shield className="h-3 w-3" />
+                              비공개
+                            </span>
+                          )}
+                          {room.streamerMode && <StreamerModeBadge />}
+                        </div>
+                      </div>
+                      {/* 나가기 — 사이트 공용 leave 모양 (Button variant="leave") */}
+                      <Button
+                        variant="leave"
+                        size="sm"
+                        onClick={requestLeaveLobby}
+                        className="flex-shrink-0 gap-1.5"
+                        title="방 나가기"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        나가기
+                      </Button>
+                    </div>
+                    <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-bg-tertiary pt-4 text-sm">
+                      {roomInfoItems.map((item) => (
+                        <div key={item.label} className="min-w-0">
+                          <dt className="text-[11px] text-text-tertiary">
+                            {item.label}
+                          </dt>
+                          <dd className="truncate font-semibold text-text-primary">
+                            {item.value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className="mt-4 border-t border-bg-tertiary pt-4">
+                      {desktopActions}
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-text-secondary">
+                      {isCurrentUserHost && (
+                        <button
+                          onClick={() => setIsSettingsModalOpen(true)}
+                          className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+                        >
+                          <Settings className="h-4 w-4" /> 방 설정
+                        </button>
+                      )}
+                      <button
+                        onClick={handleShare}
+                        className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+                        title="내전 방 링크 공유"
+                      >
+                        <Share2 className="h-4 w-4" /> 링크 공유
+                      </button>
+                      {isCurrentUserHost && (
+                        <button
+                          onClick={() => setIsBroadcastModalOpen(true)}
+                          className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+                          title="방송용 오버레이 링크"
+                        >
+                          <Radio className="h-4 w-4" /> 방송 링크
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setIsUserSettingsModalOpen(true)}
+                        className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+                      >
+                        <UserCog className="h-4 w-4" /> 내 설정
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* 채팅 — 남는 높이를 다 쓴다 */}
+                  <section
+                    data-tour="lobby-chat"
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-bg-tertiary bg-bg-secondary"
+                  >
+                    <div className="border-b border-bg-tertiary px-4 py-2.5">
+                      <h2 className="flex items-center gap-2 text-sm font-bold text-text-primary">
+                        <MessageSquare className="h-4 w-4 text-text-secondary" />
+                        채팅
+                      </h2>
+                    </div>
+                    <div className="flex min-h-0 flex-1 basis-0 overflow-hidden">
+                      {chatPanel}
+                    </div>
+                  </section>
+                </div>
               </div>
-            </div>
+            </LobbyFitFrame>
           )}
 
           {/* Mobile layout (< lg) */}

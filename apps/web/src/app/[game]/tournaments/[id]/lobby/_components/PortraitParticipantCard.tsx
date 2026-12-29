@@ -139,6 +139,7 @@ export function PortraitParticipantCard({
   nameTint,
   pubgCard,
   roster = false,
+  slim = false,
 }: {
   p: any;
   size: PortraitCardSize;
@@ -169,6 +170,11 @@ export function PortraitParticipantCard({
    * 팀이 확정된 뒤에는 사람별 준비가 없다(팀장 준비는 팀 칸 머리에 따로 나온다).
    */
   roster?: boolean;
+  /**
+   * 수동 편성 팀 칸용 낮은 카드 — 내전 기록 칸을 빼고 사진을 줄여 높이를 168px 로 낮춘다.
+   * 팀 4개를 한 화면에 넣으려고 만들었다(기록은 호버 프로필과 대기석 카드에서 본다).
+   */
+  slim?: boolean;
 }) {
   // 관리자가 추가한 상품의 그림 정의가 들어오면 다시 그린다
   useCosmeticCatalog();
@@ -305,7 +311,7 @@ export function PortraitParticipantCard({
   }
 
   /* ─── lg: 세로 그림 카드, 가운데 정렬 ─── */
-  const avatarPx = PORTRAIT_AVATAR_PX;
+  const avatarPx = slim ? 52 : PORTRAIT_AVATAR_PX;
   const decorated = Boolean(frame?.effect || frame?.cardVideo);
   const tierKey: string | undefined = displayTier?.tier || riot?.tier;
   const tierLabel = shortTier(tierKey, displayTier?.rank || riot?.rank);
@@ -317,7 +323,7 @@ export function PortraitParticipantCard({
       className={cn(
         "group relative isolate flex min-w-0 flex-col items-center overflow-hidden rounded-xl",
         p.isReady ? "bg-bg-tertiary" : "bg-bg-tertiary/55",
-        roster ? "h-[206px]" : PORTRAIT_CARD_HEIGHT.lg,
+        slim ? "h-[208px]" : roster ? "h-[206px]" : PORTRAIT_CARD_HEIGHT.lg,
         // 가는 안쪽 선 — 내 카드는 강조색, 준비한 카드는 초록빛
         "ring-1 ring-inset",
         isSelf
@@ -363,7 +369,7 @@ export function PortraitParticipantCard({
       </div>
 
       {/* 원형 사진 — 준비 전에는 흑백으로 눌러 둔다 */}
-      <div className="mt-7">
+      <div className={slim ? "mt-6" : "mt-7"}>
         <AvatarDecoration code={avatarFx} size={avatarPx}>
           <div
             className="relative overflow-hidden rounded-full bg-bg-elevated ring-1 ring-white/15"
@@ -385,7 +391,12 @@ export function PortraitParticipantCard({
       </div>
 
       {/* 이름 — 왼쪽에 음성 대기실 표시와 방장 왕관 */}
-      <div className="mt-3 flex min-w-0 max-w-full items-center justify-center gap-1 px-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+      <div
+        className={cn(
+          "flex min-w-0 max-w-full items-center justify-center gap-1 px-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]",
+          slim ? "mt-2" : "mt-3",
+        )}
+      >
         {voiceBadge && <span className="flex-shrink-0">{voiceBadge}</span>}
         {p.isHost && (
           <Crown
@@ -480,7 +491,7 @@ export function PortraitParticipantCard({
         <div
           className={cn(
             "mt-auto flex h-5 items-center justify-center",
-            pubg ? "mb-2" : "mb-3",
+            slim ? "mb-1" : pubg ? "mb-2" : "mb-3",
           )}
         >
           <span className="text-[11px] font-bold text-white/40">대기 중</span>
@@ -491,7 +502,9 @@ export function PortraitParticipantCard({
       {pubg && (
         <div
           className={cn(
-            "relative z-[4] mx-1.5 mb-1.5 grid w-[calc(100%-12px)] grid-cols-3 rounded-lg bg-black/45 py-1.5 text-center",
+            "relative z-[4] mb-1.5 grid grid-cols-3 rounded-lg bg-black/45 py-1.5 text-center",
+            // 얇은 카드는 4팀 한 줄일 때 폭이 100px 남짓이라 옆 여백을 줄인다
+            slim ? "mx-1 w-[calc(100%-8px)]" : "mx-1.5 w-[calc(100%-12px)]",
             p.isReady ? "mt-auto" : "opacity-70",
           )}
         >
@@ -513,7 +526,13 @@ export function PortraitParticipantCard({
             },
           ].map((cell) => (
             <div key={cell.label} className="min-w-0">
-              <p className="text-[13px] font-black tabular-nums leading-tight text-white">
+              <p
+                className={cn(
+                  "font-black tabular-nums leading-tight text-white",
+                  // 얇은 카드에서는 숫자 세 개가 붙어 보이지 않게 한 단계 작게
+                  slim ? "text-[11px] tracking-tight" : "text-[13px]",
+                )}
+              >
                 {cell.value}
               </p>
               <p className="text-[10px] leading-tight text-white/45">

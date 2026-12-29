@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Crown, Eye } from "lucide-react";
+import { Crown, Eye, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,7 +27,10 @@ export function LobbySpectatorStrip({
   emptySlots,
   toggleSpectator,
   addToast,
+  waitingPlayers,
 }: {
+  /** 수동 편성 대기석 — 넘기면 관전 칸 왼쪽에 같은 줄로 나란히 그린다 */
+  waitingPlayers?: any[];
   room: any;
   spectators: any[];
   currentUser: any;
@@ -95,6 +98,48 @@ export function LobbySpectatorStrip({
               선수로 뛰지 않고 진행만 맡아요
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 대기석 칸 — 수동 편성에서 아직 팀을 고르지 않은 사람. 관전 칸과 같은 이름표 모양 */}
+      {waitingPlayers && (
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 rounded-xl bg-bg-tertiary/30 p-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-3.5 w-3.5 text-text-tertiary" />
+            <span className="text-xs font-black text-text-secondary">
+              대기석 {waitingPlayers.length}명
+            </span>
+            <span className="truncate text-[11px] text-text-tertiary">
+              아직 팀을 고르지 않았어요
+            </span>
+          </div>
+          {waitingPlayers.length > 0 ? (
+            <div className="flex max-h-[76px] flex-wrap gap-2 overflow-y-auto">
+              {waitingPlayers.map((w: any) => (
+                <span
+                  key={w.id}
+                  className={cn(
+                    "flex items-center gap-2 rounded-lg bg-bg-tertiary/70 py-1 pl-1 pr-3 text-sm text-text-secondary",
+                    w.userId === currentUser?.id &&
+                      "ring-1 ring-inset ring-accent-primary/60",
+                  )}
+                >
+                  <span className="relative h-7 w-7 flex-shrink-0 overflow-hidden rounded-md bg-bg-elevated">
+                    <Image
+                      src={w.avatar || "/images/placeholders/non-avatar-64.png"}
+                      alt=""
+                      fill
+                      unoptimized
+                      className="object-cover"
+                    />
+                  </span>
+                  <span className="max-w-[120px] truncate">{w.username}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-text-tertiary">모두 팀을 골랐어요</p>
+          )}
         </div>
       )}
 
