@@ -44,7 +44,10 @@ function StatsSkeleton() {
       {/* 집계 카드 그리드 스켈레톤 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="bg-bg-secondary border border-bg-tertiary rounded-xl p-4">
+          <div
+            key={i}
+            className="bg-bg-secondary border border-bg-tertiary rounded-xl p-4"
+          >
             <Skeleton className="h-4 w-16 mb-2" />
             <Skeleton className="h-8 w-20" />
           </div>
@@ -57,7 +60,10 @@ function StatsSkeleton() {
           <Skeleton className="h-5 w-32" />
         </div>
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-4 p-4 border-b border-bg-tertiary last:border-0">
+          <div
+            key={i}
+            className="flex items-center gap-4 p-4 border-b border-bg-tertiary last:border-0"
+          >
             <Skeleton className="h-4 w-6 flex-shrink-0" />
             <Skeleton className="h-8 w-8 rounded-full flex-shrink-0" />
             <Skeleton className="h-4 w-24 flex-grow" />
@@ -115,10 +121,10 @@ function WinRateBar({ winRate }: { winRate: number }) {
     clampedRate >= 60
       ? "bg-accent-success"
       : clampedRate >= 50
-      ? "bg-accent-primary"
-      : clampedRate >= 40
-      ? "bg-accent-gold"
-      : "bg-accent-danger";
+        ? "bg-accent-primary"
+        : clampedRate >= 40
+          ? "bg-accent-gold"
+          : "bg-accent-danger";
 
   return (
     <div className="flex items-center gap-2">
@@ -162,17 +168,13 @@ export function ClanStats({ clanId }: ClanStatsProps) {
     return (
       <Card className="p-0">
         <CardContent className="p-8 text-center">
-          <p className="text-accent-danger">{error || "통계 데이터가 없습니다."}</p>
+          <p className="text-accent-danger">
+            {error || "통계 데이터가 없습니다."}
+          </p>
         </CardContent>
       </Card>
     );
   }
-
-  // 승률 기준 내림차순 정렬 (승률 같으면 승 수 기준)
-  const sortedMemberStats = (stats.memberStats || []).slice().sort((a, b) => {
-    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-    return b.wins - a.wins;
-  });
 
   return (
     <div className="space-y-6">
@@ -225,106 +227,6 @@ export function ClanStats({ clanId }: ClanStatsProps) {
           </motion.div>
         ))}
       </motion.div>
-
-      {/* ── 멤버 랭킹 테이블 ── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            멤버 랭킹
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {sortedMemberStats.length === 0 ? (
-            <p className="text-text-tertiary text-sm text-center py-8">
-              아직 경기 데이터가 없습니다.
-            </p>
-          ) : (
-            <>
-              {/* 테이블 헤더 */}
-              <div className="grid grid-cols-[2rem_1fr_3rem_3rem_3rem_6rem] gap-2 px-4 py-2 text-xs text-text-tertiary border-b border-bg-tertiary">
-                <span className="text-center">#</span>
-                <span>유저</span>
-                <span className="text-center">경기</span>
-                <span className="text-center">승</span>
-                <span className="text-center">패</span>
-                <span className="text-right">승률</span>
-              </div>
-
-              {/* 멤버 랭킹 행 */}
-              <div className="divide-y divide-bg-tertiary">
-                {sortedMemberStats.map((memberStat, index) => (
-                  <motion.div
-                    key={memberStat.userId}
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.04 }}
-                    className="grid grid-cols-[2rem_1fr_3rem_3rem_3rem_6rem] gap-2 px-4 py-3 items-center hover:bg-bg-tertiary/50 transition-colors"
-                  >
-                    {/* 순위 */}
-                    <span
-                      className={`text-center text-sm font-bold ${
-                        index === 0
-                          ? "text-accent-gold"
-                          : index === 1
-                          ? "text-text-secondary"
-                          : index === 2
-                          ? "text-amber-600"
-                          : "text-text-tertiary"
-                      }`}
-                    >
-                      {index + 1}
-                    </span>
-
-                    {/* 아바타 + 유저명 */}
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-7 h-7 rounded-full bg-bg-tertiary overflow-hidden flex-shrink-0">
-                        {memberStat.avatar ? (
-                          <Image
-                            src={memberStat.avatar}
-                            alt={memberStat.username}
-                            width={28}
-                            height={28}
-                            className="object-cover"
-                            unoptimized
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <Users className="h-3.5 w-3.5 text-text-tertiary" />
-                          </div>
-                        )}
-                      </div>
-                      <span className="text-sm text-text-primary font-medium truncate">
-                        {memberStat.username}
-                      </span>
-                    </div>
-
-                    {/* 경기수 */}
-                    <span className="text-center text-sm text-text-secondary">
-                      {memberStat.totalGames}
-                    </span>
-
-                    {/* 승 */}
-                    <span className="text-center text-sm text-accent-success font-medium">
-                      {memberStat.wins}
-                    </span>
-
-                    {/* 패 */}
-                    <span className="text-center text-sm text-accent-danger font-medium">
-                      {memberStat.losses}
-                    </span>
-
-                    {/* 승률 바 */}
-                    <div className="flex justify-end">
-                      <WinRateBar winRate={memberStat.winRate} />
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -246,15 +246,6 @@ export function StreamerPageClient({ streamerId }: { streamerId: string }) {
                       >
                         스트리머
                       </span>
-                      {data.ranking.globalRank ? (
-                        <Link
-                          href={`/pubg/ranking?q=${encodeURIComponent(streamer.username)}`}
-                          className="inline-flex items-center gap-1 rounded-md bg-accent-gold/15 px-2 py-1 text-xs font-black text-accent-gold transition-colors hover:bg-accent-gold/25"
-                        >
-                          <Trophy className="h-3.5 w-3.5" />
-                          랭킹 #{data.ranking.globalRank}
-                        </Link>
-                      ) : null}
                     </div>
 
                     <p className="mb-3 max-w-2xl text-sm text-text-secondary">

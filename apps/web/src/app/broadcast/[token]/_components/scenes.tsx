@@ -1318,15 +1318,7 @@ function IntroMember({
             {Number(member.lineScore).toFixed(1)}
           </span>
         )}
-        {/* 랭킹 순위·칭찬 — 사이트 랭킹·칭찬과 같은 값 */}
-        {showBadge && badge.rank != null && (
-          <span
-            className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-black tabular-nums"
-            style={{ background: `${accent}33`, color: "#fff" }}
-          >
-            랭킹 #{badge.rank}
-          </span>
-        )}
+        {/* 칭찬 — 사이트 칭찬과 같은 값(랭킹 순위는 뺐다) */}
         {showBadge && badge.commendations > 0 && (
           <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-black text-white/80">
             칭찬 {badge.commendations}

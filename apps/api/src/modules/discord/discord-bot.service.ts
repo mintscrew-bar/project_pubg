@@ -1123,7 +1123,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         .addSubcommand((sub) =>
           sub
             .setName("stats")
-            .setDescription("내 내전 기록 보기 — 랭킹 점수·순위·KDA·칭찬")
+            .setDescription("내 내전 기록 보기 — 참가·평균 순위·판당 킬")
             .addStringOption((opt) =>
               opt
                 .setName("game")
@@ -1141,21 +1141,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
                 .setRequired(false),
             ),
         )
-        .addSubcommand((sub) =>
-          sub
-            .setName("leaderboard")
-            .setDescription("내전 랭킹 상위 10명 보기")
-            .addStringOption((opt) =>
-              opt
-                .setName("game")
-                .setDescription("어떤 게임 랭킹인지 (기본: 배그)")
-                .setRequired(false)
-                .addChoices(
-                  // 롤은 이 서비스에 없다 — 고를 수 있는 게임은 배그 하나다
-                  { name: "배틀그라운드", value: "PUBG" },
-                ),
-            ),
-        )
+        // leaderboard(랭킹 상위 10명)는 랭킹을 없애면서 뺐다(2026-12-29).
         .addSubcommand((sub) =>
           sub
             .setName("setup")
@@ -1937,13 +1923,12 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
             "`/nexus help` - 이 도움말 보기",
             "`/nexus link` - Discord 계정 연동",
             "`/nexus profile [@유저]` - 프로필 보기",
-            "`/nexus stats [game] [@유저]` - 내전 기록 (점수·순위·KDA·칭찬)",
+            "`/nexus stats [game] [@유저]` - 내전 기록 (참가·평균 순위·판당 킬)",
           ].join("\n"),
         },
         {
-          name: "🏅 랭킹 & 클랜",
+          name: "🏅 클랜",
           value: [
-            "`/nexus leaderboard [game]` - 내전 랭킹 상위 10명",
             "`/nexus clan` - 내 클랜 정보",
             "`/nexus serverstats` - 최근 30일 이 서버 내전 기록",
           ].join("\n"),
@@ -2697,16 +2682,8 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         this.rankingService.getUserRanking(userId),
         this.rankingService.getUserRankingStats(userId),
       ]);
-      const fields = [
-        {
-          name: "🏆 내전 랭킹",
-          value:
-            ranking.totalGames > 0 && "score" in ranking
-              ? `${formatScore(ranking.score)}점${ranking.globalRank ? ` · ${ranking.globalRank}위` : ""}`
-              : "아직 내전 기록 없음",
-          inline: true,
-        },
-      ];
+      // 랭킹 점수·순위 칸은 랭킹을 없애면서 뺐다 — 받은 칭찬만 남긴다.
+      const fields: { name: string; value: string; inline: boolean }[] = [];
       if (stats) {
         fields.push({
           name: "👏 받은 칭찬",
@@ -2767,7 +2744,6 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         embed.setDescription("아직 결과가 들어간 배그 내전이 없습니다.");
       } else {
         embed.addFields(
-          { name: "🏆 순위", value: `${row.rank}위`, inline: true },
           { name: "🎮 참가", value: `${row.scrims}판`, inline: true },
           { name: "🥇 1위", value: `${row.wins}회`, inline: true },
           {

@@ -672,7 +672,7 @@ export default function BroadcastSettingsEditor({
                 ["pool", "경매: 남은 선수 목록"],
                 ["bidLog", "경매: 입찰 기록"],
                 ["lotStats", "경매: 매물 선수 내전 기록"],
-                ["playerBadges", "선수 소개: 랭킹 순위·칭찬"],
+                ["playerBadges", "선수 소개: 칭찬"],
                 ["englishLabels", "영어 머리글 (LIVE AUCTION 등)"],
               ] as const
             ).map(([key, label]) => (

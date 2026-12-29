@@ -541,9 +541,7 @@ export default function UserProfilePage() {
       value: nexusRanking?.totalGames
         ? `${Math.round(nexusRanking.winRate)}%`
         : "—",
-      sub: nexusRanking?.globalRank
-        ? `랭킹 #${nexusRanking.globalRank} · 점수 ${nexusRanking.score}`
-        : "랭킹 없음",
+      sub: nexusRanking?.totalGames ? "내전 기준" : "기록 없음",
       accent: !!nexusRanking?.totalGames,
     },
     {
@@ -647,17 +645,8 @@ export default function UserProfilePage() {
             {new Date(profile.createdAt).toLocaleDateString("ko-KR")} 가입
           </p>
 
-          {/* 배지 — 랭킹 · 클랜 · 방송 · 칭찬 */}
+          {/* 배지 — 클랜 · 방송 · 칭찬 */}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {nexusRanking?.globalRank ? (
-              <Link
-                href={`/pubg/ranking?q=${encodeURIComponent(profile.username)}`}
-                title={`내전 ${nexusRanking.totalGames}전 ${nexusRanking.wins}승 ${nexusRanking.losses}패 · 랭킹에서 보기`}
-                className="inline-flex items-center gap-1 rounded-md bg-accent-gold/15 px-1.5 py-0.5 text-[11px] font-black text-accent-gold hover:bg-accent-gold/25"
-              >
-                <Trophy className="h-3 w-3" />#{nexusRanking.globalRank}
-              </Link>
-            ) : null}
             {rep?.commendations?.total > 0 && (
               <span
                 className="inline-flex items-center gap-1 rounded-md bg-accent-primary/15 px-1.5 py-0.5 text-[11px] font-black text-accent-primary"

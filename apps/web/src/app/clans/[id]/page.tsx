@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       const title = `${clan.name} 클랜`;
       const description = clan.description
         ? `${clan.name} - ${clan.description.slice(0, 120)}`
-        : `${clan.name} 클랜의 멤버, 랭킹, 내전 기록을 확인하세요.`;
+        : `${clan.name} 클랜의 멤버와 내전 기록을 확인하세요.`;
       return {
         title,
         description,
@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     title: "클랜 상세",
-    description: "클랜 멤버, 랭킹, 내전 기록을 확인하세요.",
+    description: "클랜 멤버와 내전 기록을 확인하세요.",
     alternates: { canonical: absoluteUrl(`/clans/${id}`) },
   };
 }
