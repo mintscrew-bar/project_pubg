@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCurrentGame, useGamePrefix } from "@/hooks/useCurrentGame";
-import { PubgRankingPage } from "./_PubgRankingPage";
 import { PubgTierTable } from "./_PubgTierTable";
 import { rankingApi } from "@/lib/api-client";
 import { Skeleton, Button, EmptyState } from "@/components/ui";
@@ -48,69 +47,13 @@ type RankingRole = Exclude<(typeof ROLE_TABS)[number]["value"], undefined>;
 const LIMIT = 50;
 
 /**
- * 롤과 배그는 줄 세우는 기준 자체가 다르다 — 롤은 승률, 배그는 누적 포인트.
- * 같은 표에 올릴 수 없어 화면을 갈랐다.
+ * 롤은 승률 랭킹, 배그는 편성 등급별 티어표를 보여 준다.
  */
 export default function RankingPage() {
   const game = useCurrentGame();
-  if (game === "PUBG") return <PubgRankingTabs />;
+  // 배그는 줄 세우는 랭킹을 없애고 티어표만 보여 준다(2026-12-29).
+  if (game === "PUBG") return <PubgTierTable />;
   return <LolRankingPage />;
-}
-
-/**
- * 배그 랭킹 화면의 두 탭 — 「랭킹」(누적 포인트 순)과 「티어표」(편성 등급별).
- * 주소의 `?tab=tier` 로 티어표를 바로 연다.
- */
-function PubgRankingTabs() {
-  const [tab, setTab] = useState<"ranking" | "tier">("ranking");
-  useEffect(() => {
-    // 서버 렌더와 어긋나지 않게 마운트 뒤에 주소를 읽는다
-    const initial = new URLSearchParams(window.location.search).get("tab");
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (initial === "tier") setTab("tier");
-  }, []);
-  const choose = (next: "ranking" | "tier") => {
-    setTab(next);
-    const url = new URL(window.location.href);
-    if (next === "tier") url.searchParams.set("tab", "tier");
-    else url.searchParams.delete("tab");
-    window.history.replaceState(null, "", url);
-  };
-  return (
-    <>
-      <div className="container mx-auto max-w-4xl px-4 pt-5">
-        <div
-          role="tablist"
-          aria-label="랭킹 보기"
-          className="inline-flex gap-1 rounded-lg bg-bg-secondary p-1"
-        >
-          {(
-            [
-              { value: "ranking", label: "랭킹" },
-              { value: "tier", label: "티어표" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.value}
-              onClick={() => choose(item.value)}
-              className={cn(
-                "whitespace-nowrap rounded-md px-5 py-1.5 text-sm font-semibold transition-colors",
-                tab === item.value
-                  ? "bg-accent-primary text-accent-on"
-                  : "text-text-secondary hover:bg-bg-tertiary hover:text-text-primary",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      {tab === "tier" ? <PubgTierTable /> : <PubgRankingPage />}
-    </>
-  );
 }
 
 /** 내 종합 순위 (GET /ranking/user/:id) — 기록이 없으면 globalRank 가 null */

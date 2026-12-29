@@ -691,7 +691,7 @@ export function HomeBannerCarousel({ className }: { className?: string }) {
     {
       key: "tier",
       label: "티어표",
-      href: `${gamePrefix}/ranking?tab=tier`,
+      href: `${gamePrefix}/ranking`,
       external: false,
       render: () => <TierSlide />,
     },

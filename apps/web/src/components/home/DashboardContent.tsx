@@ -401,10 +401,10 @@ function QuickActions({ gameTitle }: { gameTitle?: "LOL" | "PUBG" }) {
       href: "/shop",
     },
     {
-      label: "랭킹",
+      label: gameTitle === "PUBG" ? "티어표" : "랭킹",
       description:
         gameTitle === "PUBG"
-          ? "스크림 순위를 확인해요"
+          ? "편성 등급별로 모아 봐요"
           : "내전 순위를 확인해요",
       icon: Trophy,
       href: `${gamePrefix}/ranking`,

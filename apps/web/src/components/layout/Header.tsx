@@ -38,7 +38,11 @@ export function Header() {
   const navItems = [
     ...gameNavItems.map((item) => ({
       href: gamePath(currentGame, item.path),
-      label: item.label,
+      // 배그는 랭킹 대신 티어표만 있다
+      label:
+        item.path === "/ranking" && currentGame === "PUBG"
+          ? "티어표"
+          : item.label,
     })),
     /*
      * 클랜은 게임별로 갈린다(롤 클랜 ≠ 배그 클랜). 경로에 프리픽스는 없지만

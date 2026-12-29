@@ -158,7 +158,12 @@ export function MobileMenu({ className }: MobileMenuProps) {
       label: "내 프로필",
       icon: User,
     },
-    { href: gamePath(currentGame, "/ranking"), label: "랭킹", icon: Trophy },
+    {
+      href: gamePath(currentGame, "/ranking"),
+      // 배그는 랭킹 대신 티어표만 있다
+      label: currentGame === "PUBG" ? "티어표" : "랭킹",
+      icon: Trophy,
+    },
     { href: "/settings", label: "설정", icon: Settings },
   ];
 
@@ -216,7 +221,9 @@ export function MobileMenu({ className }: MobileMenuProps) {
             onClick={() => setIsOpen(false)}
           >
             <Logo size="sm" variant="icon-only" />
-            <span className="text-xl font-bold text-text-primary">DROP.ing</span>
+            <span className="text-xl font-bold text-text-primary">
+              DROP.ing
+            </span>
           </Link>
           <button
             data-mobile-menu-close
