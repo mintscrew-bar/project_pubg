@@ -2678,10 +2678,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   ): Promise<{ name: string; value: string; inline: boolean }[]> {
     if (!this.rankingService) return [];
     try {
-      const [ranking, stats] = await Promise.all([
-        this.rankingService.getUserRanking(userId),
-        this.rankingService.getUserRankingStats(userId),
-      ]);
+      const stats = await this.rankingService.getUserRankingStats(userId);
       // 랭킹 점수·순위 칸은 랭킹을 없애면서 뺐다 — 받은 칭찬만 남긴다.
       const fields: { name: string; value: string; inline: boolean }[] = [];
       if (stats) {
