@@ -42,7 +42,7 @@ const partnerCards = [
     href: "/settings?tab=accounts",
     icon: Bot,
     title: "Discord 봇 추가하기",
-    body: "내 서버에 SQUADUP 봇을 추가해 내전 음성 채널 생성과 진행 흐름을 더 편하게 만들어요.",
+    body: "내 서버에 DROP.ing 봇을 추가해 내전 음성 채널 생성과 진행 흐름을 더 편하게 만들어요.",
     cta: "봇 추가하러 가기",
   },
   {

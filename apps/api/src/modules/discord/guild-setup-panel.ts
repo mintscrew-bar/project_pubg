@@ -193,7 +193,7 @@ function linkButton(url: string, label: string) {
 
 /** 맨 위 머리: 봇 아바타 + 제목 + 한 줄 설명 */
 function addHeader(c: ContainerBuilder, s: GuildSetupSnapshot, sub: string) {
-  const title = text(`## SQUADUP 서버 설정\n-# ${sub}`);
+  const title = text(`## DROP.ing 서버 설정\n-# ${sub}`);
   if (s.botAvatarUrl) {
     c.addSectionComponents(
       new SectionBuilder()
@@ -201,7 +201,7 @@ function addHeader(c: ContainerBuilder, s: GuildSetupSnapshot, sub: string) {
         .setThumbnailAccessory(
           new ThumbnailBuilder()
             .setURL(s.botAvatarUrl)
-            .setDescription("SQUADUP"),
+            .setDescription("DROP.ing"),
         ),
     );
   } else {
@@ -286,7 +286,7 @@ export function buildSetupStartPanel(s: GuildSetupSnapshot): SetupPanelPayload {
   c.addTextDisplayComponents(
     text(
       [
-        "SQUADUP이 들어왔어요! 아래 버튼을 누르면 질문 몇 개로 설정이 끝나요.",
+        "DROP.ing이 들어왔어요! 아래 버튼을 누르면 질문 몇 개로 설정이 끝나요.",
         `-# ${progressLine("perm").replace(/\*\*/g, "")}`,
         "-# 서버 관리 권한이 있는 분만 누를 수 있어요.",
       ].join("\n"),
@@ -486,7 +486,7 @@ function stepFinish(
     text(
       [
         "### 다른 서버에서 열린 내전도 받을까요?",
-        "서버 하나로 10명을 채우기는 어려워요. 받으면 SQUADUP을 쓰는 다른 서버의 모집 공지도 여기에 올라와요.",
+        "서버 하나로 10명을 채우기는 어려워요. 받으면 DROP.ing을 쓰는 다른 서버의 모집 공지도 여기에 올라와요.",
         `-# 지금: ${s.crossGuild ? "받는 중" : "우리 서버 내전만"}`,
       ].join("\n"),
     ),
@@ -529,7 +529,7 @@ export function buildSetupDonePanel(s: GuildSetupSnapshot): SetupPanelPayload {
       [
         "**첫 내전 열어 보기**",
         "```/nexus schedule time:오늘 21:00 mode:자동 밸런스```",
-        "-# 나중에 해도 돼요 · 클랜 연결 `/nexus linkclan` · 티어 역할 `/nexus setuproles` · 인증 패널 `/nexus setupverifypanel`",
+        "-# 나중에 해도 돼요 · 클랜 연결 `/nexus linkclan` · 기본 역할 `/nexus setuproles` · 인증 패널 `/nexus setupverifypanel`",
       ].join("\n"),
     ),
   );
@@ -616,7 +616,7 @@ export function buildSetupStatusPanel(
   c.addSeparatorComponents(gap(true));
   c.addTextDisplayComponents(
     text(
-      `-# ${s.clanLinked ? "✅ 클랜 연결됨" : "클랜 연결 `/nexus linkclan`"} · 티어 역할 \`/nexus setuproles\` · 인증 패널 \`/nexus setupverifypanel\``,
+      `-# ${s.clanLinked ? "✅ 클랜 연결됨" : "클랜 연결 `/nexus linkclan`"} · 기본 역할 \`/nexus setuproles\` · 인증 패널 \`/nexus setupverifypanel\``,
     ),
   );
   c.addActionRowComponents(

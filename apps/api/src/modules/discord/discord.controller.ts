@@ -187,7 +187,7 @@ export class DiscordController {
     return {
       home: {
         guildId: this.configService.get<string>("DISCORD_GUILD_ID") || null,
-        guildName: "스쿼드업 서버",
+        guildName: "DROP.ing 서버",
       },
       guilds,
     };

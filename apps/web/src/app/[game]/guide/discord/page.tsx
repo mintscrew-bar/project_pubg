@@ -35,7 +35,7 @@ export async function generateMetadata({
         ? "Discord 연동 가이드 (배그) — DROP.ing"
         : "Discord 연동 가이드 — DROP.ing",
     description:
-      "SQUADUP Discord 봇 추가, 서버 승인, 음성 채널 이동과 주요 명령어를 안내합니다.",
+      "DROP.ing Discord 봇 추가, 서버 승인, 음성 채널 이동과 주요 명령어를 안내합니다.",
     alternates: { canonical: guideUrl("/guide/discord", game) },
   };
 }

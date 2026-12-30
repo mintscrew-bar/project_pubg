@@ -350,7 +350,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         await this.sendAdminLifecycleAlert(
           [
             "**Discord 봇이 미등록 서버에 추가됨**",
-            "승인 링크가 없으므로 이 서버는 SQUADUP 방 생성에 사용할 수 없습니다.",
+            "승인 링크가 없으므로 이 서버는 DROP.ing 방 생성에 사용할 수 없습니다.",
             `- 길드명: ${guild.name}`,
             `- 길드 ID: ${guild.id}`,
           ].join("\n"),
@@ -386,7 +386,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     components: ActionRowBuilder<ButtonBuilder>[];
   } {
     const content = [
-      "**SQUADUP 내전 모집 공지 채널을 지정해주세요**",
+      "**DROP.ing 내전 모집 공지 채널을 지정해주세요**",
       "",
       "지정하지 않으면 이 서버 멤버들이 내전이 열린 것을 제때 보지 못합니다.",
       "",
@@ -431,7 +431,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       select: { status: true },
     });
     if (!link) {
-      return "❌ 이 서버는 아직 SQUADUP에 연동되지 않았습니다. 웹에서 서버 연동을 먼저 진행해주세요.";
+      return "❌ 이 서버는 아직 DROP.ing에 연동되지 않았습니다. 웹에서 서버 연동을 먼저 진행해주세요.";
     }
 
     await this.prisma.discordGuildLink.update({
@@ -568,7 +568,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       const user = await this.client.users.fetch(provider.providerId);
       await user.send(
         [
-          `**${guildName}** 에 SQUADUP이 들어왔어요!`,
+          `**${guildName}** 에 DROP.ing이 들어왔어요!`,
           "봇이 글을 쓸 수 있는 채널이 없어 DM 으로 알려 드려요.",
           "서버의 아무 채널에서 `/nexus setup` 을 입력하면 버튼 몇 번으로 설정이 끝나요.",
         ].join("\n"),
@@ -828,7 +828,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     if (!link) {
       await interaction.editReply(
         [
-          "❌ 이 서버는 아직 SQUADUP에 연동되어 있지 않습니다.",
+          "❌ 이 서버는 아직 DROP.ing에 연동되어 있지 않습니다.",
           `${appUrl} 에서 서버를 먼저 연동해주세요.`,
         ].join("\n"),
       );
@@ -842,7 +842,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     if (!provider) {
       await interaction.editReply(
         [
-          "❌ 이 디스코드 계정과 연결된 SQUADUP 계정을 찾지 못했습니다.",
+          "❌ 이 디스코드 계정과 연결된 DROP.ing 계정을 찾지 못했습니다.",
           `${appUrl} 에서 디스코드로 로그인한 뒤 다시 시도해주세요.`,
         ].join("\n"),
       );
@@ -1083,12 +1083,12 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     const commands = [
       new SlashCommandBuilder()
         .setName("nexus")
-        .setDescription("SQUADUP 내전 토너먼트 명령어")
+        .setDescription("DROP.ing 내전 토너먼트 명령어")
         .addSubcommand((sub) =>
           sub.setName("help").setDescription("모든 명령어 도움말 보기"),
         )
         .addSubcommand((sub) =>
-          sub.setName("link").setDescription("Discord 계정을 SQUADUP에 연동"),
+          sub.setName("link").setDescription("Discord 계정을 DROP.ing에 연동"),
         )
         .addSubcommand((sub) =>
           sub
@@ -1169,13 +1169,17 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           sub
             .setName("verify")
             .setDescription(
-              "SQUADUP 서버 기본 역할을 받고 채널 접근 권한 열기",
+              "DROP.ing 서버 기본 역할을 받고 채널 접근 권한 열기",
             ),
         )
         .addSubcommand((sub) =>
           sub
             .setName("setuproles")
-            .setDescription("티어/주라인/부라인/기본 역할을 자동 생성"),
+            .setDescription(
+              enabledGames().some((game) => game.title === "LOL")
+                ? "티어/주라인/부라인/기본 역할을 자동 생성"
+                : "서버 기본 역할(인증됨)을 자동 생성",
+            ),
         )
         .addSubcommand((sub) =>
           sub
@@ -1570,13 +1574,19 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       [`${tierPrefix}UNRANKED`, "#95A5A6"],
     ]);
 
-    const wantedRoleNames = new Set<string>(roleColorByName.keys());
-    for (const key of DISCORD_LINE_ROLE_KEYS) {
-      wantedRoleNames.add(`${mainLinePrefix}${key}`);
-      wantedRoleNames.add(`${subLinePrefix}${key}`);
-    }
-    for (const key of DISCORD_TIER_ROLE_KEYS) {
-      wantedRoleNames.add(`${tierPrefix}${key}`);
+    // 티어·라인 역할은 롤 것이다 — 롤을 꺼 둔 사이트에서는 기본 역할만 만든다.
+    const lolEnabled = enabledGames().some((game) => game.title === "LOL");
+    const wantedRoleNames = new Set<string>(
+      lolEnabled ? roleColorByName.keys() : [memberRoleName],
+    );
+    if (lolEnabled) {
+      for (const key of DISCORD_LINE_ROLE_KEYS) {
+        wantedRoleNames.add(`${mainLinePrefix}${key}`);
+        wantedRoleNames.add(`${subLinePrefix}${key}`);
+      }
+      for (const key of DISCORD_TIER_ROLE_KEYS) {
+        wantedRoleNames.add(`${tierPrefix}${key}`);
+      }
     }
 
     let created = 0;
@@ -1591,7 +1601,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         await interaction.guild.roles.create({
           name: roleName,
           color: targetColor,
-          reason: "SQUADUP role bootstrap",
+          reason: "DROP.ing role bootstrap",
         });
         created += 1;
         continue;
@@ -1600,7 +1610,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       if (targetColor && existingRole.hexColor !== targetColor.toUpperCase()) {
         await existingRole.edit({
           color: targetColor,
-          reason: "SQUADUP role color sync",
+          reason: "DROP.ing role color sync",
         });
         updated += 1;
       }
@@ -1633,11 +1643,11 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     const embed = new EmbedBuilder()
       .setColor(Colors.Blue)
-      .setTitle("SQUADUP 서버 인증")
+      .setTitle("DROP.ing 서버 인증")
       .setDescription(
         [
           "아래 버튼을 눌러 인증을 진행하세요.",
-          "SQUADUP 웹사이트에서 Discord 연동 + 배그 계정 등록이 완료되어 있어야 합니다.",
+          "DROP.ing 웹사이트에서 Discord 연동 + 배그 계정 등록이 완료되어 있어야 합니다.",
         ].join("\n"),
       );
 
@@ -1666,7 +1676,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     const modal = new ModalBuilder()
       .setCustomId(VERIFY_MODAL_ID)
-      .setTitle("SQUADUP 인증")
+      .setTitle("DROP.ing 인증")
       .addComponents(
         new ActionRowBuilder<TextInputBuilder>().addComponents(input),
       );
@@ -1762,7 +1772,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       throw new Error(`bot role must be higher than target role: ${role.name}`);
     }
 
-    await member.roles.add(role, "SQUADUP member access role");
+    await member.roles.add(role, "DROP.ing member access role");
     return "assigned";
   }
 
@@ -1800,7 +1810,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       .setCustomId(RULES_TITLE_INPUT_ID)
       .setLabel("제목")
       .setStyle(TextInputStyle.Short)
-      .setValue("SQUADUP 서버 규칙")
+      .setValue("DROP.ing 서버 규칙")
       .setRequired(true)
       .setMaxLength(120);
 
@@ -1914,8 +1924,8 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     const embed = new EmbedBuilder()
       .setColor(Colors.Blue)
-      .setTitle("🎮 SQUADUP 명령어 도움말")
-      .setDescription("배그 내전을 열고 기록하는 SQUADUP의 Discord 봇입니다.")
+      .setTitle("🎮 DROP.ing 명령어 도움말")
+      .setDescription("배그 내전을 열고 기록하는 DROP.ing의 Discord 봇입니다.")
       .addFields(
         {
           name: "📋 기본 명령어",
@@ -1950,7 +1960,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
             "`/nexus setup` - 서버 설정·문제 고치기 (관리자)",
             "`/nexus rules` - 서버 규칙 게시 (관리자)",
             "`/nexus verify` - 서버 기본 역할 받기",
-            "`/nexus setuproles` - 티어/라인 역할 자동 생성 (관리자)",
+            "`/nexus setuproles` - 서버 기본 역할 자동 생성 (관리자)",
             "`/nexus setannounce` - 모집 공지 채널 지정 (관리자)",
             "`/nexus linkclan` - 이 서버를 내 클랜과 연결 (관리자)",
             "`/nexus setupverifypanel` - 인증 패널 게시 (관리자)",
@@ -2023,7 +2033,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (!user) {
       await interaction.reply({
-        content: `❌ ${targetUser.id === interaction.user.id ? "계정이 연동되지 않았습니다" : "해당 유저가 SQUADUP에 연동되지 않았습니다"}. \`/nexus link\`로 연동하세요!`,
+        content: `❌ ${targetUser.id === interaction.user.id ? "계정이 연동되지 않았습니다" : "해당 유저가 DROP.ing에 연동되지 않았습니다"}. \`/nexus link\`로 연동하세요!`,
         ephemeral: true,
       });
       return;
@@ -2717,7 +2727,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       await interaction.reply({
         content: isSelf
           ? "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!"
-          : "❌ 해당 유저가 SQUADUP에 연동되지 않았습니다.",
+          : "❌ 해당 유저가 DROP.ing에 연동되지 않았습니다.",
         ephemeral: true,
       });
       return;
@@ -3306,7 +3316,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     if (!provider) {
       await interaction.editReply(
         [
-          "❌ 이 디스코드 계정과 연결된 SQUADUP 계정을 찾지 못했습니다.",
+          "❌ 이 디스코드 계정과 연결된 DROP.ing 계정을 찾지 못했습니다.",
           `${appUrl} 에서 디스코드로 로그인한 뒤 다시 시도해주세요.`,
         ].join("\n"),
       );
@@ -3368,7 +3378,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     if (!provider) {
       await interaction.editReply(
         [
-          "❌ 이 디스코드 계정과 연결된 SQUADUP 계정을 찾지 못했습니다.",
+          "❌ 이 디스코드 계정과 연결된 DROP.ing 계정을 찾지 못했습니다.",
           `${appUrl} 에서 디스코드로 로그인한 뒤 다시 시도해주세요.`,
         ].join("\n"),
       );
@@ -4299,7 +4309,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     );
     for (const [, role] of removableRoles) {
       if (!desiredRoleNames.has(role.name)) {
-        await member.roles.remove(role, "SQUADUP tier/line role sync");
+        await member.roles.remove(role, "DROP.ing tier/line role sync");
       }
     }
 
@@ -4310,7 +4320,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         continue;
       }
       if (!member.roles.cache.has(role.id)) {
-        await member.roles.add(role, "SQUADUP tier/line role sync");
+        await member.roles.add(role, "DROP.ing tier/line role sync");
       }
     }
   }
