@@ -11,7 +11,13 @@ import { PubgTierTag } from "@/components/pubg/PubgTierTag";
 import { usePubgCards } from "@/components/pubg/usePubgCards";
 import { useAuthStore } from "@/stores/auth-store";
 import Image from "next/image";
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
 import {
   TierBadge,
   PlayerHoverCard,
@@ -23,6 +29,79 @@ import { getTierIcon } from "@/lib/tier-icon";
 import { Users, Coins, ScrollText, Maximize2 } from "lucide-react";
 import { getRoleIcon } from "@/lib/role-icon";
 import { UserName } from "@/components/cosmetics/UserName";
+import { useCosmeticLoadouts } from "@/components/cosmetics/useCosmeticLoadouts";
+import type { CosmeticLoadoutState } from "@/lib/api-client";
+import type { PubgPlayerCard } from "@nexus/types";
+import { PortraitParticipantCard } from "@/app/[game]/tournaments/[id]/lobby/_components/PortraitParticipantCard";
+
+const noop = () => {};
+/** 대기실 낮은 세로 카드의 원래 폭(px) — 작은 카드는 이걸 통째로 줄여 그린다 */
+const MINI_CARD_BASE = { width: 148 };
+
+/**
+ * 작은 카드 — 대기실 세로 카드를 통째로 줄인 것.
+ * 상점에서 산 카드 장식·아바타 장식이 팀 요약과 남은 매물 목록에서도 보이게 한다.
+ * 글자는 너무 작아 읽을 용도가 아니다(이름은 옆·아래에 따로 적는다) — 그래서 윗부분만 보인다.
+ */
+function MiniPlayerCard({
+  player,
+  scale,
+  crop,
+  loadout,
+  pubgCard,
+}: {
+  player: any;
+  scale: number;
+  /** 보이는 높이(px). 카드 윗부분(등급·사진·이름)만 남기고 아래 기록 칸은 자른다 */
+  crop: number;
+  loadout?: CosmeticLoadoutState;
+  pubgCard?: PubgPlayerCard | null;
+}) {
+  return (
+    <div
+      className="pointer-events-none flex-none overflow-hidden"
+      style={{
+        width: MINI_CARD_BASE.width * scale,
+        height: crop,
+      }}
+      aria-hidden
+    >
+      <div style={{ width: MINI_CARD_BASE.width, zoom: scale }}>
+        <PortraitParticipantCard
+          p={{
+            userId: player.id,
+            username: player.username,
+            avatar: player.avatar ?? null,
+            pubgAccount: player.pubgName
+              ? { playerName: player.pubgName, nexusTier: player.nexusTier }
+              : null,
+            // 경매에는 사람별 준비가 없다 — 흑백으로 눌리지 않게 켜 둔다
+            isReady: true,
+            isHost: false,
+          }}
+          size="lg"
+          slim
+          roster
+          isCurrentUserHost={false}
+          isSelf={false}
+          isFriend
+          isSent={false}
+          addingFriend={null}
+          setHoveredPlayer={noop}
+          scheduleHoverClose={noop}
+          cancelHoverClose={noop}
+          handleAddFriend={noop}
+          setKickTarget={noop}
+          frameCode={loadout?.CARD_FRAME}
+          avatarFrameCode={loadout?.AVATAR_FRAME}
+          nameStyleCode={loadout?.NAME_STYLE}
+          nameTint={loadout?.nameTint}
+          pubgCard={pubgCard}
+        />
+      </div>
+    </div>
+  );
+}
 
 function RoleIcon({ role, dim }: { role?: string; dim?: boolean }) {
   if (!role) return null;
@@ -63,6 +142,10 @@ export function PlayersList({
     players.filter((player) => !player.tier).map((player) => player.id),
   );
   const showScore = canSeePubgScore(useAuthStore((state) => state.user?.role));
+  // 배그 방은 목록 줄에도 작은 카드를 그린다 — 장착한 꾸미기를 한 번에 읽는다
+  const loadouts = useCosmeticLoadouts(
+    players.filter((player) => !player.tier).map((player) => player.id),
+  );
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelHoverClose = useCallback(() => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
@@ -185,9 +268,19 @@ export function PlayersList({
                   <span className="text-[10px] text-text-tertiary w-4 text-center flex-shrink-0">
                     {idx + 1}
                   </span>
-                  <div className="w-7 h-7 rounded-full bg-bg-tertiary flex items-center justify-center text-xs font-bold text-text-primary flex-shrink-0">
-                    {player.username[0]}
-                  </div>
+                  {player.tier ? (
+                    <div className="w-7 h-7 rounded-full bg-bg-tertiary flex items-center justify-center text-xs font-bold text-text-primary flex-shrink-0">
+                      {player.username[0]}
+                    </div>
+                  ) : (
+                    <MiniPlayerCard
+                      player={player}
+                      scale={0.3}
+                      crop={44}
+                      loadout={loadouts[player.id]}
+                      pubgCard={pubgCards.get(player.id)}
+                    />
+                  )}
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium text-text-primary truncate">
                       <UserName userId={player.id}>{player.username}</UserName>
@@ -361,6 +454,13 @@ export function TeamSummaryPanel({
   } | null>(null);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 배그 방은 팀원 자리에 작은 카드를 그린다(롤 선수는 tier 가 있어 묻지 않는다)
+  const pubgMemberIds = teams
+    .flatMap((team) => team.members ?? [])
+    .filter((member: any) => !member.tier)
+    .map((member: any) => member.id);
+  const memberCards = usePubgCards(pubgMemberIds);
+  const memberLoadouts = useCosmeticLoadouts(pubgMemberIds);
 
   const cancelHoverClose = useCallback(() => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
@@ -509,7 +609,14 @@ export function TeamSummaryPanel({
                         key={`empty-${idx}`}
                         className="min-w-0 px-1 py-1.5 text-center"
                       >
-                        <div className="mx-auto h-8 w-8 rounded-full border border-dashed border-bg-tertiary/70 bg-bg-tertiary/20" />
+                        <div
+                          className={cn(
+                            "mx-auto border border-dashed border-bg-tertiary/70 bg-bg-tertiary/20",
+                            pubgMemberIds.length > 0
+                              ? "h-[56px] w-[59px]"
+                              : "h-8 w-8 rounded-full",
+                          )}
+                        />
                         <p className="mt-1 truncate text-[10px] text-text-muted">
                           빈 슬롯
                         </p>
@@ -529,24 +636,41 @@ export function TeamSummaryPanel({
                       onMouseLeave={scheduleHoverClose}
                       onClick={() => setProfileUserId(member.id)}
                     >
-                      <div className="relative mx-auto h-8 w-8">
-                        <Avatar
-                          src={member.avatar}
-                          alt={member.username}
-                          fallback={member.username[0]}
-                          size="sm"
-                          className={cn(
-                            isCaptain
-                              ? "ring-2 ring-accent-gold/60"
-                              : "ring-1 ring-bg-elevated",
+                      {tier ? (
+                        <div className="relative mx-auto h-8 w-8">
+                          <Avatar
+                            src={member.avatar}
+                            alt={member.username}
+                            fallback={member.username[0]}
+                            size="sm"
+                            className={cn(
+                              isCaptain
+                                ? "ring-2 ring-accent-gold/60"
+                                : "ring-1 ring-bg-elevated",
+                            )}
+                          />
+                          {isCaptain && (
+                            <span className="absolute -bottom-1 -right-1 rounded bg-accent-gold px-1 text-[9px] font-bold text-bg-primary">
+                              C
+                            </span>
                           )}
-                        />
-                        {isCaptain && (
-                          <span className="absolute -bottom-1 -right-1 rounded bg-accent-gold px-1 text-[9px] font-bold text-bg-primary">
-                            C
-                          </span>
-                        )}
-                      </div>
+                        </div>
+                      ) : (
+                        <div className="relative mx-auto w-[59px]">
+                          <MiniPlayerCard
+                            player={member}
+                            scale={0.4}
+                            crop={56}
+                            loadout={memberLoadouts[member.id]}
+                            pubgCard={memberCards.get(member.id)}
+                          />
+                          {isCaptain && (
+                            <span className="absolute -bottom-1 -right-1 bg-accent-gold px-1 text-[9px] font-bold text-bg-primary">
+                              C
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div className="mt-1 flex min-w-0 items-center justify-center gap-0.5">
                         {tierIcon ? (
                           <>
@@ -559,9 +683,9 @@ export function TeamSummaryPanel({
                               className="shrink-0 object-contain"
                             />
                           </>
-                        ) : (
+                        ) : tier ? (
                           <span className="h-3 w-3 shrink-0 rounded-full bg-bg-elevated" />
-                        )}
+                        ) : null}
                         <span className="min-w-0 truncate text-[10px] font-medium text-text-secondary">
                           <UserName userId={member.id}>
                             {member.username}
@@ -671,13 +795,22 @@ export function AuctionDesktopLayout({
 /** 경매 화면의 기준 크기(px) — 1440×900 브라우저에서 헤더·바깥 여백을 뺀 자리 */
 const AUCTION_FRAME_BASE = { width: 1408, height: 800 };
 
+/** 이보다 더 줄여야 하면 글자를 못 읽는다 — 그때는 줄이지 않고 낮은 화면용 배치를 쓴다 */
+const AUCTION_MIN_SCALE = 0.7;
+
 /**
- * 경매 화면 틀 — 화면이 기준(1440×900)보다 크면 안쪽을 통째로 키운다.
+ * 경매 화면 틀 — 화면이 기준(1440×900)과 다르면 안쪽을 통째로 키우거나 줄인다.
  *
  * 큰 모니터에서 칸만 넓어지고 글자·카드는 그대로라 화면마다 모양이 달랐다.
  * 폭·높이 중 더 빠듯한 쪽에 맞춘 배율로 전체를 키워, 해상도가 달라도 1440×900 에서
- * 보던 비율이 그대로 유지된다(2026-12-27 사용자 요청). 기준보다 작은 화면과
- * 폰·태블릿(1024px 미만)은 줄이지 않고 원래 배치를 쓴다 — 줄이면 글자를 못 읽는다.
+ * 보던 비율이 그대로 유지된다(2026-12-27 사용자 요청).
+ *
+ * 작은 화면(1280×720 등)도 같은 배치를 줄여서 그린다(2026-12-30 사용자 요청) — 예전엔
+ * 높이가 820px 아래면 매물 카드·6각형이 빠진 낮은 화면용 배치로 바뀌었다. 배율이
+ * {@link AUCTION_MIN_SCALE} 아래로 내려가야 하는 화면과 폰·태블릿(1024px 미만)은 줄이지 않는다.
+ *
+ * 안쪽 칸들은 화면 높이 대신 이 틀이 다는 표식(data-vh821·900·1000)을 보고 배치를 고른다.
+ * 줄여 그릴 때는 「줄이기 전 높이」로 표식을 달아야 큰 화면 배치가 나온다.
  */
 export function AuctionScaleFrame({ children }: { children: React.ReactNode }) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -686,30 +819,52 @@ export function AuctionScaleFrame({ children }: { children: React.ReactNode }) {
     width: number;
     height: number;
   } | null>(null);
-  useEffect(() => {
+  // 배치를 고르는 높이 — 줄여 그릴 때는 화면 높이를 배율로 나눈 값
+  const [layoutHeight, setLayoutHeight] = useState(0);
+  useLayoutEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
-    const observer = new ResizeObserver(() => {
+    const update = () => {
       const width = frame.clientWidth;
       const height = frame.clientHeight;
-      const scale =
+      const raw =
         window.innerWidth >= 1024
           ? Math.min(
               width / AUCTION_FRAME_BASE.width,
               height / AUCTION_FRAME_BASE.height,
             )
           : 1;
+      // 기준과 거의 같으면 그대로, 너무 작으면 줄이지 않는다
+      const scale =
+        raw > 1.01 || (raw < 0.99 && raw >= AUCTION_MIN_SCALE) ? raw : 1;
       setFit(
-        scale > 1.01
+        scale !== 1
           ? { scale, width: width / scale, height: height / scale }
           : null,
       );
-    });
+      // 키울 때는 지금처럼 실제 화면 높이로 고른다(확정된 큰 화면 모습 유지)
+      setLayoutHeight(
+        scale < 1 ? window.innerHeight / scale : window.innerHeight,
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
     observer.observe(frame);
-    return () => observer.disconnect();
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
   }, []);
   return (
-    <div ref={frameRef} className="min-h-0 flex-1 overflow-hidden">
+    <div
+      ref={frameRef}
+      className="min-h-0 flex-1 overflow-hidden"
+      data-auc-frame=""
+      data-vh821={layoutHeight >= 821 ? "" : undefined}
+      data-vh900={layoutHeight >= 900 ? "" : undefined}
+      data-vh1000={layoutHeight >= 1000 ? "" : undefined}
+    >
       <div
         className="flex h-full flex-col"
         style={

@@ -36,22 +36,22 @@ type Row = [
   number,
 ];
 const ROWS: Row[] = [
-  ["psycopomp_AWM", "7", "하", 16, 3.69, 382, 41],
-  ["SOOP_ciel", "8", "상", 14, 2.54, 246, 38],
-  ["Psycopomp_M24", "8", "상", 16, 2.44, 204, 37],
-  ["SR_JDJ_89", "9", "상", 14, 1.38, 127, 29],
-  ["SOOP_Aru", "9", "상", 16, 1.25, 145, 28],
-  ["seongho99", "9", "중", 14, 3.0, 256, 25],
-  ["sssalbeee", "10", null, 14, 0.46, 39, 12],
-  ["Tiiiiiiiiiiiiimo", "10", null, 16, 0.19, 16, 9],
-  ["Mango-mint", "6", "상", 0, null, null, 58],
-  ["vhgusdl", "7", "중", 0, null, null, 45],
-  ["haru_kr", "8", "중", 22, 2.1, 231, 34],
-  ["mint_cho", "9", "하", 9, 0.9, 98, 21],
-  ["raccoon77", "9", "중", 12, 1.1, 120, 24],
-  ["dduk_bae", "8", "하", 18, 1.9, 188, 31],
-  ["noel_pubg", "7", "상", 31, 3.2, 340, 48],
-  ["yuka_", "8", "중", 20, 2.2, 215, 35],
+  ["Nakhasan_KR", "7", "하", 16, 3.69, 382, 41],
+  ["Sky_Diver", "8", "상", 14, 2.54, 246, 38],
+  ["Kar98_Main", "8", "상", 16, 2.44, 204, 37],
+  ["Pochinki_01", "9", "상", 14, 1.38, 127, 29],
+  ["RedZone_Run", "9", "상", 16, 1.25, 145, 28],
+  ["Smoke_Wall", "9", "중", 14, 3.0, 256, 25],
+  ["FirstDrop_", "10", null, 14, 0.46, 39, 12],
+  ["LongNickname_Sample", "10", null, 16, 0.19, 16, 9],
+  ["Chicken_Hunter", "6", "상", 0, null, null, 58],
+  ["Flare_Gun", "7", "중", 0, null, null, 45],
+  ["Erangel_Kim", "8", "중", 22, 2.1, 231, 34],
+  ["Miramar_Lee", "9", "하", 9, 0.9, 98, 21],
+  ["Sanhok_Park", "9", "중", 12, 1.1, 120, 24],
+  ["Vikendi_Choi", "8", "하", 18, 1.9, 188, 31],
+  ["Taego_Jung", "7", "상", 31, 3.2, 340, 48],
+  ["Deston_Han", "8", "중", 20, 2.2, 215, 35],
   ["새로온사람", null, null, 0, null, null, 0],
   ["chicken_dinner", "7", "중", 27, 2.8, 301, 44],
   ["bluezone", "9", "하", 11, 0.8, 91, 20],
@@ -126,6 +126,39 @@ function useSeedQueries(staff: boolean) {
       ],
       ids.map((_, i) => cardOf(i)),
     );
+    // 팀 요약·남은 매물의 작은 카드 — 몇 사람에게만 예시 꾸미기를 입힌다
+    const SAMPLE_LOADOUTS: Record<string, object> = {
+      "bot-3": { CARD_FRAME: "FX_FIRE", AVATAR_FRAME: "AV_FIRE_RING" },
+      "bot-5": { CARD_FRAME: "FX_GHOST" },
+      "bot-6": { CARD_FRAME: "FX_LIGHTNING", AVATAR_FRAME: "AV_HALO" },
+      "bot-14": { CARD_FRAME: "FX_DRAGON", AVATAR_FRAME: "AV_DRAGON" },
+      "bot-15": { CARD_FRAME: "FX_SAKURA", AVATAR_FRAME: "AV_CROWN" },
+      "bot-19": { CARD_FRAME: "FX_SWORD" },
+      "bot-2": { CARD_FRAME: "FX_SAKURA", AVATAR_FRAME: "AV_CROWN" },
+    };
+    const seedGroup = (groupIds: string[]) => {
+      const key = [...new Set(groupIds)].sort().join(",");
+      queryClient.setQueryData(
+        ["pubgCards", key],
+        groupIds.map((id) => cardOf(Number(id.slice(4)))),
+      );
+      queryClient.setQueryData(
+        ["cosmeticLoadouts", key],
+        Object.fromEntries(
+          groupIds
+            .filter((id) => SAMPLE_LOADOUTS[id])
+            .map((id) => [id, SAMPLE_LOADOUTS[id]]),
+        ),
+      );
+    };
+    seedGroup(REMAINING.map((player) => player.id));
+    for (const count of [4, 5]) {
+      seedGroup(
+        mockTeams(count).flatMap((team) =>
+          team.members.map((member) => member.id),
+        ),
+      );
+    }
     // 현재 매물의 카드 — 등급 카드와 장착한 꾸미기(?plain=1 이면 꾸미기 없음)
     queryClient.setQueryData(["pubgCards", CURRENT.id], [cardOf(2)]);
     queryClient.setQueryData(

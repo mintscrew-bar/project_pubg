@@ -76,15 +76,15 @@ function StatCell({
       className={cn(
         "min-w-0 rounded-md bg-bg-tertiary/60 px-2.5 py-1.5",
         // 820~999px(FHD 포함)는 왼쪽 열에 네 칸씩 두 줄로 들어가 높이가 빠듯하다
-        "[@media(min-height:821px)_and_(max-height:999px)]:py-1",
-        large && "[@media(min-height:1000px)]:py-2.5",
+        "[[data-vh821]:not([data-vh1000])_&]:py-1",
+        large && "[[data-vh1000]_&]:py-2.5",
       )}
     >
       <p className="text-[10px] font-medium text-text-tertiary">{label}</p>
       <p
         className={cn(
           "truncate text-sm font-bold tabular-nums text-text-primary",
-          large && "[@media(min-height:1000px)]:text-xl",
+          large && "[[data-vh1000]_&]:text-xl",
           valueClassName,
         )}
       >
@@ -492,7 +492,7 @@ export function AuctionLotDetails({
         붙어 답답해서(2026-11-02 운영자 요청) 배경·구분선이 있는 머리 띠로 떼어 낸다.
         [현재 매물] ━━━ 줄어드는 막대 ━━━ [⏱ 25초] — 멀리서도 남은 시간이 보인다.
       */}
-      <div className="flex items-center gap-4 border-b border-bg-tertiary bg-bg-tertiary/25 px-5 py-2.5 [@media(max-height:999px)]:py-2">
+      <div className="flex items-center gap-4 border-b border-bg-tertiary bg-bg-tertiary/25 px-5 py-2.5 [[data-auc-frame]:not([data-vh1000])_&]:py-2">
         <Badge
           variant="primary"
           className="flex-shrink-0 px-2 py-0.5 text-[11px]"
@@ -541,7 +541,7 @@ export function AuctionLotDetails({
         </div>
       </div>
 
-      <div className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] grid-rows-[minmax(0,1fr)_auto] gap-x-5 gap-y-3 px-5 pb-4 pt-3.5 [@media(min-height:821px)]:grid-rows-[minmax(0,1fr)] [@media(min-height:821px)_and_(max-height:999px)]:pb-3 [@media(min-height:821px)_and_(max-height:999px)]:pt-3">
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] grid-rows-[minmax(0,1fr)_auto] gap-x-5 gap-y-3 px-5 pb-4 pt-3.5 [[data-vh821]_&]:grid-rows-[minmax(0,1fr)] [[data-vh821]:not([data-vh1000])_&]:pb-3 [[data-vh821]:not([data-vh1000])_&]:pt-3">
         {/*
         ── 왼쪽: 누구인가 ──
         좌우 두 단은 그리드 행 높이(둘 중 큰 쪽)에 맞춰 늘어난다. 왼쪽은 위아래로
@@ -550,10 +550,10 @@ export function AuctionLotDetails({
       */}
         <div
           className={cn(
-            "flex min-w-0 flex-col gap-2.5 [@media(min-height:1000px)]:gap-3.5",
+            "flex min-w-0 flex-col gap-2.5 [[data-vh1000]_&]:gap-3.5",
             // 배그: 카드·6각형·스탯을 한 줄에 붙인다 — 오른쪽 칸을 따로 두면 6각형 둘레가
             // 비었다(2026-12-27 사용자 요청). 높은 화면에서는 이 열이 카드 폭을 다 쓴다.
-            !isLol && "[@media(min-height:821px)]:col-span-2",
+            !isLol && "[[data-vh821]_&]:col-span-2",
           )}
           ref={lotColumnRef}
         >
@@ -562,7 +562,7 @@ export function AuctionLotDetails({
               "flex items-center gap-3",
               // 배그: 카드에 사진·닉네임이 있어 겹친다 — 카드가 보이는 높이에서는 뺀다
               // (2026-12-27 사용자 요청)
-              !isLol && "[@media(min-height:821px)]:hidden",
+              !isLol && "[[data-vh821]_&]:hidden",
             )}
           >
             <Avatar
@@ -585,7 +585,7 @@ export function AuctionLotDetails({
                   </span>
                 </div>
               )}
-              <h2 className="truncate text-2xl font-bold leading-tight text-text-primary [@media(min-height:900px)]:text-[28px] [@media(min-height:1000px)]:text-[34px]">
+              <h2 className="truncate text-2xl font-bold leading-tight text-text-primary [[data-vh900]_&]:text-[28px] [[data-vh1000]_&]:text-[34px]">
                 {player.username}
               </h2>
               {/* 배그는 인게임 닉네임으로 서로를 알아본다 */}
@@ -679,7 +679,7 @@ export function AuctionLotDetails({
         */}
           <div
             className={cn(
-              "[@media(max-height:820px)]:hidden",
+              "[[data-auc-frame]:not([data-vh821])_&]:hidden",
               // 배그: 카드와 스탯 칸을 나란히 — 바닥을 맞추고, 열 가운데에 둔다
               isLol ? "mt-auto" : "m-auto flex flex-none items-center gap-4",
             )}
@@ -733,7 +733,7 @@ export function AuctionLotDetails({
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <p className="mb-1 hidden text-[10px] font-medium text-text-tertiary [@media(min-height:821px)]:block [@media(min-height:821px)_and_(max-height:999px)]:mb-0.5">
+              <p className="mb-1 hidden text-[10px] font-medium text-text-tertiary [[data-vh821]_&]:block [[data-vh821]:not([data-vh1000])_&]:mb-0.5">
                 {!isLol && (
                   <span className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <PubgTierTag
@@ -778,10 +778,10 @@ export function AuctionLotDetails({
             모든 줄을 가장 높은 줄에 맞춘다(2026-11-02 운영자 제보).
           */}
               {isLol ? (
-                <div className="grid auto-rows-fr grid-cols-2 gap-2 [@media(min-height:821px)_and_(max-height:999px)]:gap-1.5 [@media(min-height:821px)]:grid-cols-4">
+                <div className="grid auto-rows-fr grid-cols-2 gap-2 [[data-vh821]:not([data-vh1000])_&]:gap-1.5 [[data-vh821]_&]:grid-cols-4">
                   {leadCell}
                   {reputationCell}
-                  <div className="hidden [@media(min-height:821px)]:contents">
+                  <div className="hidden [[data-vh821]_&]:contents">
                     {gameMetricCells}
                   </div>
                 </div>
@@ -818,7 +818,7 @@ export function AuctionLotDetails({
           className={cn(
             "flex min-w-0 flex-col",
             // 배그: 높은 화면에서는 6각형·등급이 왼쪽 줄로 들어가 이 칸이 없다
-            !isLol && "[@media(min-height:821px)]:hidden",
+            !isLol && "[[data-vh821]_&]:hidden",
           )}
         >
           {/*
@@ -837,7 +837,7 @@ export function AuctionLotDetails({
                   tier={pubg?.nexusTier}
                   band={pubg?.nexusBand}
                   tone="tint"
-                  className="px-2 py-0.5 text-base [@media(max-height:820px)]:px-3 [@media(max-height:820px)]:py-1 [@media(max-height:820px)]:text-2xl"
+                  className="px-2 py-0.5 text-base [[data-auc-frame]:not([data-vh821])_&]:px-3 [[data-auc-frame]:not([data-vh821])_&]:py-1 [[data-auc-frame]:not([data-vh821])_&]:text-2xl"
                 />
                 {pubg?.provisional && (
                   <span className="whitespace-nowrap text-xs font-bold text-text-tertiary">
@@ -876,10 +876,11 @@ export function AuctionLotDetails({
                       ? "bg-accent-primary/10"
                       : "bg-bg-tertiary/40",
                     // 화면이 낮으면(배율 125% 등) 주·부 외 라인은 접는다.
-                    row.kind === "other" && "[@media(max-height:820px)]:hidden",
+                    row.kind === "other" &&
+                      "[[data-auc-frame]:not([data-vh821])_&]:hidden",
                   )}
                 >
-                  <span className="flex w-[64px] flex-shrink-0 items-center gap-1 text-xs font-semibold text-text-secondary [@media(min-height:821px)]:w-[76px] [@media(min-height:821px)]:text-sm">
+                  <span className="flex w-[64px] flex-shrink-0 items-center gap-1 text-xs font-semibold text-text-secondary [[data-vh821]_&]:w-[76px] [[data-vh821]_&]:text-sm">
                     <PositionIcon
                       position={row.role}
                       className="!h-3.5 !w-3.5"
@@ -889,7 +890,7 @@ export function AuctionLotDetails({
                   </span>
                   <span
                     className={cn(
-                      "w-[92px] flex-shrink-0 truncate text-[11px] font-bold [@media(min-height:821px)]:text-[13px]",
+                      "w-[92px] flex-shrink-0 truncate text-[11px] font-bold [[data-vh821]_&]:text-[13px]",
                       row.roleTier
                         ? getTierColor(row.roleTier.tier)
                         : "text-text-muted",
@@ -910,7 +911,7 @@ export function AuctionLotDetails({
                 */}
                   <span
                     className={cn(
-                      "w-[42px] flex-shrink-0 rounded px-1 py-0.5 text-center text-[10px] font-bold tabular-nums [@media(min-height:821px)]:text-[11px]",
+                      "w-[42px] flex-shrink-0 rounded px-1 py-0.5 text-center text-[10px] font-bold tabular-nums [[data-vh821]_&]:text-[11px]",
                       row.balanceScore == null
                         ? "text-text-muted"
                         : row.kind === "main"
@@ -954,14 +955,14 @@ export function AuctionLotDetails({
         오른쪽 라인 목록 밑에 두면 좌우 높이가 어긋나고 칸이 좁았다.
         카드 전체 폭에 한 줄로 깔아 좌우 두 단을 받친다(2026-10-01 운영자 요청).
       */}
-        <div className="col-span-2 [@media(min-height:821px)]:hidden">
+        <div className="col-span-2 [[data-vh821]_&]:hidden">
           <p className="mb-1 text-[10px] font-medium text-text-tertiary">
             {recordCaption}
           </p>
-          <div className="grid grid-cols-6 gap-2 [@media(max-height:820px)]:grid-cols-8">
+          <div className="grid grid-cols-6 gap-2 [[data-auc-frame]:not([data-vh821])_&]:grid-cols-8">
             {gameMetricCells}
             {/* 낮은 화면에서만: 왼쪽에서 옮겨 온 승률·평판 */}
-            <div className="hidden [@media(max-height:820px)]:contents">
+            <div className="hidden [[data-auc-frame]:not([data-vh821])_&]:contents">
               {leadCell}
               {reputationCell}
             </div>

@@ -498,7 +498,7 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
               <div
                 className={cn(
                   // 화면이 1000px 미만이면 위아래 여백을 줄인다 — 매물 카드 위 카운트다운 띠에 높이를 내준다
-                  "flex items-center justify-center gap-6 px-5 py-3.5 [@media(max-height:999px)]:py-2.5 bg-bg-secondary/60 border-t border-bg-tertiary transition-colors",
+                  "flex items-center justify-center gap-6 px-5 py-3.5 [[data-auc-frame]:not([data-vh1000])_&]:py-2.5 bg-bg-secondary/60 border-t border-bg-tertiary transition-colors",
                   bidFlash && "animate-bid-flash",
                 )}
               >
@@ -692,7 +692,7 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
               낮으면(900px 미만) 접는다. 매물 카드 위에 카운트다운 줄이 생기면서
               820~900px 에서 카드 아래 입찰 현황 줄이 가려졌다(2026-11-02).
             */}
-            <div className="border-y border-bg-tertiary py-2.5 mb-3 text-center [@media(max-height:899px)]:hidden">
+            <div className="border-y border-bg-tertiary py-2.5 mb-3 text-center [[data-auc-frame]:not([data-vh900])_&]:hidden">
               <p className="text-xs text-text-tertiary mb-1">입찰가</p>
               <p
                 className={cn(
@@ -790,7 +790,7 @@ export const AuctionBoard: React.FC<AuctionBoardProps> = ({
             {/* 입찰 포기 — 입찰을 접는 결정도 입찰 패널에서 내린다 */}
             {onVoteItemSkip && !hasFolded && (
               <div className="mt-3 flex items-center justify-between gap-3 border-t border-bg-tertiary pt-3">
-                <p className="text-xs text-text-tertiary [@media(max-height:820px)]:invisible">
+                <p className="text-xs text-text-tertiary [[data-auc-frame]:not([data-vh821])_&]:invisible">
                   포기하면 이 매물에 입찰할 수 없습니다. 입찰자만 남으면 즉시
                   낙찰, 전원 포기 시 유찰됩니다.
                 </p>
