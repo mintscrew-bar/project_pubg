@@ -56,10 +56,11 @@ import {
   useCosmeticCatalog,
 } from "@/components/cosmetics/catalog";
 import { useCosmeticLoadouts } from "@/components/cosmetics/useCosmeticLoadouts";
-import { getChampionKoreanName } from "@nexus/types";
+import { enabledGames, getChampionKoreanName } from "@nexus/types";
 import { StreamerPageEditor } from "./_StreamerPageEditor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { ParticipantsTable } from "./_ParticipantsTable";
+import { StreamerPubgRecords } from "./_StreamerPubgRecords";
 import { StreamerReviewsTab } from "./_StreamerReviewsTab";
 
 /*
@@ -99,6 +100,9 @@ const TEAM_MODE_KO: Record<string, string> = {
   AUTO_BALANCE: "자동 밸런스",
   MANUAL_TEAM: "자유 팀",
 };
+
+// 롤을 꺼 둔 사이트에서는 「내전 기록」 탭이 배그 전적을 보여 준다
+const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
 
 /** 머리 카드 아래 탭 — 순서대로 보인다 */
 const STREAMER_TABS = [
@@ -379,12 +383,16 @@ export function StreamerPageClient({ streamerId }: { streamerId: string }) {
             <div className="overflow-hidden rounded-b-xl rounded-tr-xl border border-bg-tertiary bg-bg-secondary">
               {/* 내전 기록 — 회차별/달력 */}
               <TabsContent value="records">
-                <RecordsCard
-                  sessions={data.sessions}
-                  upcomingDates={data.upcoming
-                    .map((r) => r.scheduledAt)
-                    .filter((d): d is string => !!d)}
-                />
+                {LOL_ENABLED ? (
+                  <RecordsCard
+                    sessions={data.sessions}
+                    upcomingDates={data.upcoming
+                      .map((r) => r.scheduledAt)
+                      .filter((d): d is string => !!d)}
+                  />
+                ) : (
+                  <StreamerPubgRecords userId={streamer.userId} />
+                )}
               </TabsContent>
 
               {/* 통계 — 요약 숫자·칭찬 모음 두 칸 + 참가자 통계표(엑셀형) */}

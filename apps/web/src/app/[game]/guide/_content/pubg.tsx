@@ -159,10 +159,7 @@ export function PubgTeamModesGuide() {
             정원이 4의 배수인 이유입니다. 6명·14명 같은 정원은 인게임에서
             3인·2인 스쿼드를 만들어 실제 판과 어긋납니다.
           </Bullet>
-          <Bullet>
-            롤과 달리 라인(포지션) 선택 단계가 없습니다. 팀이 정해지면 바로
-            경기로 넘어갑니다.
-          </Bullet>
+          <Bullet>팀이 정해지면 다른 단계 없이 바로 경기로 넘어갑니다.</Bullet>
         </BulletList>
       </GuideSection>
 

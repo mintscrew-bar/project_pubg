@@ -275,7 +275,7 @@ export default function TournamentLobbyPage() {
       // 모바일 등 네이티브 공유 시트 우선 사용, 미지원 시 클립보드 복사
       if (navigator.share) {
         await navigator.share({
-          title: room?.name ?? "롤 내전 방",
+          title: room?.name ?? "내전 방",
           url: shareUrl,
         });
         return;

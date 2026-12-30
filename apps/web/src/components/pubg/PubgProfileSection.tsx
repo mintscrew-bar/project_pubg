@@ -35,27 +35,25 @@ interface PubgAccountSummary {
 const TIER_SOURCE_LABEL: Record<string, string> = {
   SELF: "본인 입력",
   ADMIN: "운영자 지정",
-  AUTO: "자동 산정",
 };
 
-/** 등급 아래 한 줄. 숫자만 두면 어디서 나온 값인지 알 수 없다. */
+/**
+ * 등급 아래 한 줄. 숫자만 두면 어디서 나온 값인지 알 수 없다.
+ * 내전 기록으로 매긴 등급은 「자동 산정」 대신 몇 라운드를 보고 언제 매겼는지만 적는다.
+ */
 function tierFootnote(account: PubgAccountSummary): string | null {
   const source = account.nexusTierSource;
   if (!source || source === "NONE") return null;
-  const parts = [TIER_SOURCE_LABEL[source] ?? source];
-  if (source === "AUTO") {
-    if (account.balanceSampleSize != null) {
-      parts.push(`${account.balanceSampleSize}라운드 기준`);
-    }
-    if (account.balanceComputedAt) {
-      const date = new Date(account.balanceComputedAt);
-      parts.push(`${date.getMonth() + 1}/${date.getDate()} 산정`);
-    }
-    if (account.balanceVersion != null) {
-      parts.push(`v${account.balanceVersion}`);
-    }
+  if (source !== "AUTO") return TIER_SOURCE_LABEL[source] ?? null;
+  const parts: string[] = [];
+  if (account.balanceSampleSize != null) {
+    parts.push(`내전 ${account.balanceSampleSize}라운드 기준`);
   }
-  return parts.join(" · ");
+  if (account.balanceComputedAt) {
+    const date = new Date(account.balanceComputedAt);
+    parts.push(`${date.getMonth() + 1}/${date.getDate()} 산정`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /**

@@ -335,16 +335,15 @@ export function PubgAccountsManager() {
                       {account.isPrimary ? " · 대표 계정" : ""}
                     </p>
                     <p className="mt-1 text-xs font-semibold text-accent-primary">
-                      {account.nexusScore == null
+                      {/* 편성 점수는 운영자만 본다 — 본인 화면에도 등급까지만 */}
+                      {account.nexusTier == null
                         ? "평가 전"
-                        : `${pubgTierLabel(account.nexusTier)} · ${account.nexusScore}점${
-                            account.nexusTierSource === "AUTO"
-                              ? " (자동 산정)"
-                              : account.nexusTierSource === "SELF"
-                                ? " (본인 신고)"
-                                : account.nexusTierSource === "ADMIN"
-                                  ? " (운영자 확인)"
-                                  : ""
+                        : `${pubgTierLabel(account.nexusTier)}${
+                            account.nexusTierSource === "SELF"
+                              ? " (본인 신고)"
+                              : account.nexusTierSource === "ADMIN"
+                                ? " (운영자 확인)"
+                                : ""
                           }`}
                     </p>
                     {/* 자동 산정과 2단계 이상 벌어진 신고는 운영자 확인을 기다린다 */}
