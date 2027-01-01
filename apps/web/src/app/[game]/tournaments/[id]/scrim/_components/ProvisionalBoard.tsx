@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   calculateProvisionalPoints,
+  KILL_MATCH_DRAFT_DAMAGE_MAX,
   type KillMatchDraft,
   type KillMatchDraftState,
   type PubgPointRule,
@@ -186,6 +187,7 @@ export function ProvisionalBoard({
     ...member,
     kills: draft.players[member.userId]?.kills ?? 0,
     died: draft.players[member.userId]?.died ?? false,
+    damage: draft.players[member.userId]?.damage ?? 0,
     by: draft.players[member.userId]?.by ?? null,
     touched: !!draft.players[member.userId],
   }));
@@ -247,7 +249,7 @@ export function ProvisionalBoard({
 
   const setPlayer = (
     userId: string,
-    next: { kills?: number; died?: boolean },
+    next: { kills?: number; died?: boolean; damage?: number },
   ) => {
     if (!team) return;
     const current = draft.players[userId] ?? { kills: 0, died: false };
@@ -269,6 +271,11 @@ export function ProvisionalBoard({
       send(`d:${team.id}:${userId}`, {
         playerUserId: userId,
         died: merged.died,
+      });
+    if (next.damage !== undefined)
+      send(`g:${team.id}:${userId}`, {
+        playerUserId: userId,
+        damage: merged.damage ?? 0,
       });
   };
 
@@ -385,6 +392,8 @@ export function ProvisionalBoard({
   if (!team) return null;
 
   const penaltyOf = (userId: string) => pointRule.deathPointsByUser?.[userId];
+  // 킬딜내기 방에서만 딜 칸을 둔다
+  const withDamage = !!pointRule.damagePerPoint;
   const pill =
     "flex h-9 items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-bold transition-colors";
   const pillOff = "border-white/15 bg-bg-tertiary text-text-secondary";
@@ -453,7 +462,7 @@ export function ProvisionalBoard({
             치킨
           </button>
 
-          {/* 한 줄에 한 명 — 이름, 킬, 죽음만 */}
+          {/* 한 줄에 한 명 — 이름, 킬, (킬딜내기면 딜), 죽음 */}
           <ul className="mt-3 divide-y divide-white/5">
             {rows.map((row) => {
               const penalty = penaltyOf(row.userId);
@@ -509,6 +518,30 @@ export function ProvisionalBoard({
                         +
                       </button>
                     </div>
+                    {withDamage && (
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={KILL_MATCH_DRAFT_DAMAGE_MAX}
+                        placeholder="딜"
+                        aria-label={`${row.name} 딜`}
+                        value={row.damage ? String(row.damage) : ""}
+                        onChange={(event) => {
+                          // 숫자만 받고 상한을 넘기지 않는다. 비우면 0
+                          const n = Math.floor(Number(event.target.value));
+                          setPlayer(row.userId, {
+                            damage: Number.isFinite(n)
+                              ? Math.max(
+                                  0,
+                                  Math.min(KILL_MATCH_DRAFT_DAMAGE_MAX, n),
+                                )
+                              : 0,
+                          });
+                        }}
+                        className="h-9 w-16 rounded-lg border border-white/15 bg-bg-tertiary px-1 text-center text-sm font-bold tabular-nums text-text-primary placeholder:font-normal placeholder:text-text-tertiary"
+                      />
+                    )}
                     <button
                       type="button"
                       aria-pressed={row.died}
@@ -533,6 +566,7 @@ export function ProvisionalBoard({
                 {signed(total.points)}
               </b>
               {total.kills}킬 · {total.deaths}사망
+              {withDamage && ` · 딜 +${total.damagePoints}`}
             </p>
             {editing && (
               <button

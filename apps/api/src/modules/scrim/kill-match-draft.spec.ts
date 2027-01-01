@@ -197,6 +197,8 @@ describe("킬내기 같이 적는 수기 판", () => {
         playerName: "Haru",
         kills: 3,
         died: false,
+        // 킬딜내기가 꺼진 방이라 딜은 0
+        damage: 0,
       },
       {
         teamId: "t1",
@@ -205,6 +207,7 @@ describe("킬내기 같이 적는 수기 판", () => {
         playerName: "두빈",
         kills: 5,
         died: true,
+        damage: 0,
       },
     ]);
     expect(done).toMatchObject({

@@ -175,6 +175,8 @@ export function calculateDetailedMatchPoints(input: {
 export interface KillMatchDraftPlayer {
   kills: number;
   died: boolean;
+  /** 이 판 딜량 — 킬딜내기 방에서만 적는다. 안 적었으면 없다(0으로 본다) */
+  damage?: number;
   /** 이 줄을 마지막으로 고친 사람 닉네임 */
   by?: string | null;
 }
@@ -195,6 +197,9 @@ export interface KillMatchDraft {
   updatedBy: string | null;
 }
 
+/** 수기로 적는 딜량 한 칸의 상한 */
+export const KILL_MATCH_DRAFT_DAMAGE_MAX = 9999;
+
 /** 수기 입력 화면이 처음 받아 가는 상태 */
 export interface KillMatchDraftState {
   /** 팀 ID → 작성 중인 판. 팀원은 자기 팀만, 방장은 모든 팀 */
@@ -208,19 +213,38 @@ export interface KillMatchDraftState {
  *
  * 누가 죽었는지 알기 때문에 사람별 감점은 그대로 반영한다. 다만 맵(사녹 치킨)과
  * 탑텐 면제는 PUBG 기록이 와야 알 수 있어 기본 치킨 점수·감점 그대로 계산한다.
+ * 킬딜내기 방은 적어 넣은 딜을 PUBG 기록과 같은 식(선수별 버림)으로 더한다.
  */
 export function calculateProvisionalPoints(
   placement: number,
-  players: { userId?: string | null; kills: number; died: boolean }[],
+  players: {
+    userId?: string | null;
+    kills: number;
+    died: boolean;
+    damage?: number;
+  }[],
   rule: PubgPointRule,
-): { kills: number; deaths: number; deathPoints: number; points: number } {
+): {
+  kills: number;
+  deaths: number;
+  deathPoints: number;
+  /** 적어 넣은 딜 합계 */
+  damage: number;
+  /** 딜로 얻은 점수(킬딜내기가 꺼진 방은 0) */
+  damagePoints: number;
+  points: number;
+} {
   const placementPoint =
     placement >= 1 ? (rule.placementPoints[placement - 1] ?? 0) : 0;
   let kills = 0;
   let deaths = 0;
   let deathPoints = 0;
+  let damage = 0;
+  let damagePoints = 0;
   for (const player of players) {
     kills += player.kills;
+    damage += player.damage ?? 0;
+    damagePoints += damagePointsOf(player.damage ?? 0, rule);
     if (!player.died) continue;
     deaths += 1;
     deathPoints +=
@@ -232,7 +256,10 @@ export function calculateProvisionalPoints(
     kills,
     deaths,
     deathPoints,
-    points: placementPoint + kills * rule.killPoints + deathPoints,
+    damage,
+    damagePoints,
+    points:
+      placementPoint + kills * rule.killPoints + deathPoints + damagePoints,
   };
 }
 

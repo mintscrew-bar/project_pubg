@@ -326,6 +326,7 @@ export {
   needsDetailedPoints,
   damagePointsOf,
   KILL_MATCH_DAMAGE_PER_POINT,
+  KILL_MATCH_DRAFT_DAMAGE_MAX,
   killMatchIsCoop,
   findCoopTargetReach,
   killMatchScoreDefaults,

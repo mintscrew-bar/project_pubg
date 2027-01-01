@@ -8,6 +8,7 @@ import {
 import {
   DEFAULT_PUBG_POINT_RULE,
   calculateProvisionalPoints,
+  KILL_MATCH_DRAFT_DAMAGE_MAX,
   isValidPointRule,
   type KillMatchDraft,
   type KillMatchDraftPlayer,
@@ -129,6 +130,15 @@ export class KillMatchDraftService {
         players[id] = {
           kills: Math.max(0, Math.min(99, Number(row.kills) || 0)),
           died: !!row.died,
+          // 딜은 적은 사람만 있다 — 없는 줄은 비워 둔다
+          ...(Number(row.damage) > 0
+            ? {
+                damage: Math.min(
+                  KILL_MATCH_DRAFT_DAMAGE_MAX,
+                  Math.floor(Number(row.damage)),
+                ),
+              }
+            : {}),
           by: typeof row.by === "string" ? row.by : null,
         };
       } catch {
@@ -204,9 +214,9 @@ export class KillMatchDraftService {
       if (!team.members.some((m) => m.userId === dto.playerUserId)) {
         throw new BadRequestException("이 팀 팀원이 아닙니다.");
       }
-      // 보내지 않은 쪽(킬만 또는 사망만)은 지금 값을 지킨다
+      // 보내지 않은 쪽(킬·사망·딜 가운데 안 보낸 것)은 지금 값을 지킨다
       const field = `p:${dto.playerUserId}`;
-      let current: { kills?: number; died?: boolean } = {};
+      let current: { kills?: number; died?: boolean; damage?: number } = {};
       try {
         current = JSON.parse((await this.redis.hget(key, field)) ?? "{}");
       } catch {
@@ -218,6 +228,7 @@ export class KillMatchDraftService {
         JSON.stringify({
           kills: dto.kills ?? current.kills ?? 0,
           died: dto.died ?? current.died ?? false,
+          damage: dto.damage ?? current.damage ?? 0,
           by,
         }),
       );
@@ -256,7 +267,7 @@ export class KillMatchDraftService {
       include: {
         results: { select: { teamId: true, placement: true, kills: true } },
         playerResults: {
-          select: { userId: true, kills: true, died: true },
+          select: { userId: true, kills: true, died: true, damage: true },
         },
       },
     });
@@ -280,7 +291,12 @@ export class KillMatchDraftService {
         await this.redis.hset(
           key,
           `p:${row.userId}`,
-          JSON.stringify({ kills: row.kills, died: row.died, by: null }),
+          JSON.stringify({
+            kills: row.kills,
+            died: row.died,
+            damage: Math.round(row.damage),
+            by: null,
+          }),
         );
       }
     } else if (team.members[0]) {
@@ -325,6 +341,10 @@ export class KillMatchDraftService {
         username: member.user?.username ?? "",
         kills: draft.players[member.userId]?.kills ?? 0,
         died: draft.players[member.userId]?.died ?? false,
+        // 킬딜내기가 꺼진 방은 딜을 받지 않는다(남아 있던 값이 있어도 버린다)
+        damage: rule.damagePerPoint
+          ? (draft.players[member.userId]?.damage ?? 0)
+          : 0,
       }));
       const total = calculateProvisionalPoints(placement, rows, rule);
       // 팀원 기록 장에서 PUBG 기록과 같은 사람으로 합쳐지게 대표 계정 ID 를 쓴다
@@ -342,6 +362,7 @@ export class KillMatchDraftService {
         placement,
         kills: total.kills,
         deaths: total.deaths,
+        damage: total.damage,
         points: total.points,
         // finishedAt 은 비워 둔다 — 목표 선착·동점 판정에서 빠지게
       };
@@ -352,6 +373,7 @@ export class KillMatchDraftService {
         playerName: accountOf.get(row.userId)?.playerName ?? row.username,
         kills: row.kills,
         died: row.died,
+        damage: row.damage,
       }));
 
       const roundNumber = await this.prisma.$transaction(async (tx) => {

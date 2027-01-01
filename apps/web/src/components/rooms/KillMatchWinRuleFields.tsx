@@ -282,7 +282,7 @@ export function KillMatchWinRuleFields({
         </div>
         <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
           {scores.damagePoints
-            ? `딜 ${KILL_MATCH_DAMAGE_PER_POINT}당 1점을 더합니다. 사람마다 판마다 셈하고 나머지는 버립니다(312딜 → 3점). 수기로 적은 판은 PUBG 기록이 들어온 뒤에 딜 점수가 붙습니다.`
+            ? `딜 ${KILL_MATCH_DAMAGE_PER_POINT}당 1점을 더합니다. 사람마다 판마다 셈하고 나머지는 버립니다(312딜 → 3점).`
             : "딜은 점수에 들어가지 않습니다."}
         </p>
       </div>

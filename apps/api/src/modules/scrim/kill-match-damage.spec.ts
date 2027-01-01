@@ -1,5 +1,6 @@
 import {
   calculateDetailedMatchPoints,
+  calculateProvisionalPoints,
   damagePointsOf,
   isValidPointRule,
   killMatchPointRule,
@@ -101,5 +102,21 @@ describe("킬딜내기 점수", () => {
     expect(team.players[0].points).toBe(2 + 2);
     const [plain] = buildTeamPlayers([row(150), row(150)], [], off);
     expect(plain.players[0].points).toBe(2);
+  });
+
+  it("수기로 적은 딜도 같은 식으로 더한다", () => {
+    const players = [
+      { kills: 2, died: true, damage: 312 },
+      { kills: 0, died: false, damage: 99 },
+      // 딜을 안 적은 사람은 0점
+      { kills: 1, died: false },
+    ];
+    const total = calculateProvisionalPoints(0, players, on);
+    expect(total.damage).toBe(411);
+    expect(total.damagePoints).toBe(3);
+    // 킬 3 + 사망 −3 + 딜 3
+    expect(total.points).toBe(3);
+    // 킬딜내기가 꺼진 방은 딜을 적어도 점수가 안 붙는다
+    expect(calculateProvisionalPoints(0, players, off).points).toBe(0);
   });
 });

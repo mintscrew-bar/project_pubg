@@ -1893,6 +1893,7 @@ export const scrimApi = {
       playerUserId?: string;
       kills?: number;
       died?: boolean;
+      damage?: number;
     },
   ) => {
     const response = await apiClient.patch(

@@ -48,6 +48,13 @@ export class ProvisionalDraftPatchDto {
   @IsOptional()
   @IsBoolean()
   died?: boolean;
+
+  /** 이 판 딜량 — 킬딜내기 방에서만 쓴다 */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(9999)
+  damage?: number;
 }
 
 /** 올리기·비우기 — 어느 팀 판인지만 받는다 */
