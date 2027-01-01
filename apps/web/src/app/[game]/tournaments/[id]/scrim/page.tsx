@@ -850,7 +850,8 @@ export default function ScrimPage() {
             onRemoveProvisional={
               scrim.status === "IN_PROGRESS"
                 ? (teamId, roundNumber) => {
-                    if (!isHost && teamId !== myTeamId) {
+                    // 수기 입력과 같은 기준 — 스쿼드에 든 사람은 자기 팀만, 관전하는 방장은 모든 팀
+                    if (!(isHost && !myTeamId) && teamId !== myTeamId) {
                       addToast(
                         "자기 팀 수기 결과만 고칠 수 있습니다.",
                         "error",
@@ -861,6 +862,9 @@ export default function ScrimPage() {
                     setProvisionalEdit({ roundNumber, nonce: Date.now() });
                   }
                 : undefined
+            }
+            canEditProvisional={(teamId) =>
+              (isHost && !myTeamId) || (!!teamId && teamId === myTeamId)
             }
             editingRound={editingRound}
             onEditRound={setEditingRound}

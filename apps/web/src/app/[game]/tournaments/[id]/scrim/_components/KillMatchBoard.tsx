@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import {
   needsDetailedPoints,
   type PubgPointRule,
@@ -244,6 +244,7 @@ export function KillMatchBoard({
   onEditRound,
   renderEditor,
   onRemoveProvisional,
+  canEditProvisional,
 }: {
   scrim: KillMatchScrim;
   teams: KillMatchRoomTeam[];
@@ -254,6 +255,8 @@ export function KillMatchBoard({
   canEdit: boolean;
   /** 수기 결과 지우기 — 그 팀 팀원이나 방장만 넘긴다(팀 id 로 판단) */
   onRemoveProvisional?: (teamId: string | null, roundNumber: number) => void;
+  /** 이 팀의 수기 판을 내가 고칠 수 있는지 — 없으면 모두 고칠 수 있는 것으로 본다 */
+  canEditProvisional?: (teamId: string | null) => boolean;
   editingRound: number | null;
   onEditRound: (roundNumber: number | null) => void;
   /** 고치는 중인 매치의 입력창 (page.tsx 의 RoundResultForm) */
@@ -412,6 +415,7 @@ export function KillMatchBoard({
             onEditRound={onEditRound}
             renderEditor={renderEditor}
             onRemoveProvisional={onRemoveProvisional}
+            canEditProvisional={canEditProvisional}
           />
         )}
         {tab === 2 && (
@@ -1077,6 +1081,7 @@ function MatchesSlide({
   onEditRound,
   renderEditor,
   onRemoveProvisional,
+  canEditProvisional,
 }: {
   scrim: KillMatchScrim;
   views: TeamView[];
@@ -1085,9 +1090,13 @@ function MatchesSlide({
   onEditRound: (roundNumber: number | null) => void;
   renderEditor: (roundNumber: number) => ReactNode;
   onRemoveProvisional?: (teamId: string | null, roundNumber: number) => void;
+  /** 이 팀의 수기 판을 내가 고칠 수 있는지 — 없으면 모두 고칠 수 있는 것으로 본다 */
+  canEditProvisional?: (teamId: string | null) => boolean;
 }) {
   const startMs = scrim.startsAt ? Date.parse(scrim.startsAt) : null;
   const rows = Math.max(0, ...views.map((view) => view.matches.length));
+  // 마우스를 올린 판(팀·라운드) — 한 판이 네 칸이라 상태로 묶어 같이 밝힌다
+  const [hovered, setHovered] = useState<string | null>(null);
   // 팀 색 바탕 — 머리줄은 진하게, 칸은 옅게, 합계는 그 사이
   const tint = (view: TeamView, percent: number) => ({
     background: `color-mix(in srgb, ${view.color} ${percent}%, rgb(var(--color-bg-secondary)))`,
@@ -1101,12 +1110,21 @@ function MatchesSlide({
   const editable = (match: TeamView["matches"][number]) =>
     canEdit && !match.provisional && !(detailedRule && match.auto);
   // 고칠 수 있는 줄이 하나라도 있을 때만 「줄을 누르면 결과 수정」을 적는다
-  const anyEditable = views.some((view) => view.matches.some(editable));
+  // 수기 판은 내 팀 것(관전하는 방장은 모든 팀)만 고칠 수 있다
+  const anyEditable = views.some((view) =>
+    view.matches.some(
+      (match) =>
+        editable(match) ||
+        (match.provisional &&
+          !!onRemoveProvisional &&
+          (canEditProvisional?.(view.teamId) ?? true)),
+    ),
+  );
 
   return (
     <Slide
       title="매치 기록"
-      note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치 · 수기 = PUBG 기록이 오면 바뀜${anyEditable ? " · 줄을 누르면 결과 수정" : ""}`}
+      note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치 · 수기 = PUBG 기록이 오면 바뀜${anyEditable ? " · 판에 마우스를 올리고 누르면 수정" : ""}`}
       className="h-[max(30rem,calc(100dvh-17rem))]"
     >
       {
@@ -1208,7 +1226,8 @@ function MatchesSlide({
                       : tint(view, 9);
                     // 수기 결과는 위 입력창에서 고친다 — 누르면 그 판이 채워진 채로 열린다(지우기도 거기서)
                     const click = provisional
-                      ? onRemoveProvisional
+                      ? onRemoveProvisional &&
+                        (canEditProvisional?.(view.teamId) ?? true)
                         ? {
                             onClick: () =>
                               onRemoveProvisional(view.teamId, roundNumber),
@@ -1230,10 +1249,26 @@ function MatchesSlide({
                             }
                           : {};
                     // 눌러서 뭔가 되는 칸만 손가락 커서
-                    const base = `${cell} ${"onClick" in click ? "cursor-pointer" : ""} ${
+                    const clickable = "onClick" in click;
+                    // 고칠 수 있는 판에 마우스를 올리면 그 판 네 칸이 같이 밝아지고
+                    // 첫 칸이 「수정」으로 바뀐다 — 어디를 눌러야 하는지 안 보인다는 지적(2027-01-01)
+                    const hoverKey = `${view.key}:${roundNumber}`;
+                    const hot = clickable && hovered === hoverKey;
+                    const hover = clickable
+                      ? {
+                          onMouseEnter: () => setHovered(hoverKey),
+                          onMouseLeave: () =>
+                            setHovered((now) =>
+                              now === hoverKey ? null : now,
+                            ),
+                        }
+                      : {};
+                    const base = `${cell} ${clickable ? "cursor-pointer" : ""} ${
                       editing
                         ? "outline outline-1 -outline-offset-1 outline-accent-primary"
-                        : ""
+                        : hot
+                          ? "shadow-[inset_0_0_0_999px_rgba(255,255,255,0.08)]"
+                          : ""
                     }`;
                     return [
                       <td
@@ -1241,8 +1276,14 @@ function MatchesSlide({
                         className={`${base} text-text-secondary`}
                         style={style}
                         {...click}
+                        {...hover}
                       >
-                        {provisional ? (
+                        {hot ? (
+                          <span className="inline-flex items-center gap-1 rounded-sm bg-accent-primary px-1 py-px text-[10px] font-black text-accent-on">
+                            <Pencil className="h-2.5 w-2.5" aria-hidden />
+                            수정
+                          </span>
+                        ) : provisional ? (
                           <span
                             className="rounded-sm bg-white/10 px-1 py-px text-[10px] font-bold text-text-secondary"
                             title="팀이 직접 적은 결과 — PUBG 기록이 들어오면 바뀝니다"
@@ -1260,6 +1301,7 @@ function MatchesSlide({
                         className={`${base} ${chicken ? "font-black text-accent-primary" : "text-text-secondary"}`}
                         style={style}
                         {...click}
+                        {...hover}
                       >
                         {/* 폰 칸에는 배지가 안 들어간다 — 노란 칸과 굵은 글자로 치킨을 알린다 */}
                         {chicken && (
@@ -1275,6 +1317,7 @@ function MatchesSlide({
                         className={`${base} text-text-primary`}
                         style={style}
                         {...click}
+                        {...hover}
                       >
                         {result.kills}
                         <span className="sm:mx-1">/</span>
@@ -1285,6 +1328,7 @@ function MatchesSlide({
                         className={`${base} font-extrabold ${result.points < 0 ? "text-accent-danger" : "text-text-primary"}`}
                         style={style}
                         {...click}
+                        {...hover}
                       >
                         {signed(result.points)}
                       </td>,
