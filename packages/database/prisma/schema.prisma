@@ -610,6 +610,8 @@ model Room {
   bidTimeLimit             Int?                  @default(30)
   pickTimeLimit            Int?                  @default(60)
   captainSelection         TeamCaptainSelection? @default(RANDOM)
+  // 드래프트 지명 방식 — TIER 는 등급이 비슷한 사람끼리 팀 수만큼 묶어 묶음마다 한 명씩 고른다
+  draftStyle               DraftStyle            @default(SNAKE)
   bracketFormat            BracketType?          @default(SINGLE_ELIMINATION)
   // 다전제 프리셋 키 (@nexus/types의 SeriesPreset). NULL/ALL_BO1 = 전 경기 단판.
   // 룸 사이즈(팀 수)마다 고를 수 있는 프리셋이 달라 대진 생성 시 라운드별 bestOf로 해석된다.
@@ -1935,6 +1937,11 @@ enum TeamMode {
   AUCTION
   AUTO_BALANCE
   MANUAL_TEAM
+}
+
+enum DraftStyle {
+  SNAKE
+  TIER
 }
 
 enum TeamCaptainSelection {

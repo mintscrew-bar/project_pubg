@@ -47,6 +47,42 @@ export interface SnakeDraftState {
   isReversing: boolean;
   availablePlayers: string[]; // User IDs not yet picked
   timerEnd: number;
+  /**
+   * 티어 드래프트에서만 있다 — 묶음별 선수 id (점수 높은 묶음부터).
+   *
+   * 한 묶음은 팀 수만큼이고 `pickOrder` 도 묶음마다 팀 수만큼 이어진다.
+   * 묶음의 마지막 차례 팀장은 고르지 않고 남은 한 명을 자동으로 받는다.
+   * 제한 시간이 없어 `timerEnd` 는 0 이다.
+   */
+  tierGroups?: string[][];
+}
+
+/** 점수순으로 줄 세운 선수를 팀 수만큼씩 묶는다 (티어 드래프트) */
+export function splitTierGroups(
+  sortedPlayerIds: string[],
+  numTeams: number,
+): string[][] {
+  const groups: string[][] = [];
+  for (let i = 0; i < sortedPlayerIds.length; i += numTeams) {
+    groups.push(sortedPlayerIds.slice(i, i + numTeams));
+  }
+  return groups;
+}
+
+/**
+ * 티어 드래프트 지명 순서 — 묶음마다 시작을 한 칸씩 민다.
+ * 4팀이면 1234 → 2341 → 3412. 각 묶음의 마지막 칸은 자동 배정이다.
+ */
+export function tierDraftPickOrder(
+  drawnOrder: string[],
+  groupCount: number,
+): string[] {
+  const n = drawnOrder.length;
+  const order: string[] = [];
+  for (let g = 0; g < groupCount; g++) {
+    for (let i = 0; i < n; i++) order.push(drawnOrder[(g + i) % n]);
+  }
+  return order;
 }
 
 /**
@@ -194,10 +230,13 @@ export class SnakeDraftService implements OnModuleInit {
           saved,
           picks.map((p: { userId: string }) => p.userId),
         );
-        state.timerEnd = Math.max(
-          state.timerEnd,
-          Date.now() + RESTORE_MIN_REMAINING_MS,
-        );
+        // 티어 드래프트는 제한 시간이 없어 마감을 다시 잡지 않는다
+        if (!state.tierGroups) {
+          state.timerEnd = Math.max(
+            state.timerEnd,
+            Date.now() + RESTORE_MIN_REMAINING_MS,
+          );
+        }
         this.draftStates.set(roomId, state);
         this.persistState(state);
         restored++;
@@ -508,15 +547,33 @@ export class SnakeDraftService implements OnModuleInit {
       );
     }
 
-    const pickOrder = this.generatePickOrder(
-      drawnOrder,
-      numTeams,
-      teamSizeForRoom({
-        gameTitle: room.gameTitle,
-        pubgGameMode: room.pubgGameMode,
-        maxParticipants: room.maxParticipants,
-      }),
-    );
+    // 티어 드래프트 — 남은 선수를 점수순으로 줄 세워 팀 수만큼씩 묶는다.
+    // 점수 없는 사람은 맨 뒤 묶음으로 간다(captainScoreOf 가 -1 을 준다).
+    const isTierDraft = room.draftStyle === "TIER";
+    const tierGroups = isTierDraft
+      ? splitTierGroups(
+          [...players]
+            .sort(
+              (a, b) =>
+                this.captainScoreOf(b, room.gameTitle) -
+                this.captainScoreOf(a, room.gameTitle),
+            )
+            .map((p) => p.userId),
+          numTeams,
+        )
+      : undefined;
+
+    const pickOrder = tierGroups
+      ? tierDraftPickOrder(drawnOrder, tierGroups.length)
+      : this.generatePickOrder(
+          drawnOrder,
+          numTeams,
+          teamSizeForRoom({
+            gameTitle: room.gameTitle,
+            pubgGameMode: room.pubgGameMode,
+            maxParticipants: room.maxParticipants,
+          }),
+        );
 
     const draftState: SnakeDraftState = {
       roomId,
@@ -527,7 +584,9 @@ export class SnakeDraftService implements OnModuleInit {
       pickOrder,
       isReversing: false,
       availablePlayers: players.map((p: (typeof players)[number]) => p.userId),
-      timerEnd: Date.now() + (room.pickTimeLimit || 60) * 1000,
+      // 티어 드래프트는 제한 시간이 없다
+      timerEnd: tierGroups ? 0 : Date.now() + (room.pickTimeLimit || 60) * 1000,
+      ...(tierGroups ? { tierGroups } : {}),
     };
 
     this.draftStates.set(roomId, draftState);
@@ -902,7 +961,7 @@ export class SnakeDraftService implements OnModuleInit {
 
     // Timer expiration check — 2초 grace period로 네트워크 지연 허용
     const TIMER_GRACE_MS = 2000;
-    if (Date.now() > state.timerEnd + TIMER_GRACE_MS) {
+    if (!state.tierGroups && Date.now() > state.timerEnd + TIMER_GRACE_MS) {
       throw new BadRequestException("Pick time has expired");
     }
 
@@ -912,6 +971,17 @@ export class SnakeDraftService implements OnModuleInit {
 
     if (!state.availablePlayers.includes(targetPlayerId)) {
       throw new BadRequestException("Player not available");
+    }
+
+    // 티어 드래프트는 지금 묶음 안에서만 고를 수 있다
+    if (state.tierGroups) {
+      const group =
+        state.tierGroups[Math.floor(state.currentTeamIndex / state.numTeams)];
+      if (!group?.includes(targetPlayerId)) {
+        throw new BadRequestException(
+          "지금 묶음에 있는 선수만 고를 수 있어요.",
+        );
+      }
     }
 
     return this.executePick(state, roomId, team.id, targetPlayerId);
@@ -987,7 +1057,9 @@ export class SnakeDraftService implements OnModuleInit {
       (id) => id !== targetPlayerId,
     );
     state.currentTeamIndex++;
-    state.timerEnd = Date.now() + (roomSettings?.pickTimeLimit ?? 60) * 1000;
+    state.timerEnd = state.tierGroups
+      ? 0
+      : Date.now() + (roomSettings?.pickTimeLimit ?? 60) * 1000;
 
     if (state.currentTeamIndex % state.numTeams === 0) {
       state.currentRound++;
@@ -997,6 +1069,21 @@ export class SnakeDraftService implements OnModuleInit {
     }
 
     this.persistState(state);
+
+    // 티어 드래프트 — 묶음의 마지막 차례는 고르지 않는다. 남은 한 명을 바로 넣는다.
+    if (
+      state.tierGroups &&
+      state.currentTeamIndex % state.numTeams === state.numTeams - 1
+    ) {
+      const group =
+        state.tierGroups[Math.floor(state.currentTeamIndex / state.numTeams)] ??
+        [];
+      const left = group.filter((id) => state.availablePlayers.includes(id));
+      const lastTeamId = state.pickOrder[state.currentTeamIndex];
+      if (left.length === 1 && lastTeamId) {
+        return this.executePick(state, roomId, lastTeamId, left[0]);
+      }
+    }
     return state;
   }
 
@@ -1092,8 +1179,9 @@ export class SnakeDraftService implements OnModuleInit {
       pickOrder: state.pickOrder,
       currentPickIndex: state.currentTeamIndex,
       currentTeamId: state.pickOrder[state.currentTeamIndex] ?? null,
-      timerEnd: state.timerEnd,
+      timerEnd: state.tierGroups ? 0 : state.timerEnd,
       status: "IN_PROGRESS",
+      ...(state.tierGroups ? { tierGroups: state.tierGroups } : {}),
     };
   }
 

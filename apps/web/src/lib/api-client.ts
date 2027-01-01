@@ -1061,6 +1061,8 @@ export const roomApi = {
     bidTimeLimit?: number;
     pickTimeLimit?: number;
     captainSelection?: "RANDOM" | "TIER" | "MANUAL" | "VOLUNTEER";
+    /** 드래프트 지명 방식 — 스네이크 / 티어 드래프트 */
+    draftStyle?: "SNAKE" | "TIER";
     bracketFormat?: string;
     // 다전제 프리셋 (@nexus/types의 SeriesPreset 키)
     seriesPreset?: string;

@@ -254,8 +254,14 @@ export default function SnakeDraftPage() {
         <div className="mb-5 flex flex-col gap-4 animate-fade-in sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="mb-1 flex items-center gap-2 text-2xl font-bold text-text-primary md:text-3xl">
-              스네이크 드래프트
-              <TeamModeHelp mode="SNAKE_DRAFT" />
+              {draftState?.tierGroups ? (
+                "티어 드래프트"
+              ) : (
+                <>
+                  스네이크 드래프트
+                  <TeamModeHelp mode="SNAKE_DRAFT" />
+                </>
+              )}
             </h1>
             <p className="text-sm text-text-secondary">
               차례가 되면 영입할 플레이어를 선택하세요.

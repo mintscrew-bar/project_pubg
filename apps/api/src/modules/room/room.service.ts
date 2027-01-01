@@ -16,6 +16,7 @@ import {
   RoomStatus,
   TeamMode,
   TeamCaptainSelection,
+  DraftStyle,
   BracketType,
   MatchStatus,
   Role,
@@ -110,6 +111,7 @@ export interface CreateRoomDto {
   // Snake Draft Settings
   pickTimeLimit?: number;
   captainSelection?: TeamCaptainSelection;
+  draftStyle?: DraftStyle;
 
   // Tournament bracket format
   bracketFormat?: BracketType;
@@ -1268,6 +1270,7 @@ export class RoomService {
             bidTimeLimit: dto.bidTimeLimit,
             pickTimeLimit: dto.pickTimeLimit,
             captainSelection: dto.captainSelection,
+            ...(dto.draftStyle && { draftStyle: dto.draftStyle }),
             ...(dto.bracketFormat && { bracketFormat: dto.bracketFormat }),
             // 팀 수에 맞지 않는 프리셋은 단판으로 떨어뜨린다.
             seriesPreset: normalizeSeriesPreset(
@@ -2834,6 +2837,7 @@ export class RoomService {
       data.pickTimeLimit = updates.pickTimeLimit;
     if (updates.captainSelection !== undefined)
       data.captainSelection = updates.captainSelection;
+    if (updates.draftStyle !== undefined) data.draftStyle = updates.draftStyle;
 
     // Bracket format
     if (updates.bracketFormat !== undefined)

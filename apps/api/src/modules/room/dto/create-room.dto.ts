@@ -14,6 +14,7 @@ import { Transform } from "class-transformer";
 import {
   TeamMode,
   TeamCaptainSelection,
+  DraftStyle,
   BracketType,
   GameTitle,
   PubgGameMode,
@@ -181,6 +182,11 @@ export class CreateRoomDto {
   @Min(5)
   @Max(120)
   pickTimeLimit?: number;
+
+  /** 드래프트 지명 방식 — 스네이크 / 티어 드래프트 */
+  @IsOptional()
+  @IsEnum(DraftStyle)
+  draftStyle?: DraftStyle;
 
   @IsOptional()
   @IsEnum(TeamCaptainSelection)

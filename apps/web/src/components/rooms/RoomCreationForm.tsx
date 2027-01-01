@@ -13,6 +13,7 @@ import {
   Unlock,
   Gavel,
   ListOrdered,
+  Layers,
   GitBranch,
   AlertTriangle,
   Server,
@@ -114,6 +115,9 @@ const buildTeamModes = (
     icon: <ArrowLeftRight className="w-5 h-5" />,
   },
 ];
+
+/** 팀 구성 카드가 가리키는 지명 방식 — 드래프트가 아닌 카드는 null */
+type DraftStyleChoice = "SNAKE" | "TIER" | null;
 
 /** 방 만들기 세 단계 — 한 화면에 할 일 하나 */
 const STEPS = ["기본", "팀 구성", "세부 설정"] as const;
@@ -310,6 +314,9 @@ export function RoomCreationForm({
 
   // 스네이크 드래프트 설정
   const [pickTimeLimit, setPickTimeLimit] = useState(60);
+  // 지명 방식 — 팀 구성 카드에서는 「티어 드래프트」가 따로 보이지만,
+  // 서버에는 스네이크 드래프트의 한 갈래(draftStyle)로 보낸다
+  const [draftStyle, setDraftStyle] = useState<"SNAKE" | "TIER">("SNAKE");
   const [captainSelection, setCaptainSelection] = useState<
     "RANDOM" | "TIER" | "MANUAL" | "VOLUNTEER"
   >("RANDOM");
@@ -542,6 +549,7 @@ export function RoomCreationForm({
       bidTimeLimit,
       // Snake draft settings
       pickTimeLimit,
+      ...(finalTeamMode === "SNAKE_DRAFT" ? { draftStyle } : {}),
       captainSelection:
         finalTeamMode === "AUCTION"
           ? auctionCaptainSelection
@@ -594,7 +602,10 @@ export function RoomCreationForm({
     : "Discord 서버 없음";
 
   const usesDoubleElim = !!selectedPlayerOption?.supportsDE && useDoubleElim;
-  const modeLabel = TEAM_MODES.find((m) => m.value === teamMode)?.label;
+  const modeLabel =
+    teamMode === "SNAKE_DRAFT" && draftStyle === "TIER"
+      ? "티어 드래프트"
+      : TEAM_MODES.find((m) => m.value === teamMode)?.label;
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col">
@@ -823,45 +834,69 @@ export function RoomCreationForm({
                           mode.value === "SNAKE_DRAFT")
                       )
                     : game.teamModes.includes(mode.value),
-                ).map((mode) => {
-                  const selected = teamMode === mode.value;
-                  return (
-                    <div
-                      key={mode.value}
-                      className={cn(
-                        pickClass(selected),
-                        "flex items-start gap-1 p-1.5",
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setTeamMode(mode.value)}
-                        aria-pressed={selected}
-                        className="flex min-w-0 flex-1 items-start gap-3 rounded-md p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
+                )
+                  // 배그 방에서는 스네이크 옆에 「티어 드래프트」 카드를 하나 더 둔다
+                  .flatMap((mode) =>
+                    mode.value === "SNAKE_DRAFT" && gameTitle === "PUBG"
+                      ? [
+                          { ...mode, style: "SNAKE" as DraftStyleChoice },
+                          {
+                            ...mode,
+                            style: "TIER" as DraftStyleChoice,
+                            label: "티어 드래프트",
+                            description:
+                              "등급이 비슷한 사람끼리 묶고, 묶음마다 팀장이 한 명씩 지명합니다.",
+                            icon: <Layers className="w-5 h-5" />,
+                          },
+                        ]
+                      : [{ ...mode, style: null as DraftStyleChoice }],
+                  )
+                  .map((mode) => {
+                    const selected =
+                      teamMode === mode.value &&
+                      (mode.style === null || mode.style === draftStyle);
+                    return (
+                      <div
+                        key={`${mode.value}-${mode.style ?? ""}`}
+                        className={cn(
+                          pickClass(selected),
+                          "flex items-start gap-1 p-1.5",
+                        )}
                       >
-                        <span
-                          className={cn(
-                            "grid h-9 w-9 flex-none place-items-center rounded-lg",
-                            selected
-                              ? "bg-accent-primary text-accent-on"
-                              : "bg-bg-elevated text-text-secondary",
-                          )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTeamMode(mode.value);
+                            if (mode.style) setDraftStyle(mode.style);
+                          }}
+                          aria-pressed={selected}
+                          className="flex min-w-0 flex-1 items-start gap-3 rounded-md p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
                         >
-                          {mode.icon}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-bold text-text-primary">
-                            {mode.label}
+                          <span
+                            className={cn(
+                              "grid h-9 w-9 flex-none place-items-center rounded-lg",
+                              selected
+                                ? "bg-accent-primary text-accent-on"
+                                : "bg-bg-elevated text-text-secondary",
+                            )}
+                          >
+                            {mode.icon}
                           </span>
-                          <span className="mt-0.5 block break-keep text-sm leading-5 text-text-secondary">
-                            {mode.description}
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-bold text-text-primary">
+                              {mode.label}
+                            </span>
+                            <span className="mt-0.5 block break-keep text-sm leading-5 text-text-secondary">
+                              {mode.description}
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                      <TeamModeHelp mode={mode.value} />
-                    </div>
-                  );
-                })}
+                        </button>
+                        {mode.style !== "TIER" && (
+                          <TeamModeHelp mode={mode.value} />
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
               {gameTitle === "LOL" && (
                 <p className="mt-2 text-xs text-text-tertiary">
@@ -1098,8 +1133,17 @@ export function RoomCreationForm({
             {/* 스네이크 드래프트 상세 설정 */}
             {teamMode === "SNAKE_DRAFT" && (
               <div>
-                <span className={fieldLabel}>스네이크 드래프트 설정</span>
-                <div className="grid grid-cols-2 gap-3">
+                <span className={fieldLabel}>
+                  {draftStyle === "TIER"
+                    ? "티어 드래프트 설정"
+                    : "스네이크 드래프트 설정"}
+                </span>
+                <div
+                  className={cn(
+                    "grid gap-3",
+                    draftStyle === "TIER" ? "grid-cols-1" : "grid-cols-2",
+                  )}
+                >
                   <div>
                     <label
                       htmlFor="captainSelection"
@@ -1128,7 +1172,8 @@ export function RoomCreationForm({
                       <option value="VOLUNTEER">자원 모집 (30초)</option>
                     </select>
                   </div>
-                  <div>
+                  {/* 티어 드래프트는 제한 시간이 없다 */}
+                  <div className={draftStyle === "TIER" ? "hidden" : undefined}>
                     <label
                       htmlFor="pickTimeLimit"
                       className="mb-1 block text-xs text-text-secondary"
@@ -1149,8 +1194,9 @@ export function RoomCreationForm({
                   </div>
                 </div>
                 <p className="mt-2 text-xs leading-5 text-text-tertiary">
-                  픽 제한 시간은 팀장이 한 명을 지명할 수 있는 시간입니다.
-                  시간이 끝나면 그 순서는 서버가 처리합니다.
+                  {draftStyle === "TIER"
+                    ? "남은 사람을 편성 점수순으로 팀 수만큼씩 묶습니다. 묶음마다 지명 순서가 한 칸씩 밀리고, 마지막 차례 팀장은 남은 한 명을 자동으로 받습니다. 제한 시간은 없습니다."
+                    : "픽 제한 시간은 팀장이 한 명을 지명할 수 있는 시간입니다. 시간이 끝나면 그 순서는 서버가 처리합니다."}
                   {gameTitle === "PUBG" &&
                     " 점수가 없는 계정은 자동 선정 점수에서 제외됩니다."}
                 </p>

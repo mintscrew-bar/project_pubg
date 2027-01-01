@@ -42,6 +42,8 @@ interface DraftState {
   currentTeamId: string | null;
   timerEnd: number;
   status: "WAITING" | "IN_PROGRESS" | "COMPLETED";
+  /** 티어 드래프트에서만 온다 — 묶음별 선수 id */
+  tierGroups?: string[][];
 }
 
 interface SnakeDraftStoreState {

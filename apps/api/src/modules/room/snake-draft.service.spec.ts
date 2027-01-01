@@ -1,5 +1,9 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { SnakeDraftService } from "./snake-draft.service";
+import {
+  SnakeDraftService,
+  splitTierGroups,
+  tierDraftPickOrder,
+} from "./snake-draft.service";
 import { resolveLadderOrder } from "@nexus/types";
 import { PrismaService } from "../prisma/prisma.service";
 import { RoomStatus, TeamMode } from "@nexus/database";
@@ -517,5 +521,25 @@ describe("팀 인원과 픽 순서 추첨", () => {
       "PUBG",
     );
     expect(captains.map((c: any) => c.userId)).toEqual(["top", "mid"]);
+  });
+});
+
+describe("티어 드래프트 순서", () => {
+  it("점수순 선수를 팀 수만큼씩 묶는다", () => {
+    expect(splitTierGroups(["a", "b", "c", "d", "e", "f"], 2)).toEqual([
+      ["a", "b"],
+      ["c", "d"],
+      ["e", "f"],
+    ]);
+  });
+
+  it("묶음마다 시작을 한 칸씩 민다 (1234 → 2341 → 3412)", () => {
+    expect(tierDraftPickOrder(["1", "2", "3", "4"], 3).join("")).toBe(
+      "123423413412",
+    );
+  });
+
+  it("2팀이면 묶음마다 먼저 고르는 팀이 번갈아 바뀐다", () => {
+    expect(tierDraftPickOrder(["A", "B"], 3).join("")).toBe("ABBAAB");
   });
 });

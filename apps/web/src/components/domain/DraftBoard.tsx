@@ -50,6 +50,12 @@ interface DraftState {
   currentTeamId: string | null;
   timerEnd: number;
   status: "WAITING" | "IN_PROGRESS" | "COMPLETED";
+  /**
+   * 티어 드래프트에서만 온다 — 묶음별 선수 id (위 묶음부터).
+   * 한 묶음은 팀 수만큼이고, pickOrder 도 묶음마다 팀 수만큼 이어진다.
+   * 묶음의 마지막 차례는 고르지 않고 남은 한 명을 자동으로 받는다.
+   */
+  tierGroups?: string[][];
 }
 
 interface DraftBoardProps {
@@ -418,7 +424,7 @@ export function DraftBoard({
   const selected = draftState.availablePlayers.find(
     (p) => p.id === selectedPlayer,
   );
-  const canPick = isMyTurn && !disabled;
+  const canPickNow = isMyTurn && !disabled;
 
   const renderPubgTeam = (team: Team) => {
     const isMyTeam =
@@ -498,6 +504,353 @@ export function DraftBoard({
             </div>
           ))}
         </div>
+      </div>
+    );
+  };
+
+  // 남은 선수 카드 한 장 — 스네이크·티어 드래프트가 같이 쓴다
+  const renderPickCard = (
+    player: Player,
+    opts: { pickable?: boolean; team?: Team } = {},
+  ) => {
+    const canPick = canPickNow && opts.pickable !== false && !opts.team;
+    const card = pubgCards.get(player.id);
+    const loadout = cosmeticLoadouts[player.id];
+    const isSelected = selectedPlayer === player.id;
+    return (
+      <div
+        key={player.id}
+        // 안에 확정 버튼이 들어가 바깥은 버튼 태그를 쓰지 않는다(버튼 안 버튼 금지)
+        role="button"
+        tabIndex={canPick ? 0 : -1}
+        aria-pressed={isSelected}
+        aria-disabled={!canPick}
+        onClick={() => canPick && setSelectedPlayer(player.id)}
+        onKeyDown={(e) => {
+          if (canPick && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            setSelectedPlayer(player.id);
+          }
+        }}
+        className={cn(
+          "relative min-w-0 text-left transition-transform",
+          canPick ? "cursor-pointer hover:-translate-y-0.5" : "cursor-default",
+          isSelected &&
+            "outline outline-2 outline-offset-2 outline-accent-primary",
+        )}
+      >
+        <PortraitParticipantCard
+          p={{
+            userId: player.id,
+            username: player.username,
+            avatar: card?.avatar ?? null,
+            pubgAccount: {
+              playerName: player.pubgName ?? player.username,
+              nexusTier: player.nexusTier,
+            },
+            // 드래프트에는 사람별 준비가 없다 — 흑백으로 눌리지 않게 켜 둔다
+            isReady: true,
+            isHost: false,
+          }}
+          size="lg"
+          roster
+          isCurrentUserHost={false}
+          isSelf={false}
+          // 친구 추가·강퇴 버튼은 띄우지 않는다
+          isFriend
+          isSent={false}
+          addingFriend={null}
+          setHoveredPlayer={(value) =>
+            value
+              ? setHoveredPlayer({
+                  userId: value.id,
+                  rect: value.rect,
+                })
+              : setHoveredPlayer(null)
+          }
+          scheduleHoverClose={scheduleHoverClose}
+          cancelHoverClose={cancelHoverClose}
+          handleAddFriend={noop}
+          setKickTarget={noop}
+          frameCode={loadout?.CARD_FRAME}
+          avatarFrameCode={loadout?.AVATAR_FRAME}
+          nameStyleCode={loadout?.NAME_STYLE}
+          nameTint={loadout?.nameTint}
+          pubgCard={card}
+        />
+        {/* 고른 카드 — 내전 기록 자리가 선택 확정 버튼으로 바뀐다 */}
+        {isSelected && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handlePickPlayer();
+            }}
+            disabled={disabled || isPicking}
+            className="absolute inset-x-1.5 bottom-1.5 z-20 flex h-[42px] items-center justify-center gap-1 bg-accent-primary text-sm font-black text-accent-on transition-colors hover:bg-accent-primary/90 disabled:opacity-60"
+          >
+            <Check className="h-4 w-4" />
+            {isPicking ? "선택 중..." : "선택 확정"}
+          </button>
+        )}
+        {/* 이미 팀으로 간 카드 — 기록 자리 위에 팀 색 띠 */}
+        {opts.team && (
+          <span
+            className="absolute inset-x-1.5 bottom-1.5 z-20 flex h-[42px] items-center justify-center text-sm font-black text-white"
+            style={{ backgroundColor: opts.team.color ?? "#555" }}
+          >
+            {opts.team.name}
+          </span>
+        )}
+        {showPubgScore && card?.score != null && (
+          <span
+            className="absolute bottom-[52px] right-1.5 z-20 bg-black/60 px-1 font-mono text-[10px] font-semibold text-white/80"
+            title="편성 점수"
+          >
+            {card.score}점
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  // ── 티어 드래프트 ──
+  // 비슷한 등급끼리 팀 수만큼 묶어 두고, 묶음 하나에서 팀장이 차례로 한 명씩 고른다.
+  // 마지막 팀장은 남은 한 명을 자동으로 받는다. 제한 시간은 없다.
+  // 왼쪽: 지금 묶음의 카드 / 오른쪽: 모든 묶음과 누가 어디로 갔는지.
+  const renderTierBoard = () => {
+    const groups = draftState.tierGroups ?? [];
+    const teamCount = Math.max(1, draftState.teams.length);
+    const playerById = new Map<string, Player>(
+      [
+        ...draftState.availablePlayers,
+        ...draftState.teams.flatMap((team) => team.members),
+      ].map((p) => [p.id, p]),
+    );
+    const teamOfPlayer = new Map<string, Team>();
+    for (const team of draftState.teams)
+      for (const member of team.members) teamOfPlayer.set(member.id, team);
+    const finished = draftState.currentPickIndex >= totalPicks;
+    const groupIndex = Math.min(
+      groups.length - 1,
+      Math.floor(draftState.currentPickIndex / teamCount),
+    );
+    const teamNumber = (teamId: string) =>
+      draftState.teams.findIndex((t) => t.id === teamId) + 1;
+
+    // 묶음 하나의 차례 띠 — 마지막 칸은 「자동」
+    const renderOrder = (g: number, size: "lg" | "sm") => (
+      <span className="flex flex-none items-center gap-1">
+        {draftState.pickOrder
+          .slice(g * teamCount, (g + 1) * teamCount)
+          .map((teamId, i) => {
+            const index = g * teamCount + i;
+            const team = teamById.get(teamId);
+            const now = !finished && index === draftState.currentPickIndex;
+            const done = index < draftState.currentPickIndex;
+            const auto = i === teamCount - 1;
+            return (
+              <span
+                key={index}
+                className="flex flex-none flex-col items-center gap-0.5"
+              >
+                <span
+                  className={cn(
+                    "flex items-center justify-center font-black tabular-nums text-white",
+                    size === "lg" ? "h-8 w-8 text-sm" : "h-5 w-5 text-[10px]",
+                    now && "ring-2 ring-white",
+                    done && "opacity-30",
+                  )}
+                  style={{ backgroundColor: team?.color ?? "#555" }}
+                >
+                  {teamNumber(teamId)}
+                </span>
+                {size === "lg" && (
+                  <span className="text-[10px] leading-none text-text-tertiary">
+                    {auto ? "자동" : "고름"}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+      </span>
+    );
+
+    const statLine = (id: string) => {
+      const card = pubgCards.get(id);
+      const played = (card?.games ?? 0) > 0;
+      return `KDA ${played && card?.kda != null ? card.kda.toFixed(2) : "–"} · 평딜 ${
+        played && card?.averageDamage != null ? card.averageDamage : "–"
+      }`;
+    };
+    const turnColor = currentTeam?.color ?? "#888";
+    const nextGroups = groups
+      .map((ids, g) => ({ ids, g }))
+      .filter(({ g }) => !finished && g > groupIndex);
+
+    // 상자를 겹치지 않는다 — 위: 지금 차례 한 줄 / 가운데: 고를 카드 / 아래: 팀 표 한 장
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 py-2 sm:gap-10 sm:py-6">
+        {/* 지금 차례 */}
+        <div className="flex flex-col items-center gap-3 text-center">
+          <p className="text-xs font-bold tracking-[0.2em] text-text-tertiary">
+            {groupIndex + 1}묶음 · 총 {groups.length}묶음
+          </p>
+          <p className="flex items-center gap-3 text-3xl font-black text-text-primary sm:text-4xl">
+            {!finished && (
+              <span
+                className="h-3 w-3 flex-none rounded-full"
+                style={{ backgroundColor: turnColor }}
+              />
+            )}
+            {finished
+              ? "팀 구성이 끝났어요"
+              : currentTeam
+                ? `${currentTeam.name} 차례`
+                : "대기 중"}
+          </p>
+          {renderOrder(groupIndex, "lg")}
+        </div>
+
+        {/* 고를 카드 — 이 묶음에 남은 사람만 */}
+        {!finished && (
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex w-full flex-wrap justify-center gap-2 sm:gap-4">
+              {(groups[groupIndex] ?? [])
+                .filter((id) => !teamOfPlayer.has(id))
+                .map((id) => {
+                  const player = playerById.get(id);
+                  if (!player) return null;
+                  return (
+                    <div
+                      key={id}
+                      className="w-[calc(50%-0.25rem)] sm:w-[176px]"
+                    >
+                      {renderPickCard(player)}
+                    </div>
+                  );
+                })}
+            </div>
+            <p className="text-sm text-text-secondary">
+              {!isMyTurn
+                ? "다른 팀의 픽을 기다리는 중..."
+                : selected
+                  ? "고른 카드의 선택 확정을 누르세요"
+                  : "카드를 눌러 선수를 고르세요 · 마지막 차례 팀장은 남은 한 명을 자동으로 받아요"}
+            </p>
+          </div>
+        )}
+
+        {/* 팀 표 — 세로줄이 팀, 가로줄이 묶음 */}
+        <div
+          className="grid gap-x-2 gap-y-1 [grid-template-columns:repeat(var(--teams),minmax(0,1fr))] sm:gap-x-3"
+          style={{ "--teams": teamCount } as React.CSSProperties}
+        >
+          {draftState.teams.map((team) => {
+            const isCurrentTurn =
+              !finished && team.id === draftState.currentTeamId;
+            return (
+              <div
+                key={team.id}
+                className="flex items-center justify-center gap-2 py-2 text-sm font-black"
+                style={{
+                  color: isCurrentTurn ? "#fff" : (team.color ?? undefined),
+                  backgroundColor: isCurrentTurn
+                    ? (team.color ?? undefined)
+                    : `${team.color ?? "#888888"}1f`,
+                }}
+              >
+                {team.name}
+                {isCurrentTurn && (
+                  <span className="hidden text-[10px] font-bold sm:inline">
+                    픽 중
+                  </span>
+                )}
+              </div>
+            );
+          })}
+          {Array.from({ length: groups.length + 1 }).flatMap((_, slot) =>
+            draftState.teams.map((team) => {
+              const member = team.members[slot];
+              if (!member)
+                return (
+                  <div
+                    key={`${team.id}-${slot}`}
+                    className={cn(
+                      "flex h-11 items-center justify-center text-xs",
+                      slot - 1 === groupIndex
+                        ? "bg-bg-tertiary/70 text-text-secondary"
+                        : "bg-bg-tertiary/25 text-text-muted",
+                    )}
+                  >
+                    {slot}묶음
+                  </div>
+                );
+              return (
+                <div
+                  key={member.id}
+                  className="flex h-11 min-w-0 items-center justify-between gap-1.5 bg-bg-secondary px-2 sm:px-3"
+                  onMouseEnter={(e) =>
+                    handlePlayerHover(member.id, e.currentTarget)
+                  }
+                  onMouseLeave={scheduleHoverClose}
+                >
+                  <span className="flex min-w-0 items-center gap-1">
+                    {member.id === team.captainId && (
+                      <Crown className="h-3 w-3 flex-none text-accent-gold" />
+                    )}
+                    <span className="truncate text-[13px] font-bold text-text-primary">
+                      {member.pubgName ?? member.username}
+                    </span>
+                  </span>
+                  <span className="hidden flex-none text-[10px] tabular-nums text-text-tertiary lg:inline">
+                    {statLine(member.id)}
+                  </span>
+                  <PubgTierTag
+                    tier={member.nexusTier}
+                    band={pubgCards.get(member.id)?.band ?? null}
+                    tone="tint"
+                    className="hidden flex-none px-1 py-0 text-[10px] sm:inline-flex"
+                  />
+                </div>
+              );
+            }),
+          )}
+        </div>
+
+        {/* 다음 묶음 — 누가 나올지 한 줄로 */}
+        {nextGroups.map(({ ids, g }) => (
+          <div
+            key={g}
+            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
+          >
+            <span className="text-xs font-bold text-text-tertiary">
+              다음 · {g + 1}묶음
+            </span>
+            {ids.map((id) => {
+              const player = playerById.get(id);
+              if (!player) return null;
+              return (
+                <span
+                  key={id}
+                  className="flex items-center gap-1.5"
+                  onMouseEnter={(e) => handlePlayerHover(id, e.currentTarget)}
+                  onMouseLeave={scheduleHoverClose}
+                >
+                  <span className="text-[13px] font-semibold text-text-secondary">
+                    {player.pubgName ?? player.username}
+                  </span>
+                  <PubgTierTag
+                    tier={player.nexusTier}
+                    band={pubgCards.get(id)?.band ?? null}
+                    tone="tint"
+                    className="px-1 py-0 text-[10px]"
+                  />
+                </span>
+              );
+            })}
+          </div>
+        ))}
       </div>
     );
   };
@@ -595,99 +948,7 @@ export function DraftBoard({
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2 p-2 pt-0 sm:grid-cols-[repeat(auto-fill,minmax(148px,1fr))] sm:p-3 sm:pt-0">
-            {draftState.availablePlayers.map((player) => {
-              const card = pubgCards.get(player.id);
-              const loadout = cosmeticLoadouts[player.id];
-              const isSelected = selectedPlayer === player.id;
-              return (
-                <div
-                  key={player.id}
-                  // 안에 확정 버튼이 들어가 바깥은 버튼 태그를 쓰지 않는다(버튼 안 버튼 금지)
-                  role="button"
-                  tabIndex={canPick ? 0 : -1}
-                  aria-pressed={isSelected}
-                  aria-disabled={!canPick}
-                  onClick={() => canPick && setSelectedPlayer(player.id)}
-                  onKeyDown={(e) => {
-                    if (canPick && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      setSelectedPlayer(player.id);
-                    }
-                  }}
-                  className={cn(
-                    "relative min-w-0 text-left transition-transform",
-                    canPick
-                      ? "cursor-pointer hover:-translate-y-0.5"
-                      : "cursor-default",
-                    isSelected &&
-                      "outline outline-2 outline-offset-2 outline-accent-primary",
-                  )}
-                >
-                  <PortraitParticipantCard
-                    p={{
-                      userId: player.id,
-                      username: player.username,
-                      avatar: card?.avatar ?? null,
-                      pubgAccount: {
-                        playerName: player.pubgName ?? player.username,
-                        nexusTier: player.nexusTier,
-                      },
-                      // 드래프트에는 사람별 준비가 없다 — 흑백으로 눌리지 않게 켜 둔다
-                      isReady: true,
-                      isHost: false,
-                    }}
-                    size="lg"
-                    roster
-                    isCurrentUserHost={false}
-                    isSelf={false}
-                    // 친구 추가·강퇴 버튼은 띄우지 않는다
-                    isFriend
-                    isSent={false}
-                    addingFriend={null}
-                    setHoveredPlayer={(value) =>
-                      value
-                        ? setHoveredPlayer({
-                            userId: value.id,
-                            rect: value.rect,
-                          })
-                        : setHoveredPlayer(null)
-                    }
-                    scheduleHoverClose={scheduleHoverClose}
-                    cancelHoverClose={cancelHoverClose}
-                    handleAddFriend={noop}
-                    setKickTarget={noop}
-                    frameCode={loadout?.CARD_FRAME}
-                    avatarFrameCode={loadout?.AVATAR_FRAME}
-                    nameStyleCode={loadout?.NAME_STYLE}
-                    nameTint={loadout?.nameTint}
-                    pubgCard={card}
-                  />
-                  {/* 고른 카드 — 내전 기록 자리가 선택 확정 버튼으로 바뀐다 */}
-                  {isSelected && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePickPlayer();
-                      }}
-                      disabled={disabled || isPicking}
-                      className="absolute inset-x-1.5 bottom-1.5 z-20 flex h-[42px] items-center justify-center gap-1 bg-accent-primary text-sm font-black text-accent-on transition-colors hover:bg-accent-primary/90 disabled:opacity-60"
-                    >
-                      <Check className="h-4 w-4" />
-                      {isPicking ? "선택 중..." : "선택 확정"}
-                    </button>
-                  )}
-                  {showPubgScore && card?.score != null && (
-                    <span
-                      className="absolute bottom-[52px] right-1.5 z-20 bg-black/60 px-1 font-mono text-[10px] font-semibold text-white/80"
-                      title="편성 점수"
-                    >
-                      {card.score}점
-                    </span>
-                  )}
-                </div>
-              );
-            })}
+            {draftState.availablePlayers.map((p) => renderPickCard(p))}
           </div>
         )}
       </div>
@@ -709,7 +970,7 @@ export function DraftBoard({
   if (isPubgBoard) {
     return (
       <>
-        {renderPubgBoard()}
+        {draftState.tierGroups ? renderTierBoard() : renderPubgBoard()}
         {hoveredPlayer && (
           <PlayerHoverCard
             userId={hoveredPlayer.userId}

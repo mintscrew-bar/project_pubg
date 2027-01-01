@@ -320,6 +320,12 @@ export class SnakeDraftGateway
         timerEnd: state.timerEnd,
       });
 
+      // 티어 드래프트는 한 번 고르면 마지막 팀장의 자동 배정까지 함께 끝난다.
+      // pick-made 는 한 명만 알리므로 전체 상태를 한 번 더 보내 맞춘다.
+      if (clientState?.tierGroups) {
+        this.server.to(`draft:${data.roomId}`).emit("draft-state", clientState);
+      }
+
       // Check if draft is complete
       const isComplete = await this.snakeDraftService.checkDraftComplete(
         data.roomId,
@@ -635,6 +641,8 @@ export class SnakeDraftGateway
 
   private _schedulePickTimer(roomId: string, timerEnd: number) {
     this._cancelPickTimer(roomId);
+    // 티어 드래프트는 제한 시간이 없다 — 자동 픽 타이머를 걸지 않는다
+    if (this.snakeDraftService.getDraftState(roomId)?.tierGroups) return;
 
     const delay = Math.max(0, timerEnd - Date.now());
     const timer = setTimeout(async () => {

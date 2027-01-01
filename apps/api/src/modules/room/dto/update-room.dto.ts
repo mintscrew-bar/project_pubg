@@ -14,6 +14,7 @@ import {
   BracketType,
   KillMatchWinRule,
   TeamCaptainSelection,
+  DraftStyle,
   TeamMode,
 } from "@nexus/database";
 import { stripAllHtml } from "@/common/utils/sanitize";
@@ -155,6 +156,11 @@ export class UpdateRoomDto {
   @Min(5)
   @Max(120)
   pickTimeLimit?: number;
+
+  /** 드래프트 지명 방식 — 스네이크 / 티어 드래프트 */
+  @IsOptional()
+  @IsEnum(DraftStyle)
+  draftStyle?: DraftStyle;
 
   @IsOptional()
   @IsEnum(TeamCaptainSelection)
