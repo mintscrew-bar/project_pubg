@@ -21,19 +21,19 @@ import { jsonLdHtml } from "@/lib/json-ld";
  */
 const COPY = {
   LOL: {
-    title: "롤 내전 랭킹",
+    title: "롤 게임 랭킹",
     description:
-      "DROP.ing 내전 전적 기반 글로벌 랭킹입니다. 승률, 판수, KDA 기준으로 최상위 플레이어를 확인하세요.",
+      "DROP.ing 게임 전적 기반 글로벌 랭킹입니다. 승률, 판수, KDA 기준으로 최상위 플레이어를 확인하세요.",
     ogDescription:
-      "롤 내전 전적 기반 글로벌 랭킹. 내전에 참여한 플레이어의 승률·KDA 순위를 제공합니다.",
-    jsonLdDescription: "롤 내전 전적 기반 글로벌 랭킹 페이지",
+      "롤 게임 전적 기반 글로벌 랭킹. 게임에 참여한 플레이어의 승률·KDA 순위를 제공합니다.",
+    jsonLdDescription: "롤 게임 전적 기반 글로벌 랭킹 페이지",
   },
   PUBG: {
-    title: "배그 내전 티어표",
+    title: "배그 게임 티어표",
     description:
-      "DROP.ing 배그 내전 기록으로 낸 편성 등급을 티어별로 모아 보여 주는 티어표입니다.",
-    ogDescription: "배그 내전 기록으로 낸 편성 등급을 티어별로 확인하세요.",
-    jsonLdDescription: "배그 내전 편성 등급 티어표 페이지",
+      "DROP.ing 배그 게임 기록으로 낸 편성 등급을 티어별로 모아 보여 주는 티어표입니다.",
+    ogDescription: "배그 게임 기록으로 낸 편성 등급을 티어별로 확인하세요.",
+    jsonLdDescription: "배그 게임 편성 등급 티어표 페이지",
   },
 } as const;
 

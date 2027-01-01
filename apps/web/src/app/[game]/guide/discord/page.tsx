@@ -42,21 +42,21 @@ export async function generateMetadata({
 
 /** 모든 멤버가 쓰는 명령어 — 봇 등록(discord-bot.service registerCommands)과 맞춘다 */
 const commands = [
-  ["/nexus help", "사용 가능한 명령어 보기"],
-  ["/nexus link", "DROP.ing 계정 연결"],
-  ["/nexus verify", "서버 기본 역할 받기 (채널 접근 열기)"],
-  ["/nexus profile [@유저]", "연결된 프로필 확인"],
-  ["/nexus rooms", "참가 가능한 방 목록 · 바로 참가 버튼"],
-  ["/nexus team", "현재 팀 정보 확인"],
-  ["/nexus auction", "경매 진행 상태 확인"],
-  ["/nexus match", "현재 경기 확인"],
-  ["/nexus bracket", "대진표 확인"],
-  ["/nexus stats [game] [@유저]", "내전 기록 — 참가·평균 순위·판당 킬"],
-  ["/nexus attendance", "오늘 출석하고 메달 받기 (연속 출석 보너스)"],
-  ["/nexus medal", "내 메달 잔액과 출석 현황"],
-  ["/nexus schedule", "내전 예약 개설 + 모집 공지 올리기"],
-  ["/nexus serverstats", "최근 30일 이 서버의 내전 기록 요약"],
-  ["/nexus clan", "내가 속한 클랜 정보"],
+  ["/drop help", "사용 가능한 명령어 보기"],
+  ["/drop link", "DROP.ing 계정 연결"],
+  ["/drop verify", "서버 기본 역할 받기 (채널 접근 열기)"],
+  ["/drop profile [@유저]", "연결된 프로필 확인"],
+  ["/drop rooms", "참가 가능한 방 목록 · 바로 참가 버튼"],
+  ["/drop team", "현재 팀 정보 확인"],
+  ["/drop auction", "경매 진행 상태 확인"],
+  ["/drop match", "현재 경기 확인"],
+  ["/drop bracket", "대진표 확인"],
+  ["/drop stats [game] [@유저]", "게임 기록 — 참가·평균 순위·판당 킬"],
+  ["/drop attendance", "오늘 출석하고 메달 받기 (연속 출석 보너스)"],
+  ["/drop medal", "내 메달 잔액과 출석 현황"],
+  ["/drop schedule", "게임 예약 개설 + 모집 공지 올리기"],
+  ["/drop serverstats", "최근 30일 이 서버의 게임 기록 요약"],
+  ["/drop clan", "내가 속한 클랜 정보"],
 ];
 
 function LolDiscordGuidePage() {
@@ -64,9 +64,9 @@ function LolDiscordGuidePage() {
     <GuidePageLayout
       icon={Bot}
       title="Discord 연동"
-      description="모집 알림부터 음성 채널 이동까지 내전 운영 흐름을 Discord와 연결하는 방법입니다."
+      description="모집 알림부터 음성 채널 이동까지 게임 운영 흐름을 Discord와 연결하는 방법입니다."
     >
-      {/* 맨 위 강조 — 봇을 넣은 관리자가 설정 명령을 못 찾아 헤매지 않게 /nexus setup 하나를 먼저 보인다 */}
+      {/* 맨 위 강조 — 봇을 넣은 관리자가 설정 명령을 못 찾아 헤매지 않게 /drop setup 하나를 먼저 보인다 */}
       <section className="rounded-none bg-gradient-to-br from-accent-primary/[0.16] via-bg-secondary to-bg-secondary p-6 shadow-[0_16px_50px_rgb(0_0_0/0.12)] md:p-8">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
@@ -74,7 +74,7 @@ function LolDiscordGuidePage() {
               서버 관리자라면 이것 하나만
             </p>
             <code className="mt-2 block text-3xl font-black tracking-[-0.03em] text-text-primary md:text-4xl">
-              /nexus setup
+              /drop setup
             </code>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-text-secondary md:text-base">
               명령어를 외울 필요 없이 버튼만 눌러 서버 설정을 끝냅니다. 봇을
@@ -90,7 +90,7 @@ function LolDiscordGuidePage() {
             ["봇 권한 확인", "모자란 권한이 있으면 다시 초대 링크로 채워요"],
             ["공지 채널", "모집 공지를 올릴 채널을 고르거나 새로 만들어요"],
             ["알림 역할", "공지에 멘션할 역할을 고르거나 새로 만들어요"],
-            ["마무리", "다른 서버에서 열린 내전 공지도 받을지 정해요"],
+            ["마무리", "다른 서버에서 열린 게임 공지도 받을지 정해요"],
           ].map(([title, description], i) => (
             <li key={title} className="rounded-2xl bg-bg-primary/45 p-4">
               <p className="flex items-center gap-2 font-bold text-text-primary">
@@ -117,7 +117,7 @@ function LolDiscordGuidePage() {
             있는지 확인합니다.
           </GuideStep>
           <GuideStep number={3} title="방에서 선택">
-            내전 방을 만들 때 승인된 Discord 서버를 선택합니다.
+            게임 방을 만들 때 승인된 Discord 서버를 선택합니다.
           </GuideStep>
         </ol>
       </GuideSection>
@@ -164,7 +164,7 @@ function LolDiscordGuidePage() {
 
       <GuideSection
         title="봇이 기본으로 요청하는 권한"
-        description="관리자 권한은 요청하지 않습니다. 내전 채널 생성·공지·자동 이동에 필요한 권한만 사용합니다."
+        description="관리자 권한은 요청하지 않습니다. 게임 채널 생성·공지·자동 이동에 필요한 권한만 사용합니다."
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {[
@@ -204,27 +204,27 @@ function LolDiscordGuidePage() {
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           <InfoCard
             icon={Settings2}
-            title="/nexus setup"
+            title="/drop setup"
             description="서버 설정 카드를 엽니다. 처음엔 버튼만 눌러 권한·공지 채널·알림 역할을 차례로 설정하고, 설정이 끝난 뒤 다시 열면 문제 있는 항목만 골라 고칠 수 있습니다."
           />
           <InfoCard
             icon={Megaphone}
-            title="/nexus setannounce"
-            description="내전 모집 공지를 받을 텍스트 채널을 지정합니다. 채널을 생략하면 현재 채널로 설정됩니다."
+            title="/drop setannounce"
+            description="게임 모집 공지를 받을 텍스트 채널을 지정합니다. 채널을 생략하면 현재 채널로 설정됩니다."
           />
           <InfoCard
             icon={MessageSquareText}
-            title="/nexus setuproles"
-            description="인증·티어·주라인·부라인 역할을 자동으로 만듭니다. 인증 패널은 /nexus setupverifypanel로 게시합니다."
+            title="/drop setuproles"
+            description="인증·티어·주라인·부라인 역할을 자동으로 만듭니다. 인증 패널은 /drop setupverifypanel로 게시합니다."
           />
           <InfoCard
             icon={ShieldCheck}
-            title="/nexus rules"
+            title="/drop rules"
             description="서버 규칙 작성 창을 열고 봇 메시지로 게시합니다."
           />
           <InfoCard
             icon={Shield}
-            title="/nexus linkclan"
+            title="/drop linkclan"
             description="이 Discord 서버를 내 DROP.ing 클랜과 연결합니다."
           />
         </div>
@@ -232,19 +232,18 @@ function LolDiscordGuidePage() {
 
       <GuideSection
         title="서버 관리자 최초 설정"
-        description="서버 관리 또는 관리자 권한이 있는 계정으로 실행합니다. 가장 쉬운 방법은 /nexus setup 하나로 버튼만 눌러 끝내는 것이고, 명령어로 하나씩 설정하려면 아래 순서를 따릅니다."
+        description="서버 관리 또는 관리자 권한이 있는 계정으로 실행합니다. 가장 쉬운 방법은 /drop setup 하나로 버튼만 눌러 끝내는 것이고, 명령어로 하나씩 설정하려면 아래 순서를 따릅니다."
       >
         <ol className="grid gap-3 lg:grid-cols-3">
           <GuideStep number={1} title="역할 준비">
-            <code>/nexus setuproles</code>로 인증·티어·라인 역할을 생성합니다.
-            봇 역할은 지급할 역할보다 위에 있어야 합니다.
+            <code>/drop setuproles</code>로 인증·티어·라인 역할을 생성합니다. 봇
+            역할은 지급할 역할보다 위에 있어야 합니다.
           </GuideStep>
           <GuideStep number={2} title="인증 패널 게시">
-            패널을 둘 채널에서 <code>/nexus setupverifypanel</code>을
-            실행합니다.
+            패널을 둘 채널에서 <code>/drop setupverifypanel</code>을 실행합니다.
           </GuideStep>
           <GuideStep number={3} title="모집 공지 채널 지정">
-            공지를 받을 채널에서 <code>/nexus setannounce</code>를 실행하거나,
+            공지를 받을 채널에서 <code>/drop setannounce</code>를 실행하거나,
             <code> channel</code> 옵션으로 다른 텍스트 채널을 고릅니다.
           </GuideStep>
         </ol>
@@ -255,7 +254,7 @@ function LolDiscordGuidePage() {
             <code className="font-bold text-accent-primary">role</code>은 공지에
             멘션할 역할,{" "}
             <code className="font-bold text-accent-primary">crossguild</code>는
-            다른 서버에서 열린 내전 공지 수신 여부입니다.
+            다른 서버에서 열린 게임 공지 수신 여부입니다.
           </p>
           <p className="mt-2">
             명령어가 갱신되지 않으면 Discord를 새로고침한 뒤 다시 입력하세요.

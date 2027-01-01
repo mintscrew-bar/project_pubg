@@ -107,7 +107,7 @@ export function InternalMatchHistoryRow({
               >
                 {p.win ? "승리" : "패배"}
               </span>
-              <span className="text-text-secondary">내전</span>
+              <span className="text-text-secondary">게임</span>
               {p.position && (
                 <span>· {POSITION_KO[p.position] ?? p.position}</span>
               )}

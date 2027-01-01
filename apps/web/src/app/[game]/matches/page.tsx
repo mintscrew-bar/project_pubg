@@ -82,7 +82,7 @@ const FEATURE_CARDS: Array<{
   {
     icon: Swords,
     index: "04",
-    title: "DROP.ing 내전 기록",
+    title: "DROP.ing 게임 기록",
     description: "토너먼트 참가 이력과 팀 성적을 계정 기록과 연결합니다.",
     tone: "text-emerald-300 bg-emerald-300/[0.08] border-emerald-300/10",
   },
@@ -281,7 +281,7 @@ function LolMatchesPage() {
             <br className="hidden sm:block" /> 단서를 찾으세요
           </h1>
           <p className="mx-auto mb-8 mt-6 max-w-2xl text-sm leading-6 text-white/45 md:text-base md:leading-7">
-            Riot ID 또는 DROP.ing 유저를 검색하고 경기 흐름, 챔피언 성적과 내전
+            Riot ID 또는 DROP.ing 유저를 검색하고 경기 흐름, 챔피언 성적과 게임
             기록을 한곳에서 확인하세요.
           </p>
 

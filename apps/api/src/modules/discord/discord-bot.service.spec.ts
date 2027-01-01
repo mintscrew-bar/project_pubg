@@ -61,7 +61,7 @@ describe("DiscordBotService room notification", () => {
   it("컨테이너 안에 참가 버튼과 참가자 명단을 담는다", () => {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "금요일 내전",
+      "금요일 게임",
       "host",
       10,
       "SNAKE_DRAFT",
@@ -76,7 +76,7 @@ describe("DiscordBotService room notification", () => {
     const container = payload.components[0].toJSON() as any;
     const text = textOf(container).join("\n");
 
-    expect(text).toContain("## 금요일 내전");
+    expect(text).toContain("## 금요일 게임");
     expect(text).toContain("스네이크 드래프트");
     expect(text).toContain("방장 **host**");
     expect(text).toContain("**2** / 10");
@@ -105,7 +105,7 @@ describe("DiscordBotService room notification", () => {
   it("커스텀 이모지가 있으면 게이지와 모드 아이콘에 사용한다", () => {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "내전",
+      "게임",
       "host",
       10,
       "AUCTION",
@@ -129,7 +129,7 @@ describe("DiscordBotService room notification", () => {
   it("이모지가 있으면 Link 버튼에 아이콘을 붙인다", () => {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "내전",
+      "게임",
       "host",
       10,
       "AUCTION",
@@ -152,7 +152,7 @@ describe("DiscordBotService room notification", () => {
   it("이모지가 없으면 버튼은 라벨만 남는다", () => {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "내전",
+      "게임",
       "host",
       10,
       "AUCTION",
@@ -168,7 +168,7 @@ describe("DiscordBotService room notification", () => {
   it("이모지가 없으면 유니코드 게이지로 폴백한다", () => {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "내전",
+      "게임",
       "host",
       10,
       "AUCTION",
@@ -183,7 +183,7 @@ describe("DiscordBotService room notification", () => {
   it("정원이 차면 액센트 색을 바꾸고 모집 완료로 표시한다", () => {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "내전",
+      "게임",
       "host",
       2,
       "AUCTION",
@@ -199,7 +199,7 @@ describe("DiscordBotService room notification", () => {
   it("비공개 방은 제목에 자물쇠를 붙인다", () => {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "비밀 내전",
+      "비밀 게임",
       "host",
       10,
       "AUCTION",
@@ -208,7 +208,7 @@ describe("DiscordBotService room notification", () => {
     );
 
     const text = textOf(payload.components[0].toJSON() as any).join("\n");
-    expect(text).toContain("## 🔒 비밀 내전");
+    expect(text).toContain("## 🔒 비밀 게임");
     expect(text).toContain("아직 참가자가 없습니다");
   });
 
@@ -216,7 +216,7 @@ describe("DiscordBotService room notification", () => {
     const participants = Array.from({ length: 40 }, (_, i) => `참가자${i + 1}`);
     const payload = service.buildRoomRecruitMessage(
       "room-40",
-      "40명 내전",
+      "40명 게임",
       "host",
       40,
       "AUTO_BALANCE",
@@ -238,7 +238,7 @@ describe("DiscordBotService room notification", () => {
         guildId: "guild-1",
         channelId: "text-1",
         messageId: "message-1",
-        roomName: "금요일 내전",
+        roomName: "금요일 게임",
         hostName: "host",
         maxPlayers: 10,
         teamMode: "SNAKE_DRAFT",
@@ -247,7 +247,7 @@ describe("DiscordBotService room notification", () => {
       }),
     );
     prisma.room.findUnique.mockResolvedValueOnce({
-      name: "금요일 내전",
+      name: "금요일 게임",
       status: "WAITING",
       maxParticipants: 10,
       teamMode: "SNAKE_DRAFT",
@@ -409,7 +409,7 @@ describe("DiscordBotService 모집 공지 — 참가 버튼과 역할 멘션", (
   ) {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "테스트 내전",
+      "테스트 게임",
       "방장",
       opts.max,
       "AUCTION",
@@ -654,7 +654,7 @@ describe("DiscordBotService 교차 서버 공지 사본", () => {
   function render(originGuildName: string | null) {
     const payload = service.buildRoomRecruitMessage(
       "room-1",
-      "테스트 내전",
+      "테스트 게임",
       "방장",
       10,
       "AUCTION",
@@ -668,7 +668,7 @@ describe("DiscordBotService 교차 서버 공지 사본", () => {
     return JSON.stringify(payload.components[0].toJSON());
   }
 
-  it("사본에는 어느 서버 내전인지 표시한다", () => {
+  it("사본에는 어느 서버 게임인지 표시한다", () => {
     // 출처를 숨기면 우리 서버 공지로 오해하고 들어왔다가 낯선 사람들과 만난다.
     expect(render("롤파크")).toContain("롤파크");
   });
@@ -683,7 +683,7 @@ describe("DiscordBotService 교차 서버 공지 사본", () => {
   it("원 서버 공지에는 출처 표기가 없고 음성채널 버튼이 있다", () => {
     const origin = render(null);
     expect(origin).toContain("음성채널 참가");
-    expect(origin).not.toContain("에서 열린 내전입니다");
+    expect(origin).not.toContain("에서 열린 게임입니다");
   });
 
   it("사본에서도 참가 버튼은 그대로 동작한다", () => {
@@ -694,7 +694,7 @@ describe("DiscordBotService 교차 서버 공지 사본", () => {
 /**
  * 배그 방을 디스코드에서 여는 경로.
  *
- * `/nexus schedule` 이 롤 전용이라 봇으로는 배그 방을 못 열고 있었다.
+ * `/drop schedule` 이 롤 전용이라 봇으로는 배그 방을 못 열고 있었다.
  * 게임·경기 모드·플랫폼을 받아 그대로 넘기는지, 그리고 게임에 맞는 기본 정원을
  * 고르는지를 본다 — 롤 기본값 10명을 배그에 그대로 쓰면 정원 오류로 튕긴다.
  */
@@ -845,7 +845,7 @@ describe("DiscordBotService 진행 패널", () => {
     guildId: "guild-1",
     channelId: "text-1",
     messageId: "message-1",
-    roomName: "금요일 내전",
+    roomName: "금요일 게임",
     hostName: "host",
     maxPlayers: 10,
     teamMode: "AUCTION",
@@ -854,7 +854,7 @@ describe("DiscordBotService 진행 패널", () => {
   };
 
   const liveRoom = {
-    name: "금요일 내전",
+    name: "금요일 게임",
     gameTitle: "LOL",
     pubgPlatform: null,
     status: "IN_PROGRESS",
@@ -948,7 +948,7 @@ describe("DiscordBotService 진행 패널", () => {
     });
     await service.updateRoomNotification("room-1");
     expect(edit).toHaveBeenCalledTimes(2);
-    expect(textOf(edit.mock.calls[1][0])).toContain("내전 종료");
+    expect(textOf(edit.mock.calls[1][0])).toContain("게임 종료");
   });
 
   it("방이 이미 없으면 캐시로 모집 카드를 되살리지 않는다", async () => {

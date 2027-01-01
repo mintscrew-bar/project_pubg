@@ -24,7 +24,7 @@ function row(
   return {
     id: `m${seq}`,
     completedAt: new Date(at),
-    roomName: "알트탭 내전방",
+    roomName: "알트탭 게임방",
     roomTeamMode: "AUCTION",
     gameDuration: 1700,
     winnerSlot: winner,

@@ -47,7 +47,7 @@ function tierFootnote(account: PubgAccountSummary): string | null {
   if (source !== "AUTO") return TIER_SOURCE_LABEL[source] ?? null;
   const parts: string[] = [];
   if (account.balanceSampleSize != null) {
-    parts.push(`내전 ${account.balanceSampleSize}라운드 기준`);
+    parts.push(`게임 ${account.balanceSampleSize}라운드 기준`);
   }
   if (account.balanceComputedAt) {
     const date = new Date(account.balanceComputedAt);
@@ -144,7 +144,7 @@ export function PubgProfileSection({
       ) : hidden ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-text-secondary">
-            이 유저는 내전 전적을 공개하지 않습니다.
+            이 유저는 게임 전적을 공개하지 않습니다.
           </CardContent>
         </Card>
       ) : (

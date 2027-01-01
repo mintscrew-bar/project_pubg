@@ -115,7 +115,7 @@ const DISCORD_GUILD_STATUS_META: Record<
   DISABLED: {
     label: "비활성",
     variant: "danger",
-    description: "현재 이 서버에서는 내전 채널을 만들 수 없습니다.",
+    description: "현재 이 서버에서는 게임 채널을 만들 수 없습니다.",
   },
 };
 
@@ -751,7 +751,7 @@ export default function SettingsPage() {
                             desc:
                               pubgAccountCount > 0
                                 ? `연동됨 · 계정 ${pubgAccountCount}개`
-                                : "연결 안 됨 · 배그 내전에 필요",
+                                : "연결 안 됨 · 배그 게임에 필요",
                             done: pubgAccountCount > 0,
                             action: (
                               <Button
@@ -787,7 +787,7 @@ export default function SettingsPage() {
                                 : "text-accent-warning"
                             }`}
                           >
-                            내전 참여 준비 {doneCount}/{rows.length}
+                            게임 참여 준비 {doneCount}/{rows.length}
                             {allDone ? " ✓" : ""}
                           </span>
                         </div>
@@ -840,7 +840,7 @@ export default function SettingsPage() {
                       <div className="min-w-0 flex-1">
                         <CardTitle>디스코드 서버</CardTitle>
                         <p className="mt-1 text-sm text-text-secondary">
-                          봇이 있는 내 서버에서 내전 음성 채널이 자동으로
+                          봇이 있는 내 서버에서 게임 음성 채널이 자동으로
                           생겨요. 승인된 서버는 방 만들 때 고를 수 있어요.
                         </p>
                       </div>
@@ -1149,7 +1149,7 @@ export default function SettingsPage() {
                                 챔피언 통계 공개
                               </p>
                               <p className="text-sm text-text-secondary">
-                                선호 챔피언 및 내전 모스트 챔피언을 공개합니다
+                                선호 챔피언 및 게임 모스트 챔피언을 공개합니다
                               </p>
                             </div>
                             <Switch

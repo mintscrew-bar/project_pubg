@@ -118,7 +118,7 @@ export function MatchesTab({
   const loading = matchesQuery.isLoading;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   useEffect(() => {
-    if (matchesQuery.isError) addToast("내전 기록 로드 실패", "error");
+    if (matchesQuery.isError) addToast("게임 기록 로드 실패", "error");
   }, [matchesQuery.isError, addToast]);
 
   const submitSearch = () => {
@@ -130,9 +130,9 @@ export function MatchesTab({
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-text-primary">내전 기록</h2>
+          <h2 className="text-lg font-semibold text-text-primary">게임 기록</h2>
           <p className="mt-0.5 text-xs text-text-muted">
-            실제로 진행된 내전 매치만 표시합니다. (외부 랭크 전적은 제외)
+            실제로 진행된 게임 매치만 표시합니다. (외부 랭크 전적은 제외)
           </p>
         </div>
 
@@ -146,7 +146,7 @@ export function MatchesTab({
                 if (e.key === "Enter") submitSearch();
               }}
               placeholder="방 이름 · 호스트"
-              aria-label="내전 기록 검색"
+              aria-label="게임 기록 검색"
               className="h-9 w-48 pl-9 text-sm"
             />
           </div>
@@ -189,7 +189,7 @@ export function MatchesTab({
             </div>
           ) : matches.length === 0 ? (
             <p className="py-12 text-center text-text-muted">
-              조건에 맞는 내전 기록이 없습니다.
+              조건에 맞는 게임 기록이 없습니다.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -371,7 +371,7 @@ function MatchDetailModal({
   // 못 불러오면 예전처럼 알리고 창을 닫는다
   useEffect(() => {
     if (!detailQuery.isError) return;
-    addToast("내전 상세 로드 실패", "error");
+    addToast("게임 상세 로드 실패", "error");
     onClose();
   }, [detailQuery.isError, addToast, onClose]);
 
@@ -413,7 +413,7 @@ function MatchDetailModal({
   }, [detail, teams]);
 
   return (
-    <Modal isOpen onClose={onClose} title="내전 상세" size="lg">
+    <Modal isOpen onClose={onClose} title="게임 상세" size="lg">
       {loading || !detail ? (
         <div className="flex justify-center py-16">
           <LoadingSpinner />

@@ -49,7 +49,7 @@ export function RoomCardsBlock() {
     >
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-[13px] font-extrabold text-text-secondary">
-          들어갈 수 있는 내전
+          들어갈 수 있는 게임
         </h2>
         <div className="flex items-center gap-3">
           <Link
@@ -68,7 +68,7 @@ export function RoomCardsBlock() {
       </div>
       {cards.length === 0 ? (
         <p className="py-2 text-[13px] text-text-muted">
-          지금 모집 중인 내전이 없어요. 방을 열어 친구를 불러 보세요.
+          지금 모집 중인 게임이 없어요. 방을 열어 친구를 불러 보세요.
         </p>
       ) : (
         // 내전 탭과 같은 카드 — 배지(참가 중·스트리머 모드·방송 중·비공개·Discord·방식)·들어가기 규칙이 같다

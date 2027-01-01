@@ -146,7 +146,7 @@ export function StreamersClient() {
         스트리머·클랜 파트너 모집
       </p>
       <p className="mt-0.5 flex items-center gap-1 text-[11px] text-text-secondary">
-        시참 내전을 열 스트리머와 클랜을 찾아요
+        시참 게임을 열 스트리머와 클랜을 찾아요
         <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
       </p>
     </Link>
@@ -350,8 +350,8 @@ function EmptyState() {
         아직 등록된 스트리머가 없어요
       </p>
       <p className="mx-auto mt-2 max-w-md text-sm text-text-secondary">
-        방송하면서 내전을 진행하신다면 DROP.ing과 함께해요. 방송 중일 때 이
-        페이지와 내전 방 목록에 노출됩니다.
+        방송하면서 게임을 진행하신다면 DROP.ing과 함께해요. 방송 중일 때 이
+        페이지와 게임 방 목록에 노출됩니다.
       </p>
       <Link
         href="/partners"

@@ -17,7 +17,7 @@ describe("buildSignupAttribution", () => {
     expect(
       buildSignupAttribution({
         search: "",
-        referrer: "https://www.google.com/search?q=내전",
+        referrer: "https://www.google.com/search?q=게임",
         ownHost: own,
       }),
     ).toEqual({ s: "google.com", r: "google.com" });

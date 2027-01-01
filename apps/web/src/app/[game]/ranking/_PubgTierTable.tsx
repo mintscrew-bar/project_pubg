@@ -234,7 +234,7 @@ export function PubgTierTable() {
         <div>
           <h1 className="text-2xl font-bold text-text-primary">티어표</h1>
           <p className="mt-1 text-sm text-text-secondary">
-            내전 기록으로 낸 편성 등급이에요.
+            게임 기록으로 낸 편성 등급이에요.
           </p>
         </div>
         <div className="flex items-center gap-2">

@@ -103,7 +103,7 @@ export function PubgMatchHistory({
         <PubgSeasonStatsCard season={history.season} />
         <EmptyState
           icon={Trophy}
-          title="배그 내전 기록이 없습니다"
+          title="배그 게임 기록이 없습니다"
           description="배틀로얄 스크림이나 킬내기에 참가하면 여기에 기록이 쌓입니다."
         />
       </div>
@@ -163,7 +163,7 @@ export function PubgMatchHistory({
           <div
             className={`${CARD} px-4 py-10 text-center text-sm text-text-tertiary`}
           >
-            이 모드로 치른 내전이 없습니다.
+            이 모드로 치른 게임이 없습니다.
           </div>
         ) : (
           visible.map((item) => (
@@ -242,7 +242,7 @@ function ProfileCard({
             )}
             {!!profile.tierSampleSize && (
               <p className="mt-0.5 whitespace-nowrap">
-                내전 {profile.tierSampleSize}판 반영
+                게임 {profile.tierSampleSize}판 반영
               </p>
             )}
           </div>
@@ -281,7 +281,7 @@ function StatsCard({ stats }: { stats: PubgPlayerStats }) {
     <div className={`${CARD} p-4`}>
       <div className="flex items-baseline justify-between">
         <p className="text-xs font-bold text-text-secondary">전적 요약</p>
-        <p className="text-[11px] text-text-tertiary">내전 {games}판</p>
+        <p className="text-[11px] text-text-tertiary">게임 {games}판</p>
       </div>
 
       {games === 0 ? (

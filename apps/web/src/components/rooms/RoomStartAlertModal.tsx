@@ -16,7 +16,7 @@ const ITEM_COPY = {
   VOICE: {
     icon: Headphones,
     title: "Discord 대기실에 들어가세요",
-    body: "대기실 음성 채널에 있어야 내전을 시작할 수 있습니다.",
+    body: "대기실 음성 채널에 있어야 게임을 시작할 수 있습니다.",
   },
 } as const;
 
@@ -50,7 +50,7 @@ export function RoomStartAlertModal() {
         <p className="text-sm leading-6 text-text-secondary">
           『{alert.roomName}』 방장{" "}
           <b className="text-text-primary">{alert.hostName}</b>
-          님이 내전을 시작하려고 합니다. 아래를 마치면 바로 시작됩니다.
+          님이 게임을 시작하려고 합니다. 아래를 마치면 바로 시작됩니다.
         </p>
 
         <ul className="space-y-2">

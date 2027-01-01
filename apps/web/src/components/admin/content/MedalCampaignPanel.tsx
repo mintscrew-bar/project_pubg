@@ -101,12 +101,12 @@ export function MedalCampaignPanel({
           </h3>
           <p className="mt-1 text-xs text-text-tertiary">
             가입한 모든 유저(정지·테스트 봇 제외)에게{" "}
-            <b>기본 + 완주한 내전 수 × 판당</b>만큼 줍니다. 판 수는 상한까지만
+            <b>기본 + 완주한 게임 수 × 판당</b>만큼 줍니다. 판 수는 상한까지만
             쳐 줍니다. 일일 상한은 적용되지 않아요.
           </p>
           <p className="mt-1 text-xs text-text-tertiary">
-            완주한 내전은 <b>메달 출시 전 경기까지</b> 경기 기록에서 셉니다 —
-            끝난 내전 중 15분 이상, 참가자 80% 이상이 사람인 판만 치고, 무효
+            완주한 게임은 <b>메달 출시 전 경기까지</b> 경기 기록에서 셉니다 —
+            끝난 게임 중 15분 이상, 참가자 80% 이상이 사람인 판만 치고, 무효
             처리한 판은 뺍니다.
           </p>
         </div>
@@ -174,7 +174,7 @@ export function MedalCampaignPanel({
               </b>
               <span className="ml-2 text-xs text-text-muted">
                 한 사람 {preview.min.toLocaleString()} ~{" "}
-                {preview.max.toLocaleString()} · 내전 해 본 사람{" "}
+                {preview.max.toLocaleString()} · 게임 해 본 사람{" "}
                 {preview.activeUsers}명
               </span>
             </p>
@@ -196,7 +196,7 @@ export function MedalCampaignPanel({
             </p>
             {preview.activeUsers === 0 && Number(form.perMatch) > 0 && (
               <p className="text-amber-300">
-                완주한 내전이 있는 사람이 없어 판당 몫이 0이에요 — 경기 기록을
+                완주한 게임이 있는 사람이 없어 판당 몫이 0이에요 — 경기 기록을
                 확인해 주세요.
               </p>
             )}
@@ -306,7 +306,7 @@ function RecipientList({
 
   const chips: [FilterKey, string][] = [
     ["all", "전체"],
-    ["active", "내전 해 본 사람"],
+    ["active", "게임 해 본 사람"],
     ["capped", "상한 걸린 사람"],
     ["baseOnly", "기본만 받는 사람"],
   ];

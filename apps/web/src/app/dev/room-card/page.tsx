@@ -10,7 +10,7 @@ const NOW = Date.now();
 const MOCK_ROOMS = [
   {
     id: "preview-auction",
-    name: "금요일 밤 5:5 내전",
+    name: "금요일 밤 5:5 게임",
     hostId: "host-auction",
     host: { id: "host-auction", username: "NEXUS_운영진" },
     maxParticipants: 10,
@@ -46,7 +46,7 @@ const MOCK_ROOMS = [
   {
     // 스트리머 모드 + 방송 중 — 긴 제목에서 배지 두 개가 제목을 얼마나 밀어내는지 본다
     id: "preview-streamer",
-    name: "시참 내전 — 다이아 이상 경매 5:5",
+    name: "시참 게임 — 다이아 이상 경매 5:5",
     hostId: "host-streamer",
     host: { id: "host-streamer", username: "방송하는스트리머" },
     maxParticipants: 10,
@@ -61,7 +61,7 @@ const MOCK_ROOMS = [
   },
   {
     id: "preview-private",
-    name: "클랜 정기 내전 A조",
+    name: "클랜 정기 게임 A조",
     hostId: "host-private",
     host: { id: "host-private", username: "NXS 클랜장" },
     maxParticipants: 40,
@@ -86,7 +86,7 @@ export default function RoomCardPreviewPage() {
             ROOM CARD PREVIEW
           </p>
           <h1 className="mt-4 text-4xl font-black tracking-[-0.05em] text-text-primary">
-            내전 방 카드
+            게임 방 카드
           </h1>
           <p className="mt-3 text-sm text-text-secondary">
             대기 중, 진행 중, 스트리머 모드, 비공개·정원 마감 상태 미리보기

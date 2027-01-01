@@ -176,7 +176,7 @@ describe("StatsService", () => {
       expect(ahri.timedSeconds).toBe(1800);
     });
 
-    it("외부 Riot 인제스트 매치를 제외하고 SQUADUP 내전만 조회한다", async () => {
+    it("외부 Riot 인제스트 매치를 제외하고 SQUADUP 게임만 조회한다", async () => {
       prisma.user.findUnique.mockResolvedValue(mockUser);
       prisma.matchParticipant.findMany.mockResolvedValue([]);
 
@@ -374,7 +374,7 @@ describe("StatsService", () => {
   describe("getUserPositionStats", () => {
     const userId = "user-1";
 
-    it("외부 Riot 인제스트 매치를 제외하고 SQUADUP 내전만 조회한다", async () => {
+    it("외부 Riot 인제스트 매치를 제외하고 SQUADUP 게임만 조회한다", async () => {
       prisma.user.findUnique.mockResolvedValue({
         id: userId,
         username: "테스터",

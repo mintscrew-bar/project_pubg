@@ -550,7 +550,7 @@ export default function SummonerStatsPage() {
         { key: "ranked", label: "랭크" },
         { key: "normal", label: "일반" },
         { key: "aram", label: "칼바람" },
-        { key: "custom", label: "내전" },
+        { key: "custom", label: "게임" },
         { key: "all", label: "전체" },
         { key: "nexus", label: "DROP.ing" },
       ]

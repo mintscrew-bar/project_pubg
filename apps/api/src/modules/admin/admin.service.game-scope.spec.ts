@@ -190,7 +190,7 @@ describe("AdminService 게임 구분", () => {
     });
   });
 
-  it("게임을 고르면 그 게임 전용 지표를 채운다 — 배그는 스크림, 롤은 내전 기록", async () => {
+  it("게임을 고르면 그 게임 전용 지표를 채운다 — 배그는 스크림, 롤은 게임 기록", async () => {
     const pubg = makeService({
       scrim: { count: jest.fn().mockResolvedValue(4), findMany: jest.fn() },
     });

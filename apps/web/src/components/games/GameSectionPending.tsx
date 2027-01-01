@@ -9,16 +9,16 @@ import {
 /** 화면별 안내 문구. "준비 중"만 띄우면 뭘 기다리는지 알 수 없다. */
 const SECTION_COPY: Record<GameSection, { label: string; detail: string }> = {
   tournaments: {
-    label: "내전",
+    label: "게임",
     detail: "방 개설과 팀 편성을 준비하고 있습니다.",
   },
   matches: {
-    label: "내전 전적",
+    label: "게임 전적",
     detail: "스크림 결과 수집이 붙으면 라운드별 순위와 킬이 여기에 쌓입니다.",
   },
   ranking: {
     label: "랭킹",
-    detail: "줄 세울 경기 기록이 아직 없습니다. 내전이 쌓이면 열립니다.",
+    detail: "줄 세울 경기 기록이 아직 없습니다. 게임이 쌓이면 열립니다.",
   },
   guide: {
     label: "가이드",
@@ -61,7 +61,7 @@ export function GameSectionPending({
             href={`/${GAMES[game].slug}/tournaments`}
             className="inline-flex min-h-11 items-center rounded-lg bg-accent-primary px-4 font-semibold text-accent-on transition-colors hover:bg-accent-hover"
           >
-            {GAMES[game].shortLabel} 내전 보러 가기
+            {GAMES[game].shortLabel} 게임 보러 가기
           </Link>
           <Link
             href={`/${fallback.slug}/${section}`}

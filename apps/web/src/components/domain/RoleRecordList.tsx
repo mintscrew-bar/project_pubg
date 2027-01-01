@@ -41,7 +41,7 @@ export const RoleRecordList: React.FC<RoleRecordListProps> = ({
   if (rows.length === 0) {
     return (
       <p className={`text-xs text-text-tertiary ${className ?? ""}`}>
-        라인별 기록이 아직 없습니다. 역할 선택을 거친 내전을 치르면 쌓입니다.
+        라인별 기록이 아직 없습니다. 역할 선택을 거친 게임을 치르면 쌓입니다.
       </p>
     );
   }

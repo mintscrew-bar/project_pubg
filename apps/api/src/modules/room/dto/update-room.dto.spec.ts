@@ -19,7 +19,7 @@ describe("UpdateRoomDto", () => {
     expect(
       run(
         wire({
-          name: "금요 내전",
+          name: "금요 게임",
           maxParticipants: 10,
           teamMode: "AUCTION",
           allowSpectators: true,
@@ -36,7 +36,7 @@ describe("UpdateRoomDto", () => {
         }),
       ),
     ).resolves.toMatchObject({
-      name: "금요 내전",
+      name: "금요 게임",
       teamMode: "AUCTION",
       password: null,
     }));
@@ -56,8 +56,8 @@ describe("UpdateRoomDto", () => {
   });
 
   it("방 이름의 HTML 은 제거된다 (생성 DTO 와 같은 정화)", async () => {
-    const res: any = await run({ name: "<b>내전</b>" });
-    expect(res.name).toBe("내전");
+    const res: any = await run({ name: "<b>게임</b>" });
+    expect(res.name).toBe("게임");
   });
 
   it.each([

@@ -89,7 +89,7 @@ export function ChannelVerifyModal({
     <Modal isOpen onClose={onClose} title={`${label} 채널 인증`}>
       <div className="space-y-4">
         <p className="text-sm text-text-secondary">
-          채널이 본인의 것인지 확인합니다. 인증을 마쳐야 스트리머 목록과 내전 방
+          채널이 본인의 것인지 확인합니다. 인증을 마쳐야 스트리머 목록과 게임 방
           목록에 <span className="font-semibold text-red-500">LIVE</span> 표시가
           붙습니다.
         </p>

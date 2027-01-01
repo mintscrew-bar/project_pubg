@@ -103,11 +103,11 @@ export default function TournamentsPage({
                   : "text-3xl font-bold tracking-[-0.035em] text-text-primary sm:text-4xl"
               }
             >
-              {desktop ? "내전" : `${game.label} 내전 방 목록`}
+              {desktop ? "게임" : `${game.label} 게임 방 목록`}
             </h1>
             {!desktop && (
               <p className="mt-3 max-w-xl text-sm leading-6 text-text-secondary">
-                참여할 내전 방을 선택하거나 새로 만들어보세요
+                참여할 게임 방을 선택하거나 새로 만들어보세요
               </p>
             )}
           </div>
@@ -119,7 +119,7 @@ export default function TournamentsPage({
                 <Input
                   ref={searchInputRef}
                   type="text"
-                  aria-label="내전 방 검색"
+                  aria-label="게임 방 검색"
                   placeholder="방 이름 또는 방장으로 검색... (/ 또는 Ctrl+K)"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
@@ -248,7 +248,7 @@ export default function TournamentsPage({
         <Modal
           isOpen={isCreatingRoom}
           onClose={() => setIsCreatingRoom(false)}
-          title="새 내전 방"
+          title="새 게임 방"
           // 세 단계로 나눈 폼 — 한 단계의 칸들이 편하게 들어가는 폭(760px)
           size="full"
           className="max-w-[760px]"

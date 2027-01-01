@@ -61,7 +61,7 @@ export function RoomInvitePopup() {
     <div
       role="dialog"
       aria-live="polite"
-      aria-label="내전 초대"
+      aria-label="게임 초대"
       className="fixed bottom-6 left-6 z-[60] w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-accent-primary/40 bg-bg-secondary p-4 shadow-2xl"
     >
       <div className="flex items-start gap-3">
@@ -74,7 +74,7 @@ export function RoomInvitePopup() {
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-accent-primary">
             <Swords className="h-3.5 w-3.5" />
-            내전 초대 · {gameLabel}
+            게임 초대 · {gameLabel}
           </p>
           <p className="mt-1 text-sm text-text-primary">
             <b>{invite.inviter.username}</b>님이 같이 하자고 합니다

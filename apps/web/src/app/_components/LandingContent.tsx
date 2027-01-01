@@ -41,7 +41,7 @@ function LandingFooter() {
           <div>
             <Logo size="sm" />
             <p className="mt-3 max-w-md text-xs leading-5 text-white/60">
-              배그 내전의 로비, 스쿼드 편성, 경기 결과를 연결하는 운영
+              배그 게임의 로비, 스쿼드 편성, 경기 결과를 연결하는 운영
               플랫폼입니다
             </p>
           </div>

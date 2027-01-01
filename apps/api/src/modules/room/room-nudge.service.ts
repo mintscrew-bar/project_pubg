@@ -193,7 +193,7 @@ export class RoomNudgeService {
             ]
           : [
               "📣 **Discord 대기실 입장 요청**",
-              `『${roomName}』 방장이 기다리고 있습니다. 대기실 음성 채널에 들어와야 내전을 시작할 수 있습니다.`,
+              `『${roomName}』 방장이 기다리고 있습니다. 대기실 음성 채널에 들어와야 게임을 시작할 수 있습니다.`,
             ];
       lines.push(
         `로비: ${roomLobbyUrl(appUrl, roomId, room.gameTitle as GameTitle)}`,

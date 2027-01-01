@@ -70,9 +70,9 @@ describe("guild-setup-panel", () => {
   });
 
   it("채널 이름은 비우면 기본값, 앞뒤 공백은 지운다", () => {
-    expect(normalizeChannelName("")).toBe("내전-모집");
-    expect(normalizeChannelName("   ")).toBe("내전-모집");
-    expect(normalizeChannelName(" 🎮┃내전 ")).toBe("🎮┃내전");
+    expect(normalizeChannelName("")).toBe("게임-모집");
+    expect(normalizeChannelName("   ")).toBe("게임-모집");
+    expect(normalizeChannelName(" 🎮┃게임 ")).toBe("🎮┃게임");
     expect(normalizeChannelName("가".repeat(150))).toHaveLength(100);
   });
 
@@ -164,7 +164,7 @@ describe("guild-setup-panel", () => {
       const { text, ids } = collect(
         buildSetupStepPanel(snap(), "channel", "w"),
       );
-      expect(text).toContain("예: 내전-모집");
+      expect(text).toContain("예: 게임-모집");
       expect(text).toContain("❷ 공지 채널");
       expect(ids).toEqual(
         expect.arrayContaining([
@@ -213,10 +213,10 @@ describe("guild-setup-panel", () => {
       );
     });
 
-    it("완료 카드 — 요약과 첫 내전 예시", () => {
+    it("완료 카드 — 요약과 첫 게임 예시", () => {
       const { text } = collect(buildSetupDonePanel(snap()));
       expect(text).toContain("<#c1>");
-      expect(text).toContain("/nexus schedule");
+      expect(text).toContain("/drop schedule");
     });
 
     it("멤버 알림 카드 — 받기·끄기", () => {

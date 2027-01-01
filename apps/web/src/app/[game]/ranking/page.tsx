@@ -149,7 +149,7 @@ function LolRankingPage() {
               랭킹
             </h1>
             <p className="mt-1 text-sm text-text-secondary">
-              DROP.ing 내전 기록으로 매기는 순위 · 1판만 해도 올라가요
+              DROP.ing 게임 기록으로 매기는 순위 · 1판만 해도 올라가요
             </p>
           </div>
           {data?.total != null && !debouncedSearch && (
@@ -241,21 +241,21 @@ function LolRankingPage() {
               <EmptyState
                 icon={Search}
                 title={`"${debouncedSearch}" 검색 결과가 없습니다`}
-                description="내전을 한 판 이상 한 플레이어만 랭킹에 있습니다. 닉네임이나 소환사명을 다시 확인해 주세요."
+                description="게임을 한 판 이상 한 플레이어만 랭킹에 있습니다. 닉네임이나 소환사명을 다시 확인해 주세요."
               />
             ) : role && rankings.length === 0 ? (
               <EmptyState
                 icon={Trophy}
-                title="이 라인으로 기록된 내전이 아직 없습니다"
-                description="라인별 랭킹은 역할 선택에서 이 라인으로 배정돼 끝까지 치른 내전만 셉니다."
+                title="이 라인으로 기록된 게임이 아직 없습니다"
+                description="라인별 랭킹은 역할 선택에서 이 라인으로 배정돼 끝까지 치른 게임만 셉니다."
               />
             ) : rankings.length === 0 ? (
               <EmptyState
                 icon={Trophy}
                 title="아직 랭킹에 오른 플레이어가 없습니다"
-                description="내전을 한 판만 해도 랭킹에 등록됩니다. 50점에서 시작해 경기마다 오르내리는 실력 점수 순으로 줄을 세웁니다. 첫 기록을 만들어보세요."
+                description="게임을 한 판만 해도 랭킹에 등록됩니다. 50점에서 시작해 경기마다 오르내리는 실력 점수 순으로 줄을 세웁니다. 첫 기록을 만들어보세요."
                 action={{
-                  label: "내전 방 둘러보기",
+                  label: "게임 방 둘러보기",
                   onClick: () => router.push(`${gamePrefix}/tournaments`),
                 }}
               />
@@ -423,13 +423,13 @@ function MyRankCard({
           아직 내 순위가 없어요
         </p>
         <p className="mt-1 text-xs text-text-tertiary">
-          내전을 한 판만 끝까지 해도 랭킹에 올라가요.
+          게임을 한 판만 끝까지 해도 랭킹에 올라가요.
         </p>
         <Link
           href={tournamentsHref}
           className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-accent-primary hover:underline"
         >
-          내전 방 둘러보기 <ArrowRight className="h-3.5 w-3.5" />
+          게임 방 둘러보기 <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
     );
@@ -486,8 +486,8 @@ function ScoreHelp() {
         내리지도 않고 실력만 반영됩니다. 점수와 판수가 같으면 공동 순위입니다.
       </p>
       <p className="mt-1.5 text-xs leading-relaxed text-text-tertiary">
-        Riot 기록이 없는 내전(코드 없는 사설방)은 승패와 칭찬만 반영합니다. 라인
-        탭은 그 라인으로 배정돼 끝까지 치른 내전만 셉니다.
+        Riot 기록이 없는 게임(코드 없는 사설방)은 승패와 칭찬만 반영합니다. 라인
+        탭은 그 라인으로 배정돼 끝까지 치른 게임만 셉니다.
       </p>
     </details>
   );

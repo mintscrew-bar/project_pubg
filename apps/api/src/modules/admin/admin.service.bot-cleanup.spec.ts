@@ -34,7 +34,7 @@ describe("봇 정리", () => {
     expect(prisma.match.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("봇만 한 내전의 조건: 스냅샷이 있고 전부 봇 유저다 — 모르면 지우지 않는다", async () => {
+  it("봇만 한 게임의 조건: 스냅샷이 있고 전부 봇 유저다 — 모르면 지우지 않는다", async () => {
     const { service, prisma } = make();
     await service.getBotCleanupPreview();
 

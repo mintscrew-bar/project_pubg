@@ -165,10 +165,10 @@ export class TasksService {
       const captured =
         await this.matchDataCollectionService.captureLiveGameIds();
       if (captured > 0) {
-        this.logger.log(`진행 중 내전 게임 ID 확보: ${captured}건`);
+        this.logger.log(`진행 중 게임의 매치 ID 확보: ${captured}건`);
       }
     } catch (error) {
-      this.logger.error("진행 중 내전 게임 ID 확보 실패", error);
+      this.logger.error("진행 중 게임의 매치 ID 확보 실패", error);
     } finally {
       await this.redis.releaseLock(lockKey, lockToken);
     }

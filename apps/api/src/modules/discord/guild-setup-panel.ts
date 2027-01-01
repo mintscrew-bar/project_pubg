@@ -15,7 +15,7 @@ import {
 } from "discord.js";
 
 /*
- * 서버 초기 설정 카드 (`/nexus setup`, 봇이 서버에 들어올 때).
+ * 서버 초기 설정 카드 (`/drop setup`, 봇이 서버에 들어올 때).
  *
  * 봇을 넣은 관리자들이 설정 명령을 찾지 못해 헤맸다. 명령어 이름·옵션을 외우지 않아도
  * 버튼과 선택 목록만으로 끝나게, 질문 하나씩 묻는 단계형 카드로 만든다.
@@ -37,8 +37,8 @@ export const ALERT_ON_ID = "nx_alert:on";
 export const ALERT_OFF_ID = "nx_alert:off";
 
 /** 새 공지 채널·알림 역할 기본 이름 — 관리자에게는 "예:" 로만 보인다 */
-export const DEFAULT_ANNOUNCE_CHANNEL_NAME = "내전-모집";
-export const DEFAULT_ALERT_ROLE_NAME = "내전 알림";
+export const DEFAULT_ANNOUNCE_CHANNEL_NAME = "게임-모집";
+export const DEFAULT_ALERT_ROLE_NAME = "게임 알림";
 
 export type SetupStep = "perm" | "channel" | "alert" | "finish";
 /**
@@ -261,7 +261,7 @@ function addNav(
     );
   }
   c.addTextDisplayComponents(
-    text("-# 언제든 `/nexus setup` 으로 다시 열어 고칠 수 있어요"),
+    text("-# 언제든 `/drop setup` 으로 다시 열어 고칠 수 있어요"),
   );
 }
 
@@ -281,7 +281,7 @@ const ok = (yes: boolean) => (yes ? "✅" : "❌");
 /** 봇이 들어온 직후 카드 — 버튼 하나 */
 export function buildSetupStartPanel(s: GuildSetupSnapshot): SetupPanelPayload {
   const c = new ContainerBuilder();
-  addHeader(c, s, "1분이면 이 서버에서 내전을 열 수 있어요");
+  addHeader(c, s, "1분이면 이 서버에서 게임을 열 수 있어요");
   c.addSeparatorComponents(gap(true));
   c.addTextDisplayComponents(
     text(
@@ -338,7 +338,7 @@ function stepPerm(c: ContainerBuilder, s: GuildSetupSnapshot, mode: SetupMode) {
         missing.length === 0
           ? "### 봇 권한이 모두 있어요"
           : "### 봇 권한이 조금 모자라요",
-        `${ok(s.perms.manageChannels)} 음성 방 만들기·지우기 — 내전마다 대기실과 팀 방을 만들어요`,
+        `${ok(s.perms.manageChannels)} 음성 방 만들기·지우기 — 게임마다 대기실과 팀 방을 만들어요`,
         `${ok(s.perms.moveMembers)} 멤버 옮기기 — 팀이 정해지면 팀 방으로 옮겨 줘요`,
         `${ok(s.perms.manageRoles)} 역할 관리 — 알림 역할을 만들고 멤버에게 붙여 줘요`,
         missing.length > 0
@@ -378,7 +378,7 @@ function stepChannel(
     text(
       [
         "### 모집 공지는 어느 채널에 올릴까요?",
-        "내전이 열리면 참가 버튼이 달린 공지가 여기에 올라와요.",
+        "게임이 열리면 참가 버튼이 달린 공지가 여기에 올라와요.",
         s.announce.channelId && s.announce.exists
           ? `-# 지금: <#${s.announce.channelId}>`
           : "",
@@ -430,7 +430,7 @@ function stepAlert(
   c.addTextDisplayComponents(
     text(
       [
-        "### 내전이 열리면 누구에게 알릴까요?",
+        "### 게임이 열리면 누구에게 알릴까요?",
         "알림 역할을 정하면 공지에 멘션이 붙어요. 멤버는 공지 채널의 버튼으로 직접 받고 끌 수 있어요.",
         s.alertRole.roleId && s.alertRole.exists
           ? `-# 지금: <@&${s.alertRole.roleId}>`
@@ -485,9 +485,9 @@ function stepFinish(
   c.addTextDisplayComponents(
     text(
       [
-        "### 다른 서버에서 열린 내전도 받을까요?",
+        "### 다른 서버에서 열린 게임도 받을까요?",
         "서버 하나로 10명을 채우기는 어려워요. 받으면 DROP.ing을 쓰는 다른 서버의 모집 공지도 여기에 올라와요.",
-        `-# 지금: ${s.crossGuild ? "받는 중" : "우리 서버 내전만"}`,
+        `-# 지금: ${s.crossGuild ? "받는 중" : "우리 서버 게임만"}`,
       ].join("\n"),
     ),
   );
@@ -501,7 +501,7 @@ function stepFinish(
   option(
     c,
     "우리 서버만",
-    "이 서버에서 연 내전 공지만 올려요",
+    "이 서버에서 연 게임 공지만 올려요",
     button(setupId("cross", mode, "off"), "우리 서버만"),
   );
   addNav(c, "finish", mode);
@@ -516,10 +516,10 @@ export function buildSetupDonePanel(s: GuildSetupSnapshot): SetupPanelPayload {
   c.addTextDisplayComponents(
     text(
       [
-        "## ✅ 설정 끝! 이제 내전을 열 수 있어요",
+        "## ✅ 설정 끝! 이제 게임을 열 수 있어요",
         `**공지 채널** ${s.announce.channelId ? `<#${s.announce.channelId}>` : "없음"}`,
         `**알림 역할** ${s.alertRole.roleId ? `<@&${s.alertRole.roleId}>` : "없음"}`,
-        `**다른 서버 내전** ${s.crossGuild ? "받기" : "우리 서버만"}`,
+        `**다른 서버 게임** ${s.crossGuild ? "받기" : "우리 서버만"}`,
       ].join("\n"),
     ),
   );
@@ -527,9 +527,9 @@ export function buildSetupDonePanel(s: GuildSetupSnapshot): SetupPanelPayload {
   c.addTextDisplayComponents(
     text(
       [
-        "**첫 내전 열어 보기**",
-        "```/nexus schedule time:오늘 21:00 mode:자동 밸런스```",
-        "-# 나중에 해도 돼요 · 클랜 연결 `/nexus linkclan` · 기본 역할 `/nexus setuproles` · 인증 패널 `/nexus setupverifypanel`",
+        "**첫 게임 열어 보기**",
+        "```/drop schedule time:오늘 21:00 mode:자동 밸런스```",
+        "-# 나중에 해도 돼요 · 클랜 연결 `/drop linkclan` · 기본 역할 `/drop setuproles` · 인증 패널 `/drop setupverifypanel`",
       ].join("\n"),
     ),
   );
@@ -577,7 +577,7 @@ export function buildSetupStatusPanel(
     option(
       c,
       "❌ 서버 연동",
-      "웹에서 서버를 다시 연동해야 내전이 열려요",
+      "웹에서 서버를 다시 연동해야 게임이 열려요",
       linkButton(s.appUrl, "웹에서 연동"),
     );
   }
@@ -606,8 +606,8 @@ export function buildSetupStatusPanel(
   );
   option(
     c,
-    `${s.crossGuild ? "🌐" : "🏠"} 다른 서버 내전`,
-    s.crossGuild ? "받는 중" : "우리 서버 내전만",
+    `${s.crossGuild ? "🌐" : "🏠"} 다른 서버 게임`,
+    s.crossGuild ? "받는 중" : "우리 서버 게임만",
     button(
       setupId("cross", "f", s.crossGuild ? "off" : "on"),
       s.crossGuild ? "끄기" : "켜기",
@@ -616,7 +616,7 @@ export function buildSetupStatusPanel(
   c.addSeparatorComponents(gap(true));
   c.addTextDisplayComponents(
     text(
-      `-# ${s.clanLinked ? "✅ 클랜 연결됨" : "클랜 연결 `/nexus linkclan`"} · 기본 역할 \`/nexus setuproles\` · 인증 패널 \`/nexus setupverifypanel\``,
+      `-# ${s.clanLinked ? "✅ 클랜 연결됨" : "클랜 연결 `/drop linkclan`"} · 기본 역할 \`/drop setuproles\` · 인증 패널 \`/drop setupverifypanel\``,
     ),
   );
   c.addActionRowComponents(
@@ -634,8 +634,8 @@ export function buildAlertOptInPanel(roleId: string): SetupPanelPayload {
   c.addTextDisplayComponents(
     text(
       [
-        "### 🔔 내전 알림 받기",
-        `내전이 열리면 <@&${roleId}> 멘션으로 알려 드려요. 언제든 끌 수 있어요.`,
+        "### 🔔 게임 알림 받기",
+        `게임이 열리면 <@&${roleId}> 멘션으로 알려 드려요. 언제든 끌 수 있어요.`,
       ].join("\n"),
     ),
   );

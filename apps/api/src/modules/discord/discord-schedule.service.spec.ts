@@ -55,7 +55,7 @@ function createHarness(room: Record<string, unknown>) {
 function scheduledRoom(overrides: Record<string, unknown> = {}) {
   return {
     id: "room-1",
-    name: "9월 1일 내전",
+    name: "9월 1일 게임",
     maxParticipants: 10,
     scheduledAt: minutesFromNow(60),
     createdAt: new Date(NOW.getTime() - 6 * 60 * 60_000),
@@ -130,7 +130,7 @@ describe("DiscordScheduleService.processScheduledRooms", () => {
     // 팀 채널 정원은 게임·모드를 따라간다. 롤은 팀 5인 (대기실은 제한 없음).
     expect(voiceService.createRoomChannels).toHaveBeenCalledWith(
       "room-1",
-      "9월 1일 내전",
+      "9월 1일 게임",
       2,
       { teamSize: 5, squadsPerTeam: 1, maxParticipants: 10 },
     );
@@ -190,7 +190,7 @@ describe("DiscordScheduleService.processScheduledRooms", () => {
     expect(botService.sendDirectMessages).toHaveBeenCalledTimes(1);
     const [recipients, content] = botService.sendDirectMessages.mock.calls[0];
     expect(recipients).toEqual(["discord-1"]);
-    expect(content).toContain("9월 1일 내전");
+    expect(content).toContain("9월 1일 게임");
     expect(content).toContain(
       "https://nexus.test/pubg/tournaments/room-1/lobby",
     );
@@ -228,7 +228,7 @@ describe("DiscordScheduleService.processScheduledRooms", () => {
 function staleRoom(overrides: Record<string, unknown> = {}) {
   return {
     id: "room-1",
-    name: "9월 1일 내전",
+    name: "9월 1일 게임",
     maxParticipants: 10,
     discordCategoryId: "category-1",
     host: { authProviders: [{ providerId: "host-discord" }] },
@@ -264,8 +264,8 @@ describe("DiscordScheduleService.closeStaleRecruitments", () => {
 
     const [recipients, content] = botService.sendDirectMessages.mock.calls[0];
     expect(recipients).toEqual(["host-discord"]);
-    expect(content).toContain("9월 1일 내전");
-    expect(content).toContain("/nexus schedule");
+    expect(content).toContain("9월 1일 게임");
+    expect(content).toContain("/drop schedule");
     // 방은 남는다 — 로비 링크를 함께 준다.
     expect(content).toContain(
       "https://nexus.test/pubg/tournaments/room-1/lobby",

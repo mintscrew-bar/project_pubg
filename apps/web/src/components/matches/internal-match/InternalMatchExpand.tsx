@@ -50,7 +50,7 @@ export function InternalMatchExpand({
   if (isError || !data) {
     return (
       <p className="py-8 text-center text-sm text-text-tertiary">
-        내전 기록을 불러오지 못했습니다.
+        게임 기록을 불러오지 못했습니다.
       </p>
     );
   }

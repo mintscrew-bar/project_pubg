@@ -5,7 +5,7 @@ import { jsonLdHtml } from "@/lib/json-ld";
 export const metadata: Metadata = {
   title: "커뮤니티",
   description:
-    "배그 내전 후기, 게임 팁과 질문을 DROP.ing 커뮤니티에서 나눠보세요.",
+    "배그 게임 후기, 게임 팁과 질문을 DROP.ing 커뮤니티에서 나눠보세요.",
   alternates: {
     canonical: absoluteUrl("/community"),
   },
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     images: DEFAULT_OG_IMAGES,
     title: "커뮤니티 | DROP.ing",
     description:
-      "배그 내전 후기, 게임 팁과 질문을 DROP.ing 커뮤니티에서 나눠보세요.",
+      "배그 게임 후기, 게임 팁과 질문을 DROP.ing 커뮤니티에서 나눠보세요.",
     url: absoluteUrl("/community"),
   },
 };
@@ -22,7 +22,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebPage",
   name: `커뮤니티 | ${SITE_NAME}`,
-  description: "배그 내전 커뮤니티 게시판",
+  description: "배그 게임 커뮤니티 게시판",
   url: absoluteUrl("/community"),
   breadcrumb: {
     "@type": "BreadcrumbList",

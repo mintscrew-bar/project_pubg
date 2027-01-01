@@ -114,7 +114,7 @@ export default function SnakeDraftPage() {
   useEffect(() => {
     if (!sessionAbortedAt) return;
     addToast(
-      sessionAbortMessage ?? "내전이 종료되어 로비로 이동합니다.",
+      sessionAbortMessage ?? "게임이 종료되어 로비로 이동합니다.",
       "warning",
     );
     clearSessionAbort();
@@ -138,11 +138,11 @@ export default function SnakeDraftPage() {
     setIsAborting(true);
     try {
       await roomApi.abortToLobby(draftId);
-      addToast("내전을 종료하고 대기실로 복귀합니다.", "success");
+      addToast("게임을 종료하고 대기실로 복귀합니다.", "success");
       router.push(`${gamePrefix}/tournaments/${draftId}/lobby`);
     } catch (err: any) {
       addToast(
-        err?.response?.data?.message || "내전 종료에 실패했습니다.",
+        err?.response?.data?.message || "게임 종료에 실패했습니다.",
         "error",
       );
     } finally {

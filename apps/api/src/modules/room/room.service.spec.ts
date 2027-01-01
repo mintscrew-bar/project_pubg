@@ -184,7 +184,7 @@ describe("RoomService", () => {
       });
     });
 
-    it("진행 중인 다른 내전이 있으면 새 방 참가를 막는다", async () => {
+    it("진행 중인 다른 게임이 있으면 새 방 참가를 막는다", async () => {
       prisma.roomParticipant.findMany.mockResolvedValue([
         {
           roomId: "active-room",
@@ -477,7 +477,7 @@ describe("RoomService", () => {
     it("완료 매치는 스냅샷을 남기고 방/팀 FK만 분리한다", async () => {
       prisma.room.findUnique.mockResolvedValue({
         id: "room-1",
-        name: "여름 내전",
+        name: "여름 게임",
         teamMode: TeamMode.MANUAL_TEAM,
         host: { id: "host-1", username: "방장" },
       });
@@ -531,7 +531,7 @@ describe("RoomService", () => {
         data: expect.objectContaining({
           isInternal: true,
           roomIdSnapshot: "room-1",
-          roomName: "여름 내전",
+          roomName: "여름 게임",
           teamAIdSnapshot: "team-a",
           teamBIdSnapshot: "team-b",
           winnerIdSnapshot: "team-a",

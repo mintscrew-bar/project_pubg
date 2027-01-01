@@ -425,7 +425,7 @@ function LotStats({ profile }: { profile: Profile | null }) {
   const cells: { label: string; value: string; sub?: string; tone?: string }[] =
     [
       {
-        label: "내전 승률",
+        label: "게임 승률",
         value: games > 0 ? `${Math.round(stats!.winRate)}%` : dash,
         sub: games > 0 ? `${stats!.wins}승 ${stats!.losses}패` : "기록 없음",
         tone: games > 0 && stats!.winRate >= 60 ? "#4ADE80" : undefined,
@@ -468,7 +468,7 @@ function LotStats({ profile }: { profile: Profile | null }) {
 
   return (
     <div className="min-w-0">
-      <p className="mb-2.5 text-sm font-black text-white/55">내전 기록</p>
+      <p className="mb-2.5 text-sm font-black text-white/55">게임 기록</p>
       <div className="grid grid-cols-2 gap-1">
         {cells.map((cell) => (
           <div

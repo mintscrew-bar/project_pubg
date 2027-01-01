@@ -205,7 +205,7 @@ export default function ShopPage() {
           {MEDAL_LABEL} 상점
         </h1>
         <p className="mt-2 text-sm text-text-secondary">
-          내전을 끝까지 하면 {MEDAL_LABEL}을 받아요. 로그인하면 로비 카드와
+          게임을 끝까지 하면 {MEDAL_LABEL}을 받아요. 로그인하면 로비 카드와
           프로필을 꾸밀 수 있어요.
         </p>
         <Link
@@ -395,7 +395,7 @@ export default function ShopPage() {
             {MEDAL_LABEL} 상점
           </h1>
           <p className="mt-1 text-sm text-text-secondary">
-            내전을 끝까지 하고 매일 출석하면 {MEDAL_LABEL}을 받아요. 상품을
+            게임을 끝까지 하고 매일 출석하면 {MEDAL_LABEL}을 받아요. 상품을
             누르면 오른쪽에서 입어 볼 수 있어요.
           </p>
         </div>

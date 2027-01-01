@@ -226,7 +226,7 @@ export class AdminMatchEditService {
       select: EDIT_MATCH_SELECT,
     })) as EditMatch | null;
     if (!match || !match.isInternal) {
-      throw new NotFoundException("내전 기록을 찾을 수 없습니다.");
+      throw new NotFoundException("게임 기록을 찾을 수 없습니다.");
     }
     return match;
   }

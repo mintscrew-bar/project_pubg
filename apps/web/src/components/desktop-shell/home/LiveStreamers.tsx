@@ -113,7 +113,7 @@ export function LiveStreamers() {
             </b>
             <span className="block truncate text-xs text-white/75">
               {s.activeRoom ? (
-                <span className="font-bold text-[#a5b4fc]">시참 내전 참가</span>
+                <span className="font-bold text-[#a5b4fc]">시참 게임 참가</span>
               ) : (
                 (s.live?.title ?? s.channelName)
               )}

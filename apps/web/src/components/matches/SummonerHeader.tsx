@@ -176,13 +176,13 @@ export function SummonerHeader({
       ]
         .filter(Boolean)
         .join(" · ") ||
-      (recent.tab === "nexus" && !recent.isLoading ? "내전 기록엔 없음" : "");
+      (recent.tab === "nexus" && !recent.isLoading ? "게임 기록엔 없음" : "");
   const goldSub = noGames
     ? "최근 전적 없음"
     : rs?.soloKillsPerGame != null
       ? `솔로킬 판당 ${rs.soloKillsPerGame.toFixed(1)}`
       : recent.tab === "nexus" && !recent.isLoading
-        ? "내전 기록엔 없음"
+        ? "게임 기록엔 없음"
         : "";
   const basisLabel = (name: string) => (
     <>
@@ -310,7 +310,7 @@ export function SummonerHeader({
           }
         />
         <Stat
-          label="DROP.ing 내전"
+          label="DROP.ing 게임"
           value={nexusRanking?.globalRank ? `#${nexusRanking.globalRank}` : "—"}
           valueClassName={cn(
             valueSize,

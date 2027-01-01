@@ -288,7 +288,7 @@ const WAITING_PARTICIPANTS = Array.from({ length: 30 }).map((_, index) => {
 const common = (status: string) => ({
   room: {
     id: "room1",
-    name: "제1회 DROP.ing 내전 리그",
+    name: "제1회 DROP.ing 게임 리그",
     status,
     teamMode: status === "DRAFT" ? "AUCTION" : "SNAKE_DRAFT",
     participantCount: 10,
@@ -1275,7 +1275,7 @@ export const PREVIEW_TRANSITIONS: Record<
 > = {
   waiting: {
     label: "WAITING ROOM",
-    subLabel: "내전 대기",
+    subLabel: "게임 대기",
     eyebrow: "ROOM STATUS",
     tone: "phase",
   },
@@ -1486,7 +1486,7 @@ export function PreviewStage({
             )
           : kmBase.players,
     };
-    const mockTitle = br ? "주말 배틀로얄 내전" : "토요일 스트리머 킬내기";
+    const mockTitle = br ? "주말 배틀로얄 게임" : "토요일 스트리머 킬내기";
     // 자유 구성은 팀 칸 명단을 players.teamId 로만 잡는다(빈 자리 보이게)
     const mockTeams =
       sceneKey === "pubgManual"

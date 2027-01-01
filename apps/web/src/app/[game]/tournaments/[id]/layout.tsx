@@ -25,13 +25,13 @@ type RoomShareInfo = {
 function modeLabel(mode: RoomShareInfo["teamMode"]): string {
   switch (mode) {
     case "AUCTION":
-      return "경매 내전";
+      return "경매 게임";
     case "SNAKE_DRAFT":
-      return "스네이크 드래프트 내전";
+      return "스네이크 드래프트 게임";
     case "AUTO_BALANCE":
-      return "자동 밸런스 내전";
+      return "자동 밸런스 게임";
     case "MANUAL_TEAM":
-      return "자유 팀 선택 내전";
+      return "자유 팀 선택 게임";
   }
 }
 
@@ -47,8 +47,8 @@ export async function generateMetadata({
 
   // 방 정보를 못 가져오면(삭제·종료 등) 일반 내전 메타데이터로 폴백
   const fallback: Metadata = {
-    title: "내전 방",
-    description: "DROP.ing에서 내전 방에 참여하세요.",
+    title: "게임 방",
+    description: "DROP.ing에서 게임 방에 참여하세요.",
     robots: NOINDEX,
   };
 
@@ -70,7 +70,7 @@ export async function generateMetadata({
     const title = `${roomName} · ${label}`;
     const description = `${headcount} · ${label}${
       room.hostName ? ` · 방장 ${room.hostName}` : ""
-    } — 지금 DROP.ing에서 ${gameLabel} 내전에 참여하세요.`;
+    } — 지금 DROP.ing에서 ${gameLabel} 게임에 참여하세요.`;
     // 링크는 실제 서비스 경로여야 한다. 옛 경로를 쓰면 공유할 때마다 308을 한 번 더 탄다.
     const url = absoluteUrl(`/${gameSlug}/tournaments/${id}/lobby`);
     const cardTitle = `[${label}] ${roomName}`;

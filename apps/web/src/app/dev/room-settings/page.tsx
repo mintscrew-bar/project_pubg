@@ -21,7 +21,7 @@ function Preview() {
       <Modal
         isOpen
         onClose={() => {}}
-        title="새 내전 방"
+        title="새 게임 방"
         size="full"
         className="max-w-[760px]"
       >
@@ -35,7 +35,7 @@ function Preview() {
       onClose={() => {}}
       room={{
         id: "preview",
-        name: "금요일 밤 5:5 내전",
+        name: "금요일 밤 5:5 게임",
         maxParticipants: 10,
         isPrivate: false,
         teamMode: "AUCTION",

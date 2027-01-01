@@ -28,7 +28,7 @@ export function decideOpsIssues(counts: {
     issues.push({
       kind: "LOL_STALLED",
       count: counts.lolStalled,
-      summary: `Riot 전적 수집을 ${MAX_COLLECT_ATTEMPTS}회 시도하고 포기한 내전이 ${counts.lolStalled}건 있습니다. Riot 쪽 문제가 풀렸다면 관리자 > 내전 기록에서 수집 재시도를 누르세요.`,
+      summary: `Riot 전적 수집을 ${MAX_COLLECT_ATTEMPTS}회 시도하고 포기한 게임이 ${counts.lolStalled}건 있습니다. Riot 쪽 문제가 풀렸다면 관리자 > 게임 기록에서 수집 재시도를 누르세요.`,
     });
   }
   if (counts.pubgErrors >= PUBG_ERROR_THRESHOLD) {

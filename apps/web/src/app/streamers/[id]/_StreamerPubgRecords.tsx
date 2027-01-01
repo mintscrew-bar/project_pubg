@@ -28,7 +28,7 @@ export function StreamerPubgRecords({ userId }: { userId: string }) {
   if (isError || !data) {
     return (
       <div className="px-4 py-12 text-center text-sm text-text-tertiary sm:px-6">
-        내전 전적을 볼 수 없어요.
+        게임 전적을 볼 수 없어요.
       </div>
     );
   }

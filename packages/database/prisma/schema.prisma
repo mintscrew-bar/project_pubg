@@ -737,7 +737,7 @@ model DiscordGuildLink {
   acceptsCrossGuildRooms Boolean @default(true)
 
   /// 사이트 공지와 서로 옮겨 적는 디스코드 채널(공식 서버의 #공지).
-  /// `/nexus setupserver` 가 채운다. 이 채널에 운영진이 쓴 글은 사이트 공지로 올라가고,
+  /// `/drop setupserver` 가 채운다. 이 채널에 운영진이 쓴 글은 사이트 공지로 올라가고,
   /// 사이트 공지는 이 채널에 올라간다.
   noticeChannelId String?
 

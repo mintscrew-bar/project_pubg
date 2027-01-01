@@ -240,7 +240,7 @@ function AddAccountModalInner({
       if (!showCloseWarning) {
         setShowCloseWarning(true);
         setLocalError(
-          "역할 및 챔피언 선택을 완료하지 않으면 내전에 참여할 수 없습니다. 다시 열면 이 단계부터 이어서 진행할 수 있습니다.",
+          "역할 및 챔피언 선택을 완료하지 않으면 게임에 참여할 수 없습니다. 다시 열면 이 단계부터 이어서 진행할 수 있습니다.",
         );
         return;
       }
@@ -350,7 +350,7 @@ function AddAccountModalInner({
       case 2:
         return "입력은 선택 사항입니다. 등록 후 계정 수정에서도 추가할 수 있습니다.";
       case 3:
-        return "역할과 선호 챔피언은 내전 팀 배정과 밸런싱에 사용됩니다. 처음 한 번만 설정하면 됩니다.";
+        return "역할과 선호 챔피언은 게임 팀 배정과 밸런싱에 사용됩니다. 처음 한 번만 설정하면 됩니다.";
       default:
         return "";
     }

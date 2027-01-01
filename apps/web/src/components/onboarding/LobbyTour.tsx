@@ -98,7 +98,7 @@ export function LobbyTour({ gameTitle }: { gameTitle?: GameTitle }) {
 
   return (
     <GuidedTour
-      ariaLabel="내전 로비 사용 가이드"
+      ariaLabel="게임 로비 사용 가이드"
       steps={STEPS[gameTitle ?? "LOL"] ?? STEPS.LOL}
       storageKey={getUserOnboardingStorageKey(LOBBY_TOUR_STORAGE_KEY, userId)}
       startDelay={900}

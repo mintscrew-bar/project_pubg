@@ -5,7 +5,7 @@ import { jsonLdHtml } from "@/lib/json-ld";
 export const metadata: Metadata = {
   title: "클랜",
   description:
-    "DROP.ing 클랜 목록을 탐색하고 내전 팀에 합류하세요. 클랜 검색과 모집 현황을 한눈에 확인합니다.",
+    "DROP.ing 클랜 목록을 탐색하고 게임 팀에 합류하세요. 클랜 검색과 모집 현황을 한눈에 확인합니다.",
   alternates: {
     canonical: absoluteUrl("/clans"),
   },
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     images: DEFAULT_OG_IMAGES,
     title: "클랜 브라우저 | DROP.ing",
     description:
-      "배그 내전 클랜을 찾고 합류하세요. 클랜 모집 현황을 실시간으로 확인할 수 있습니다.",
+      "배그 게임 클랜을 찾고 합류하세요. 클랜 모집 현황을 실시간으로 확인할 수 있습니다.",
     url: absoluteUrl("/clans"),
   },
 };
@@ -22,7 +22,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebPage",
   name: `클랜 브라우저 | ${SITE_NAME}`,
-  description: "배그 내전 클랜 목록 및 검색 페이지",
+  description: "배그 게임 클랜 목록 및 검색 페이지",
   url: absoluteUrl("/clans"),
   breadcrumb: {
     "@type": "BreadcrumbList",

@@ -29,7 +29,7 @@ describe("DesktopResultService", () => {
   };
   const completed = (over: any = {}) => ({
     id: "m1",
-    roomName: "치지직 알트탭 시참 내전",
+    roomName: "치지직 알트탭 시참 게임",
     status: "COMPLETED",
     completedAt: new Date(NOW - 60_000),
     startedAt: new Date(NOW - 30 * 60_000),
@@ -65,7 +65,7 @@ describe("DesktopResultService", () => {
     const { service } = make([completed()]);
     await expect(service.lastResult("u1", NOW)).resolves.toMatchObject({
       matchId: "m1",
-      roomName: "치지직 알트탭 시참 내전",
+      roomName: "치지직 알트탭 시참 게임",
       winnerSide: "blue",
       blueName: "블루 팀",
       redName: "레드 팀",

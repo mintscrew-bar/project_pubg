@@ -211,7 +211,7 @@ export default function MedalHistoryPage() {
         )}
         {!history.isLoading && items.length === 0 && (
           <div className="rounded-xl bg-bg-secondary py-12 text-center text-sm text-text-tertiary">
-            아직 받은 {MEDAL_LABEL}이 없어요. 내전을 끝까지 하면 받아요.
+            아직 받은 {MEDAL_LABEL}이 없어요. 게임을 끝까지 하면 받아요.
           </div>
         )}
         {groupByDay(items).map((g) => {

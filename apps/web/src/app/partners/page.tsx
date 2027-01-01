@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     images: DEFAULT_OG_IMAGES,
     title: "DROP.ing 파트너 모집",
     description:
-      "방송 파티와 클랜 내전을 더 쉽고 재밌게 운영할 스트리머, 클랜 파트너를 찾고 있어요.",
+      "방송 파티와 클랜 게임을 더 쉽고 재밌게 운영할 스트리머, 클랜 파트너를 찾고 있어요.",
     url: absoluteUrl("/partners"),
   },
 };
@@ -28,21 +28,21 @@ const partnerCards = [
     href: "/settings?tab=broadcast",
     icon: Radio,
     title: "스트리머로 함께하기",
-    body: "프로필에서 방송 채널과 소개를 정리하고, 시참 내전과 커뮤니티 내전 운영에 DROP.ing을 활용해요.",
+    body: "프로필에서 방송 채널과 소개를 정리하고, 시참 게임과 커뮤니티 게임 운영에 DROP.ing을 활용해요.",
     cta: "방송 채널 연결하기",
   },
   {
     href: "/clans",
     icon: Users,
     title: "클랜 찾기·운영하기",
-    body: "클랜을 만들고 멤버를 모집하거나, 모집 중인 클랜을 찾아 함께 내전을 시작해요.",
+    body: "클랜을 만들고 멤버를 모집하거나, 모집 중인 클랜을 찾아 함께 게임을 시작해요.",
     cta: "클랜 보러가기",
   },
   {
     href: "/settings?tab=accounts",
     icon: Bot,
     title: "Discord 봇 추가하기",
-    body: "내 서버에 DROP.ing 봇을 추가해 내전 음성 채널 생성과 진행 흐름을 더 편하게 만들어요.",
+    body: "내 서버에 DROP.ing 봇을 추가해 게임 음성 채널 생성과 진행 흐름을 더 편하게 만들어요.",
     cta: "봇 추가하러 가기",
   },
   {
@@ -68,7 +68,7 @@ export default function PartnersPage() {
             스트리머, 클랜을 찾고 있어요
           </h1>
           <p className="mt-5 text-sm leading-relaxed text-text-secondary md:text-lg">
-            방송 파티와 클랜 내전을 더 쉽고 재밌게 운영할 수 있도록, 기존
+            방송 파티와 클랜 게임을 더 쉽고 재밌게 운영할 수 있도록, 기존
             기능으로 바로 이어지는 안내를 모아두었습니다.
           </p>
         </div>

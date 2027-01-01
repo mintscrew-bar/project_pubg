@@ -55,7 +55,9 @@ function numberOrZero(value: unknown) {
 }
 
 function aggregateRecentMatches(matches: any[]) {
-  return matches.reduce<Pick<StatAggregate, "games" | "kills" | "deaths" | "assists">>(
+  return matches.reduce<
+    Pick<StatAggregate, "games" | "kills" | "deaths" | "assists">
+  >(
     (acc, match) => {
       const participant = match.participant ?? {};
       acc.games += 1;
@@ -73,7 +75,10 @@ function aggregateRankedChampions(champions: RankedChampionStat[]) {
     (acc, champion) => {
       const games = numberOrZero(champion.games);
       const wins = numberOrZero(champion.wins);
-      const losses = champion.losses == null ? Math.max(0, games - wins) : numberOrZero(champion.losses);
+      const losses =
+        champion.losses == null
+          ? Math.max(0, games - wins)
+          : numberOrZero(champion.losses);
       acc.games += games;
       acc.wins += wins;
       acc.losses += losses;
@@ -123,7 +128,12 @@ export function getCombinedProfileMetrics({
     avgKills: kdaGames > 0 ? kills / kdaGames : 0,
     avgDeaths: kdaGames > 0 ? deaths / kdaGames : 0,
     avgAssists: kdaGames > 0 ? assists / kdaGames : 0,
-    avgKda: kdaGames > 0 ? (deaths === 0 ? kills + assists : (kills + assists) / deaths) : 0,
+    avgKda:
+      kdaGames > 0
+        ? deaths === 0
+          ? kills + assists
+          : (kills + assists) / deaths
+        : 0,
   };
 }
 
@@ -140,7 +150,10 @@ export function WinRateSparkline({ matches }: { matches: any[] }) {
   const innerWidth = 34;
   const xStart = 6;
   const points = outcomes.map((won, index) => {
-    const x = outcomes.length === 1 ? width / 2 : xStart + (index * innerWidth) / (outcomes.length - 1);
+    const x =
+      outcomes.length === 1
+        ? width / 2
+        : xStart + (index * innerWidth) / (outcomes.length - 1);
     const y = won ? 6 : 16;
     return { x, y, won };
   });
@@ -148,7 +161,12 @@ export function WinRateSparkline({ matches }: { matches: any[] }) {
 
   return (
     <div className="h-5 w-11 opacity-70" title="최근 경기 승패 흐름">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full" role="img" aria-label="최근 승패 그래프">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-full w-full"
+        role="img"
+        aria-label="최근 승패 그래프"
+      >
         <polyline
           points={pointPath}
           fill="none"
@@ -166,11 +184,22 @@ function clampRating(value?: number | null) {
   return Math.max(0, Math.min(5, Number(value || 0)));
 }
 
-export function RatingStars({ value, className }: { value: number; className?: string }) {
+export function RatingStars({
+  value,
+  className,
+}: {
+  value: number;
+  className?: string;
+}) {
   const rounded = Math.round(clampRating(value));
 
   return (
-    <span className={cn("whitespace-nowrap text-lg leading-none text-accent-gold", className)}>
+    <span
+      className={cn(
+        "whitespace-nowrap text-lg leading-none text-accent-gold",
+        className,
+      )}
+    >
       {"★".repeat(rounded)}
       <span className="text-text-muted">{"★".repeat(5 - rounded)}</span>
     </span>
@@ -182,11 +211,18 @@ export function RepBar({ label, value }: { label: string; value: number }) {
   const safeValue = clampRating(value);
   return (
     <div className="flex items-center gap-3">
-      <span className="w-9 text-xs font-semibold text-text-tertiary">{label}</span>
+      <span className="w-9 text-xs font-semibold text-text-tertiary">
+        {label}
+      </span>
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg-elevated">
-        <div className="h-full rounded-full bg-accent-primary" style={{ width: `${(safeValue / 5) * 100}%` }} />
+        <div
+          className="h-full rounded-full bg-accent-primary"
+          style={{ width: `${(safeValue / 5) * 100}%` }}
+        />
       </div>
-      <span className="w-8 text-right text-xs font-bold text-text-secondary">{safeValue.toFixed(1)}</span>
+      <span className="w-8 text-right text-xs font-bold text-text-secondary">
+        {safeValue.toFixed(1)}
+      </span>
     </div>
   );
 }
@@ -220,19 +256,32 @@ export function ReputationSummary({
       <div className="rounded-xl border border-accent-primary/20 bg-bg-tertiary p-4">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-text-tertiary">받은 칭찬</p>
+            <p className="text-xs font-semibold text-text-tertiary">
+              받은 칭찬
+            </p>
             <div className="mt-1 flex items-end gap-1.5">
-              <span className="text-3xl font-black leading-none text-text-primary">{total}</span>
-              <span className="pb-0.5 text-xs font-semibold text-text-tertiary">회</span>
+              <span className="text-3xl font-black leading-none text-text-primary">
+                {total}
+              </span>
+              <span className="pb-0.5 text-xs font-semibold text-text-tertiary">
+                회
+              </span>
             </div>
           </div>
-          <ThumbsUp className={cn("h-8 w-8", total > 0 ? "text-accent-primary" : "text-text-muted")} />
+          <ThumbsUp
+            className={cn(
+              "h-8 w-8",
+              total > 0 ? "text-accent-primary" : "text-text-muted",
+            )}
+          />
         </div>
       </div>
 
       {topTags.length > 0 ? (
         <div className="rounded-xl border border-bg-elevated bg-bg-tertiary/50 p-3">
-          <p className="mb-3 text-xs font-bold text-text-secondary">많이 받은 칭찬</p>
+          <p className="mb-3 text-xs font-bold text-text-secondary">
+            많이 받은 칭찬
+          </p>
           <div className="space-y-2.5">
             {topTags.map(({ tag, count }) => (
               <div key={tag} className="flex items-center gap-3">
@@ -242,17 +291,23 @@ export function ReputationSummary({
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg-elevated">
                   <div
                     className="h-full rounded-full bg-accent-primary"
-                    style={{ width: `${Math.round((count / Math.max(1, total)) * 100)}%` }}
+                    style={{
+                      width: `${Math.round((count / Math.max(1, total)) * 100)}%`,
+                    }}
                   />
                 </div>
-                <span className="w-6 text-right text-xs font-bold text-text-primary">{count}</span>
+                <span className="w-6 text-right text-xs font-bold text-text-primary">
+                  {count}
+                </span>
               </div>
             ))}
           </div>
         </div>
       ) : (
         <p className="rounded-xl border border-bg-elevated bg-bg-tertiary/50 px-3 py-4 text-center text-xs font-semibold text-text-tertiary">
-          {total > 0 ? "태그 없이 받은 칭찬만 있습니다" : "내전이 끝나면 함께 뛴 사람들이 칭찬을 남길 수 있습니다"}
+          {total > 0
+            ? "태그 없이 받은 칭찬만 있습니다"
+            : "게임이 끝나면 함께 뛴 사람들이 칭찬을 남길 수 있습니다"}
         </p>
       )}
     </div>
@@ -282,10 +337,16 @@ export function SummaryChip({
           <Icon className="h-3.5 w-3.5" />
           {label}
         </div>
-        <p className={`min-w-0 text-[24px] font-black leading-none tracking-normal ${valueClassName}`}>
+        <p
+          className={`min-w-0 text-[24px] font-black leading-none tracking-normal ${valueClassName}`}
+        >
           {value}
         </p>
-        {detail && <p className="mt-2 truncate text-xs font-semibold leading-none text-text-tertiary">{detail}</p>}
+        {detail && (
+          <p className="mt-2 truncate text-xs font-semibold leading-none text-text-tertiary">
+            {detail}
+          </p>
+        )}
       </div>
       {side && <div className="shrink-0">{side}</div>}
     </div>

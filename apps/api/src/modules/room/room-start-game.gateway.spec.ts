@@ -63,7 +63,7 @@ describe("start-game 되돌리기 조건", () => {
         startGame: jest
           .fn()
           .mockRejectedValue(
-            new ForbiddenException("방장만 내전을 시작할 수 있습니다."),
+            new ForbiddenException("방장만 게임을 시작할 수 있습니다."),
           ),
       });
 
@@ -72,7 +72,7 @@ describe("start-game 되돌리기 조건", () => {
     });
 
     expect(result).toMatchObject({
-      error: "방장만 내전을 시작할 수 있습니다.",
+      error: "방장만 게임을 시작할 수 있습니다.",
     });
     expect(roomService.rollbackToWaiting).not.toHaveBeenCalled();
     // 진행 중인 드래프트·경매의 메모리 상태도 건드리지 않는다.

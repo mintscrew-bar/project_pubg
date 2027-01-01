@@ -139,7 +139,7 @@ export function PubgTierDetail({
           <Skeleton className="h-64 w-full rounded-lg" />
         ) : hidden ? (
           <p className="break-keep rounded-lg bg-bg-primary/50 px-3 py-6 text-center text-xs text-text-tertiary">
-            이 유저는 내전 전적을 공개하지 않습니다.
+            이 유저는 게임 전적을 공개하지 않습니다.
           </p>
         ) : (
           <>

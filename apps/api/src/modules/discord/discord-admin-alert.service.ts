@@ -194,7 +194,7 @@ export class DiscordAdminAlertService {
     return this.send("OPERATION", {
       title:
         params.kind === "LOL_STALLED"
-          ? "롤 내전 전적 수집 중단"
+          ? "롤 게임 전적 수집 중단"
           : "배그 스크림 수집 오류",
       message: params.summary,
       fields: { 건수: params.count },

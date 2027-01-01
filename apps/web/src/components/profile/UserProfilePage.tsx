@@ -470,7 +470,7 @@ export default function UserProfilePage() {
             로그인하면 프로필을 볼 수 있습니다
           </h2>
           <p className="text-text-secondary mb-4">
-            DROP.ing 유저의 프로필과 내전 기록은 로그인한 회원에게 보입니다.
+            DROP.ing 유저의 프로필과 게임 기록은 로그인한 회원에게 보입니다.
           </p>
           <Button onClick={() => router.push("/auth/login")}>로그인</Button>
         </div>
@@ -530,7 +530,7 @@ export default function UserProfilePage() {
     accent?: boolean;
   }[] = [
     {
-      label: "내전",
+      label: "게임",
       value: nexusRanking ? `${nexusRanking.totalGames}전` : "—",
       sub: nexusRanking
         ? `${nexusRanking.wins}승 ${nexusRanking.losses}패`
@@ -541,7 +541,7 @@ export default function UserProfilePage() {
       value: nexusRanking?.totalGames
         ? `${Math.round(nexusRanking.winRate)}%`
         : "—",
-      sub: nexusRanking?.totalGames ? "내전 기준" : "기록 없음",
+      sub: nexusRanking?.totalGames ? "게임 기준" : "기록 없음",
       accent: !!nexusRanking?.totalGames,
     },
     {
@@ -839,7 +839,7 @@ export default function UserProfilePage() {
     { id: "summary" as const, label: "요약" },
     {
       id: "records" as const,
-      label: "내전 기록",
+      label: "게임 기록",
       count: nexusRanking?.totalGames as number | undefined,
     },
     { id: "champions" as const, label: "챔피언" },

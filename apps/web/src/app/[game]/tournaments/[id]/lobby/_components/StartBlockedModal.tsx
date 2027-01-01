@@ -286,7 +286,7 @@ export function StartBlockedModal({
         <p className="text-sm leading-6 text-text-secondary">
           {remaining === 0
             ? // 모달을 열어 둔 사이 다 풀렸다(참가·준비 상태는 실시간으로 바뀐다).
-              "모든 조건이 갖춰졌습니다. 닫고 '내전 시작'을 누르세요."
+              "모든 조건이 갖춰졌습니다. 닫고 '게임 시작'을 누르세요."
             : serverBlock && requirements.every((item) => item.complete)
               ? "화면에서는 조건이 다 된 것으로 보였지만, 서버가 방금 다시 확인했더니 아래 항목이 남아 있었습니다."
               : `시작 조건 ${remaining}개가 남았습니다. 아래 항목을 해결하면 바로 시작할 수 있습니다.`}

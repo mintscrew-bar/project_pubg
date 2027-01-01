@@ -204,7 +204,7 @@ export class ScrimService {
         room.pubgGameMode !== "KILL_MATCH")
     ) {
       throw new BadRequestException(
-        "배틀로얄 내전 또는 킬내기 방에서만 스크림을 만들 수 있습니다.",
+        "배틀로얄 게임 또는 킬내기 방에서만 스크림을 만들 수 있습니다.",
       );
     }
     if (room.scrim) {

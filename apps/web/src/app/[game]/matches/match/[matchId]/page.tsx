@@ -25,7 +25,7 @@ const getPublicMatch = cache(
 );
 
 function matchTitle(match: MatchDetails): string {
-  const roomName = match.roomName?.trim() || "롤 내전";
+  const roomName = match.roomName?.trim() || "롤 게임";
   const teamAName = match.teamA?.name || "A팀";
   const teamBName = match.teamB?.name || "B팀";
   return `${roomName} 경기 결과 — ${teamAName} vs ${teamBName}`;
@@ -48,7 +48,7 @@ function matchDescription(match: MatchDetails): string {
     : null;
 
   return [
-    match.roomName || "DROP.ing 롤 내전",
+    match.roomName || "DROP.ing 롤 게임",
     `${match.teamA?.name || "A팀"} vs ${match.teamB?.name || "B팀"}`,
     winnerName ? `${winnerName} 승리` : null,
     playedAt,
@@ -69,8 +69,8 @@ export async function generateMetadata({
 
   if (!match) {
     return {
-      title: "내전 경기 상세",
-      description: "DROP.ing 내전 경기 상세 기록입니다.",
+      title: "게임 경기 상세",
+      description: "DROP.ing 게임 경기 상세 기록입니다.",
       alternates: { canonical: url },
       robots: { index: false, follow: false },
     };

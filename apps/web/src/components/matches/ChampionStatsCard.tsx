@@ -146,7 +146,7 @@ export function ChampionStatsCard({
       <div className="mb-4 flex shrink-0 items-center justify-between gap-2">
         <h2 className="text-xl font-bold text-text-primary flex items-center gap-2">
           <Swords className="h-5 w-5 text-accent-primary" />
-          내전 챔피언
+          게임 챔피언
         </h2>
         {stats.length > 0 && (
           <span className="text-xs text-text-tertiary">
@@ -157,7 +157,7 @@ export function ChampionStatsCard({
 
       {!top || !topSummary ? (
         <p className="py-8 text-center text-sm text-text-secondary">
-          상세 기록이 수집된 내전이 아직 없습니다
+          상세 기록이 수집된 게임이 아직 없습니다
         </p>
       ) : (
         <>

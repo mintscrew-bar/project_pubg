@@ -98,7 +98,7 @@ export function DesktopRecords() {
         <div className="ml-2 flex gap-1" role="tablist" aria-label="전적 종류">
           {(
             [
-              ["inhouse", "내전"],
+              ["inhouse", "게임"],
               ["riot", "랭크·일반"],
             ] as const
           ).map(([key, label]) => (
@@ -126,7 +126,7 @@ export function DesktopRecords() {
       {/* 숫자 여섯 + 최근 승패 */}
       <div className="grid h-[100px] shrink-0 grid-cols-[repeat(6,minmax(0,1fr))_1.6fr] gap-3">
         <Stat
-          label="내전 승률"
+          label="게임 승률"
           value={games ? `${Math.round(stats!.winRate)}%` : "—"}
           sub={games ? `${games}전 ${stats!.wins}승 ${stats!.losses}패` : ""}
         />
@@ -183,7 +183,7 @@ export function DesktopRecords() {
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_420px] gap-3">
         <section className="flex min-h-0 flex-col rounded-lg bg-bg-tertiary px-4 py-3.5">
           <h2 className="mb-2 shrink-0 text-[13px] font-extrabold text-text-secondary">
-            {tab === "inhouse" ? "내전 기록" : "랭크·일반 기록"}
+            {tab === "inhouse" ? "게임 기록" : "랭크·일반 기록"}
           </h2>
           <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
             {tab === "inhouse" ? (
@@ -204,8 +204,8 @@ export function DesktopRecords() {
               ) : (
                 <p className="py-2 text-[13px] text-text-muted">
                   {history.isPending
-                    ? "내전 기록 불러오는 중…"
-                    : "아직 내전 기록이 없어요"}
+                    ? "게임 기록 불러오는 중…"
+                    : "아직 게임 기록이 없어요"}
                 </p>
               )
             ) : primary ? (
@@ -231,12 +231,12 @@ export function DesktopRecords() {
         <div className="flex min-h-0 flex-col gap-3">
           <section className="flex min-h-0 flex-1 flex-col rounded-lg bg-bg-tertiary px-4 py-3.5">
             <h2 className="mb-1 shrink-0 text-[13px] font-extrabold text-text-secondary">
-              내전 챔피언
+              게임 챔피언
             </h2>
             <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
               {champions.length === 0 ? (
                 <p className="py-2 text-[13px] text-text-muted">
-                  상세 기록이 수집된 내전이 아직 없어요
+                  상세 기록이 수집된 게임이 아직 없어요
                 </p>
               ) : (
                 champions.map((c) => {

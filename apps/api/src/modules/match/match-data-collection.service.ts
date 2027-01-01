@@ -1452,7 +1452,7 @@ export class MatchDataCollectionService {
       }
     } catch (error) {
       this.logger.warn(
-        `[PuuidCrossref] 전적 조회 이벤트로 내전 채우기 실패 riotMatchId=${payload.matchId}`,
+        `[PuuidCrossref] 전적 조회 이벤트로 게임 채우기 실패 riotMatchId=${payload.matchId}`,
         error,
       );
     }

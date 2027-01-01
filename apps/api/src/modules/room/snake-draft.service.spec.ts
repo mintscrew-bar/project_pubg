@@ -439,7 +439,7 @@ describe("SnakeDraftService", () => {
       expect(captainIds()).toEqual(["u3", "u1"]);
     });
 
-    it("내전 종료로 상태를 지우면 선정 단계도 함께 사라진다", async () => {
+    it("게임 종료로 상태를 지우면 선정 단계도 함께 사라진다", async () => {
       prisma.room.findUnique.mockResolvedValue(room("MANUAL"));
       await service.startSnakeDraft(hostId, roomId);
 

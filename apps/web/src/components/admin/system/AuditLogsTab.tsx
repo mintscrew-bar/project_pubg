@@ -28,7 +28,7 @@ export const ACTION_LABEL: Record<string, string> = {
   SCRIM_ROUND_RESET: "스크림 라운드 초기화",
   SCRIM_COLLECT_RETRY: "스크림 수집 재시도",
   SCRIM_CANCEL: "스크림 취소",
-  MATCH_COLLECT_RETRY: "내전 수집 재시도",
+  MATCH_COLLECT_RETRY: "게임 수집 재시도",
   BOT_CLEANUP: "봇 정리",
   MEDAL_ADJUST: "메달 지급·회수",
   MEDAL_REFUND: "상점 구매 환불",
@@ -41,7 +41,7 @@ const TARGET_LABEL: Record<string, string> = {
   comment: "댓글",
   clan: "클랜",
   scrim: "스크림",
-  match: "내전",
+  match: "게임",
   report: "신고",
   appeal: "이의신청",
 };

@@ -136,7 +136,7 @@ export function StreamerReviewsTab({
               <div className="pb-1">
                 <Stars value={summary.average} size="h-4 w-4" />
                 <p className="mt-0.5 whitespace-nowrap text-xs text-text-tertiary">
-                  같이 내전한 사람의 평가 {summary.count}개
+                  같이 게임한 사람의 평가 {summary.count}개
                 </p>
               </div>
             </div>
@@ -167,7 +167,7 @@ export function StreamerReviewsTab({
           <p className="text-sm text-text-secondary">아직 평가가 없어요.</p>
         )}
         <p className="mt-4 break-keep text-[11px] text-text-tertiary">
-          이 스트리머와 같은 내전에 참가한 사람만 평가할 수 있어요. 내전 하나에
+          이 스트리머와 같은 게임에 참가한 사람만 평가할 수 있어요. 게임 하나에
           한 번씩 남길 수 있어요. 평가는 등급에 반영되지 않고 운영자가 참고해요.
         </p>
       </div>
@@ -186,7 +186,7 @@ export function StreamerReviewsTab({
 
         {reviews.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-text-tertiary">
-            같이 내전한 사람이 평가를 남기면 여기에 보여요.
+            같이 게임한 사람이 평가를 남기면 여기에 보여요.
           </p>
         ) : (
           reviews.map((review) => {
@@ -300,7 +300,7 @@ function ReviewForm({
         <select
           value={scrimId}
           onChange={(event) => setScrimId(event.target.value)}
-          aria-label="평가할 내전"
+          aria-label="평가할 게임"
           className="max-w-full rounded-lg border border-bg-tertiary bg-bg-primary px-2.5 py-1.5 text-xs text-text-primary"
         >
           {reviewable.map((scrim) => (

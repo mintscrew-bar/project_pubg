@@ -32,7 +32,7 @@ describe("PUBG 편성 점수 자동 산정", () => {
     ).toBeNull();
   });
 
-  it("표본이 적으면 내전 성적을 반영하지 않는다", () => {
+  it("표본이 적으면 게임 성적을 반영하지 않는다", () => {
     const result = calculateAutoBalanceScore({
       officialTier: "Gold",
       averageScrimRank: 1,

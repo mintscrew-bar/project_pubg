@@ -133,7 +133,7 @@ export function joinButtonLabel(roomName: string, max = 30): string {
  * 디스코드가 옛 명령 정의를 한동안 들고 있어 `game: LOL` 이 들어올 수 있다.
  */
 export const RETIRED_GAME_NOTICE =
-  "리그 오브 레전드는 여기서 다루지 않아요. 지금은 배그 내전만 열 수 있어요.";
+  "리그 오브 레전드는 여기서 다루지 않아요. 지금은 배그 게임만 열 수 있어요.";
 
 /** 롤을 골랐으면 안내문, 아니면 null */
 export function retiredGameNotice(

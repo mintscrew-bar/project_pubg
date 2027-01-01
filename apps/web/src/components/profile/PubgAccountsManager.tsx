@@ -312,7 +312,7 @@ export function PubgAccountsManager() {
             <EmptyState
               icon={Gamepad2}
               title="등록된 PUBG 계정이 없습니다"
-              description="내전 참가에 사용할 계정을 닉네임으로 등록해주세요."
+              description="게임 참가에 사용할 계정을 닉네임으로 등록해주세요."
             />
           ) : (
             <div className="space-y-3">
@@ -421,7 +421,7 @@ export function PubgAccountsManager() {
               {scoreAccount?.playerName}
             </p>
             <p className="mt-1 text-xs text-text-tertiary">
-              등급은 공식 랭크와 내전 성적으로 자동 산정됩니다. 자동 값이 맞지
+              등급은 공식 랭크와 게임 성적으로 자동 산정됩니다. 자동 값이 맞지
               않을 때만 신고해주세요. 자동 산정과 2단계 이상 차이 나면 운영자
               확인 뒤에 반영됩니다.
             </p>
@@ -433,7 +433,7 @@ export function PubgAccountsManager() {
                 ["iglScore", "오더", "판단·콜·운영"],
                 ["teamplayScore", "팀 기여", "지원·합류·정보 공유"],
                 ["consistencyScore", "안정성", "생존·기복"],
-                ["experienceScore", "경험", "대회·내전 경험"],
+                ["experienceScore", "경험", "대회·게임 경험"],
               ] as const
             ).map(([key, label, description]) => (
               <label key={key} className="block">

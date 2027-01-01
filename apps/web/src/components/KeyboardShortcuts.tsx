@@ -131,7 +131,7 @@ export function KeyboardShortcutsProvider({
     {
       keys: ["g", "t"],
       handler: () => navigate("/tournaments"),
-      description: "내전 목록으로 이동",
+      description: "게임 목록으로 이동",
     },
     {
       keys: ["g", "c"],

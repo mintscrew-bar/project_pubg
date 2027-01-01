@@ -86,7 +86,7 @@ export function PubgPlayerSearch({
                 pick(results[0]);
               }
             }}
-            placeholder="닉네임 또는 PUBG 닉네임으로 내전 기록 검색"
+            placeholder="닉네임 또는 PUBG 닉네임으로 게임 기록 검색"
             maxLength={30}
             autoComplete="off"
             className="h-11 w-full rounded-lg border border-bg-tertiary bg-bg-primary pl-10 pr-3 text-sm text-text-primary placeholder:text-text-tertiary focus:border-accent-primary focus:outline-none"

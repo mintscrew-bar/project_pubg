@@ -30,10 +30,10 @@ describe("UpdateClanDto — 이름·설명의 HTML 제거", () => {
 
   it("태그가 없는 보통 글은 그대로 둔다", async () => {
     const dto = await pipe.transform(
-      { name: "스쿼드업 클랜", description: "매주 금요일 내전 > 같이 해요" },
+      { name: "스쿼드업 클랜", description: "매주 금요일 게임 > 같이 해요" },
       meta,
     );
     expect(dto.name).toBe("스쿼드업 클랜");
-    expect(dto.description).toBe("매주 금요일 내전 > 같이 해요");
+    expect(dto.description).toBe("매주 금요일 게임 > 같이 해요");
   });
 });

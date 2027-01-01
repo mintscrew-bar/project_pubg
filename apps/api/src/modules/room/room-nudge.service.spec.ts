@@ -33,7 +33,7 @@ describe("RoomNudgeService", () => {
   ) {
     const room = {
       id: "room-1",
-      name: "금요일 내전",
+      name: "금요일 게임",
       gameTitle: "LOL",
       pubgPlatform: null,
       hostId: "host",
@@ -110,7 +110,7 @@ describe("RoomNudgeService", () => {
       );
       // 철수는 준비도 안 하고 대기실에도 없다 → 둘 다
       expect(byUser.u1).toMatchObject({
-        roomName: "금요일 내전",
+        roomName: "금요일 게임",
         hostName: "방장",
         lobbyPath: "/lol/tournaments/room-1/lobby",
         voiceUrl: "https://discord.com/channels/guild-1/voice-1",

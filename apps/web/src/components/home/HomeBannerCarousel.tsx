@@ -158,7 +158,7 @@ function ScoreSlide({ active }: { active: boolean }) {
         <Tag>킬내기 · 벽킬내기</Tag>
         <Title a="점수 계산은 맡기고" b="게임만 하세요" />
         <Body>판이 끝나면 킬과 치킨이 자동으로 집계돼요.</Body>
-        <Cta>내전 찾기</Cta>
+        <Cta>게임 찾기</Cta>
       </div>
       <Art className="w-[43%] flex-none bn:w-full bn:flex-1">
         <div className="w-full bg-[#1D1F2C] ring-1 ring-inset ring-white/10">
@@ -327,7 +327,7 @@ function TierSlide() {
       <div className="relative z-10 flex h-full max-w-[44%] flex-col justify-center bn:h-auto bn:max-w-none">
         <Tag>티어표</Tag>
         <Title a="1티어부터 배린이까지" b="내 자리는 어디?" />
-        <Body>내전 기록과 운영진 평가로 티어가 매겨져요.</Body>
+        <Body>게임 기록과 운영진 평가로 티어가 매겨져요.</Body>
         <Cta>티어표 보기</Cta>
       </div>
       {/* 티어표 화면 조각 — 탭 줄과 카드 줄. 오른쪽 끝 카드는 틀 밖으로 잘린다 */}
@@ -616,7 +616,7 @@ function DiscordSlide() {
         className="absolute left-0 top-1/2 flex w-[23%] -translate-y-1/2 flex-col gap-[0.8em] [align-items:stretch] bn:static bn:w-full bn:translate-y-0 bn:flex-row [&>div>*]:bn:flex-1"
       >
         <span className="nx-bn-rise truncate text-[0.9em] font-bold text-white/40 bn:hidden">
-          『토요일 스쿼드 내전』
+          『토요일 스쿼드 게임』
         </span>
         <VoiceChannel
           name="1팀"

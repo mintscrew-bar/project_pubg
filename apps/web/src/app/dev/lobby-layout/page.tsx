@@ -278,7 +278,7 @@ function Actions() {
         준비 완료하기
       </span>
       <span className="rounded-lg border border-accent-success/40 bg-accent-success/10 px-4 py-2 text-sm font-bold text-accent-success/60">
-        내전 시작
+        게임 시작
       </span>
     </div>
   );
@@ -315,7 +315,7 @@ function BigActions({ me }: { me: Me }) {
       </span>
       {/* 조건이 안 되면 흐리게 — 이유는 왼쪽 상태 문구가 말해준다 */}
       <span className="flex h-12 w-64 items-center justify-center gap-2 rounded-xl bg-accent-success/25 text-base font-black text-white/50">
-        <Gavel className="h-5 w-5" /> 내전 시작
+        <Gavel className="h-5 w-5" /> 게임 시작
       </span>
     </div>
   );
@@ -330,7 +330,7 @@ function SideActions() {
       </span>
       <div className="flex gap-2">
         <span className="flex h-12 flex-1 items-center justify-center rounded-xl border border-accent-success/40 bg-accent-success/10 font-black text-accent-success/60">
-          내전 시작
+          게임 시작
         </span>
         <span className="flex h-12 items-center justify-center rounded-xl border border-bg-elevated px-3 text-sm text-text-secondary">
           봇 채우기 (3)
@@ -366,7 +366,7 @@ function A() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-bold text-text-primary">
-                금요일 밤 5:5 내전
+                금요일 밤 5:5 게임
               </h1>
               <span className="font-mono text-sm text-accent-primary">
                 #cmwc
@@ -417,7 +417,7 @@ function B() {
         <div className="container mx-auto flex items-center gap-4">
           <Leave />
           <h1 className="text-lg font-bold text-text-primary">
-            금요일 밤 5:5 내전
+            금요일 밤 5:5 게임
           </h1>
           <span className="font-mono text-sm text-accent-primary">#cmwc</span>
           <span className="inline-flex items-center gap-1 rounded-full bg-bg-tertiary px-2 py-0.5 text-xs text-text-secondary">
@@ -465,7 +465,7 @@ function C() {
         <Leave />
         <div>
           <h1 className="text-xl font-bold text-text-primary">
-            금요일 밤 5:5 내전
+            금요일 밤 5:5 게임
           </h1>
           <span className="font-mono text-sm text-accent-primary">#cmwc</span>
         </div>
@@ -585,7 +585,7 @@ function D() {
         <Leave />
         <div>
           <h1 className="text-xl font-bold text-text-primary">
-            금요일 밤 5:5 내전
+            금요일 밤 5:5 게임
           </h1>
           <span className="font-mono text-sm text-accent-primary">#cmwc</span>
         </div>
@@ -615,7 +615,7 @@ function E() {
         <Leave />
         <div className="shrink-0">
           <h1 className="text-lg font-bold text-text-primary">
-            금요일 밤 5:5 내전
+            금요일 밤 5:5 게임
           </h1>
           <span className="font-mono text-xs text-accent-primary">#cmwc</span>
         </div>
@@ -645,7 +645,7 @@ function F() {
         <div className="flex items-center gap-3">
           <Leave />
           <h1 className="text-xl font-bold text-text-primary">
-            금요일 밤 5:5 내전
+            금요일 밤 5:5 게임
           </h1>
           <span className="font-mono text-sm text-accent-primary">#cmwc</span>
         </div>
@@ -934,7 +934,7 @@ function G() {
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-lg font-bold text-text-primary">
-                금요일 밤 5:5 내전
+                금요일 밤 5:5 게임
               </h1>
               <span className="font-mono text-xs text-accent-primary">
                 #cmwc

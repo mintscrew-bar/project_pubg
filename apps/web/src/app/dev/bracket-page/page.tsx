@@ -70,7 +70,7 @@ export default function BracketPagePreview() {
     <div className="p-4 md:p-8">
       <BracketHeader
         backHref="#"
-        title="금요일 밤 5:5 내전"
+        title="금요일 밤 5:5 게임"
         completed={done}
         inProgress={inProgress}
         total={matches.length}

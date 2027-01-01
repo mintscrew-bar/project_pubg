@@ -88,7 +88,7 @@ export function CustomGameStatsCard({
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-text-primary flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-accent-primary" />
-          내전 지표
+          게임 지표
         </h2>
         {ranking && ranking.totalGames > 0 && (
           <p className="text-sm text-text-tertiary">
@@ -109,7 +109,7 @@ export function CustomGameStatsCard({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {/* 승률·칭찬은 평균이 아니라 그대로, 나머지는 판당 평균이라 "평균"을 붙인다 */}
             <StatCell
-              label="내전 승률"
+              label="게임 승률"
               value={games > 0 ? `${Math.round(stats!.winRate)}%` : "—"}
               sub={
                 games > 0 ? `${stats!.wins}승 ${stats!.losses}패` : "기록 없음"
@@ -180,7 +180,7 @@ export function CustomGameStatsCard({
           {/* 평균 지표는 Riot 데이터가 붙은 판만 센다 — 승패 판수와 다를 수 있다 */}
           {kda?.games != null && kda.games > 0 && (
             <p className="mt-3 text-xs text-text-tertiary">
-              평균 지표는 상세 기록이 수집된 내전 {kda.games}판 기준입니다.
+              평균 지표는 상세 기록이 수집된 게임 {kda.games}판 기준입니다.
             </p>
           )}
 

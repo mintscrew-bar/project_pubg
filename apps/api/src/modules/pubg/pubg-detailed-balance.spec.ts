@@ -35,7 +35,7 @@ describe("PUBG 세부 평가 점수", () => {
     expect(result.provisional).toBe(false);
   });
 
-  it("판이 6판 미만이면 내전 기록을 쓰지 않는다", () => {
+  it("판이 6판 미만이면 게임 기록을 쓰지 않는다", () => {
     const result = calculateDetailedBalanceScore({
       officialTier: "Gold",
       games: many(5, { kills: 8, damage: 1000 }),

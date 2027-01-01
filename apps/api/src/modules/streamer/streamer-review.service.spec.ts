@@ -68,7 +68,7 @@ describe("StreamerReviewService", () => {
     return { prisma, service: new StreamerReviewService(prisma as never) };
   };
 
-  it("같이 한 내전이면 평가를 남긴다 — 방 이름·같은 팀 여부를 함께 적는다", async () => {
+  it("같이 한 게임이면 평가를 남긴다 — 방 이름·같은 팀 여부를 함께 적는다", async () => {
     const { prisma, service } = build();
     await service.create("u1", "s1", {
       scrimId: "scrim1",
@@ -88,7 +88,7 @@ describe("StreamerReviewService", () => {
     });
   });
 
-  it("같이 하지 않은 내전은 평가할 수 없다", async () => {
+  it("같이 하지 않은 게임은 평가할 수 없다", async () => {
     const { service } = build();
     await expect(
       service.create("u1", "s1", { scrimId: "other", scores: scores(4) }),
@@ -114,7 +114,7 @@ describe("StreamerReviewService", () => {
     }
   });
 
-  it("같은 내전을 두 번 평가할 수 없다", async () => {
+  it("같은 게임을 두 번 평가할 수 없다", async () => {
     const { prisma, service } = build();
     prisma.streamerReview.findUnique.mockResolvedValue({ id: "r1" });
     await expect(
@@ -122,7 +122,7 @@ describe("StreamerReviewService", () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it("이미 평가한 내전은 고르는 목록에서 뺀다", async () => {
+  it("이미 평가한 게임은 고르는 목록에서 뺀다", async () => {
     const { prisma, service } = build();
     prisma.streamerReview.findMany.mockResolvedValue([
       {

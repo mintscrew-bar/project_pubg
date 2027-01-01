@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback, useRef } from "react";
 
 type KeyHandler = () => void;
 
@@ -22,7 +22,7 @@ interface UseKeyboardShortcutsOptions {
  */
 export function useKeyboardShortcuts(
   shortcuts: ShortcutConfig[],
-  options: UseKeyboardShortcutsOptions = {}
+  options: UseKeyboardShortcutsOptions = {},
 ) {
   const { enabled = true } = options;
 
@@ -33,8 +33,8 @@ export function useKeyboardShortcuts(
       // Check if user is typing in an input field
       const target = event.target as HTMLElement;
       const isInputField =
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
         target.isContentEditable;
 
       // Guard against undefined event.key
@@ -44,13 +44,15 @@ export function useKeyboardShortcuts(
         // Skip if typing in input and shortcut should ignore inputs
         if (isInputField && shortcut.ignoreInputs !== false) {
           // Allow ESC to work even in inputs
-          if (shortcut.key.toLowerCase() !== 'escape') {
+          if (shortcut.key.toLowerCase() !== "escape") {
             continue;
           }
         }
 
         const keyMatch = event.key.toLowerCase() === shortcut.key.toLowerCase();
-        const ctrlMatch = shortcut.ctrl ? event.ctrlKey || event.metaKey : !event.ctrlKey && !event.metaKey;
+        const ctrlMatch = shortcut.ctrl
+          ? event.ctrlKey || event.metaKey
+          : !event.ctrlKey && !event.metaKey;
         const shiftMatch = shortcut.shift ? event.shiftKey : !event.shiftKey;
         const altMatch = shortcut.alt ? event.altKey : !event.altKey;
 
@@ -61,14 +63,14 @@ export function useKeyboardShortcuts(
         }
       }
     },
-    [shortcuts, enabled]
+    [shortcuts, enabled],
   );
 
   useEffect(() => {
     if (!enabled) return;
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleKeyDown, enabled]);
 }
 
@@ -81,7 +83,7 @@ export function useSequentialShortcuts(
     handler: KeyHandler;
     description?: string;
   }>,
-  options: UseKeyboardShortcutsOptions = {}
+  options: UseKeyboardShortcutsOptions = {},
 ) {
   const { enabled = true } = options;
   const pressedKeys = useRef<string[]>([]);
@@ -102,8 +104,8 @@ export function useSequentialShortcuts(
       // Check if user is typing in an input field
       const target = event.target as HTMLElement;
       const isInputField =
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
         target.isContentEditable;
 
       if (isInputField) return;
@@ -122,8 +124,8 @@ export function useSequentialShortcuts(
 
       // Check for matching sequences
       for (const sequence of sequences) {
-        const pressed = pressedKeys.current.join(',');
-        const target = sequence.keys.join(',').toLowerCase();
+        const pressed = pressedKeys.current.join(",");
+        const target = sequence.keys.join(",").toLowerCase();
 
         if (pressed === target) {
           event.preventDefault();
@@ -134,20 +136,20 @@ export function useSequentialShortcuts(
       }
 
       // Reset if pressed keys exceed max sequence length
-      const maxLength = Math.max(...sequences.map(s => s.keys.length));
+      const maxLength = Math.max(...sequences.map((s) => s.keys.length));
       if (pressedKeys.current.length >= maxLength) {
         resetSequence();
       }
     },
-    [sequences, enabled, resetSequence]
+    [sequences, enabled, resetSequence],
   );
 
   useEffect(() => {
     if (!enabled) return;
 
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown);
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
@@ -157,20 +159,20 @@ export function useSequentialShortcuts(
 
 // Predefined shortcut descriptions for help modal
 export const GLOBAL_SHORTCUTS = [
-  { keys: ['?'], description: '단축키 도움말' },
-  { keys: ['Escape'], description: '모달/팝업 닫기' },
-  { keys: ['/', 'Ctrl+K'], description: '검색 포커스' },
+  { keys: ["?"], description: "단축키 도움말" },
+  { keys: ["Escape"], description: "모달/팝업 닫기" },
+  { keys: ["/", "Ctrl+K"], description: "검색 포커스" },
 ];
 
 export const NAVIGATION_SHORTCUTS = [
-  { keys: ['g', 'h'], description: '홈으로 이동' },
-  { keys: ['g', 'd'], description: '프로필로 이동' },
-  { keys: ['g', 't'], description: '내전 목록으로 이동' },
-  { keys: ['g', 'c'], description: '커뮤니티로 이동' },
-  { keys: ['g', 'f'], description: '친구 목록으로 이동' },
-  { keys: ['g', 's'], description: '설정으로 이동' },
+  { keys: ["g", "h"], description: "홈으로 이동" },
+  { keys: ["g", "d"], description: "프로필로 이동" },
+  { keys: ["g", "t"], description: "게임 목록으로 이동" },
+  { keys: ["g", "c"], description: "커뮤니티로 이동" },
+  { keys: ["g", "f"], description: "친구 목록으로 이동" },
+  { keys: ["g", "s"], description: "설정으로 이동" },
 ];
 
 export const ACTION_SHORTCUTS = [
-  { keys: ['n'], description: '새로 만들기 (방 생성, 글쓰기 등)' },
+  { keys: ["n"], description: "새로 만들기 (방 생성, 글쓰기 등)" },
 ];

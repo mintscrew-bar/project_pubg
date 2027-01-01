@@ -119,7 +119,7 @@ export function OnboardingGuideModal() {
               {user?.username}님, 환영합니다!
             </h2>
             <p className="text-sm leading-relaxed text-text-secondary">
-              내전에 참여하기 전 필요한 준비만 확인하고,
+              게임에 참여하기 전 필요한 준비만 확인하고,
               <br className="hidden sm:block" /> 메인 화면에서 실제 기능을 함께
               둘러볼게요.
             </p>
@@ -171,7 +171,7 @@ export function OnboardingGuideModal() {
                     Discord 음성 진행
                   </h3>
                   <p className="mb-3 text-xs leading-relaxed text-text-secondary">
-                    내전 공지와 팀 음성 채널 이동은 DROP.ing Discord에서
+                    게임 공지와 팀 음성 채널 이동은 DROP.ing Discord에서
                     진행됩니다.
                   </p>
                   <Button

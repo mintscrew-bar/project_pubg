@@ -27,8 +27,8 @@ import { useIsClient } from "@/hooks/useIsClient";
 // 옛 경로를 그대로 쓰면 매 클릭마다 리다이렉트를 한 번 더 타고,
 // pathname(`/lol/tournaments`)과 href(`/tournaments`)가 달라 활성 표시도 깨진다.
 const gameNavItems = [
-  { path: "/tournaments", label: "내전" },
-  { path: "/matches", label: "내전 전적" },
+  { path: "/tournaments", label: "게임" },
+  { path: "/matches", label: "게임 전적" },
   { path: "/ranking", label: "랭킹" },
 ];
 

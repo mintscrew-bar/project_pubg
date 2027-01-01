@@ -106,7 +106,7 @@ const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
 
 /** 머리 카드 아래 탭 — 순서대로 보인다 */
 const STREAMER_TABS = [
-  { value: "records", label: "내전 기록", Icon: Trophy },
+  { value: "records", label: "게임 기록", Icon: Trophy },
   { value: "stats", label: "통계", Icon: BarChart3 },
   { value: "reviews", label: "평가", Icon: Star },
   { value: "league", label: "시청자 리그", Icon: Crown },
@@ -287,7 +287,7 @@ export function StreamerPageClient({ streamerId }: { streamerId: string }) {
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-tertiary">
                       <span>
-                        방송 내전{" "}
+                        방송 게임{" "}
                         <b className="font-bold text-accent-primary">
                           {data.summary.hostedMatches}판
                         </b>
@@ -307,7 +307,7 @@ export function StreamerPageClient({ streamerId }: { streamerId: string }) {
                       </span>
                       {data.ranking.score !== null && (
                         <span className="text-accent-gold">
-                          내전 점수 {data.ranking.score.toFixed(1)}
+                          게임 점수 {data.ranking.score.toFixed(1)}
                         </span>
                       )}
                     </div>
@@ -421,7 +421,7 @@ export function StreamerPageClient({ streamerId }: { streamerId: string }) {
                 {data.league.length > 0 ? (
                   <LeagueCard league={data.league} />
                 ) : (
-                  <TabEmpty text="아직 시청자 리그 순위가 없어요. 방송 내전이 쌓이면 여기에 순위가 생겨요." />
+                  <TabEmpty text="아직 시청자 리그 순위가 없어요. 방송 게임이 쌓이면 여기에 순위가 생겨요." />
                 )}
               </TabsContent>
 
@@ -597,7 +597,7 @@ function LiveAvatar({
 function StatsCard({ data }: { data: StreamerPageData }) {
   const s = data.summary;
   const tiles = [
-    { label: "연 내전", value: `${s.hostedMatches}`, unit: "판" },
+    { label: "연 게임", value: `${s.hostedMatches}`, unit: "판" },
     { label: "방송 회차", value: `${s.sessions}`, unit: "회" },
     {
       label: "스트리머 팀",
@@ -610,7 +610,7 @@ function StatsCard({ data }: { data: StreamerPageData }) {
     <div className="p-4 sm:p-6">
       <h2 className="mb-4 flex items-center gap-2 text-xl font-bold text-text-primary">
         <Radio className="h-5 w-5 text-accent-primary" />
-        방송 내전 통계
+        방송 게임 통계
       </h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tiles.map((t) => (
@@ -645,7 +645,7 @@ function CommendationCard({
       </h2>
       {tags.length === 0 ? (
         <p className="py-4 text-sm text-text-tertiary">
-          방송 내전에서 오간 칭찬이 아직 없어요.
+          방송 게임에서 오간 칭찬이 아직 없어요.
         </p>
       ) : (
         <div className="space-y-2.5">
@@ -686,7 +686,7 @@ function RecordsCard({
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h2 className="flex items-center gap-2 text-xl font-bold text-text-primary">
           <Trophy className="h-5 w-5 text-accent-primary" />
-          방송 내전 기록
+          방송 게임 기록
         </h2>
         {sessions.length > 0 && (
           <div className="ml-auto flex rounded-lg bg-bg-tertiary p-0.5">
@@ -719,10 +719,10 @@ function RecordsCard({
         <div className="py-16 text-center">
           <Radio className="mx-auto mb-4 h-16 w-16 text-text-tertiary opacity-50" />
           <h3 className="mb-2 text-lg font-semibold text-text-primary">
-            아직 방송 내전이 없어요
+            아직 방송 게임이 없어요
           </h3>
           <p className="text-sm text-text-secondary">
-            스트리머가 방장으로 연 내전이 끝나면 여기에 쌓여요.
+            스트리머가 방장으로 연 게임이 끝나면 여기에 쌓여요.
           </p>
         </div>
       ) : view === "list" ? (
@@ -803,7 +803,7 @@ function MatchRow({ match }: { match: StreamerPageMatch }) {
           ) : (
             // 챔피언이 없는 판(관전 등)의 빈 칸 — 바로 옆 결과 글자와 같은 말이라 폰에서는 빼서 폭을 아낀다
             <span className="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-bg-elevated text-[10px] font-bold text-text-tertiary sm:flex sm:h-11 sm:w-11">
-              {result === "spectate" ? "관전" : "내전"}
+              {result === "spectate" ? "관전" : "게임"}
             </span>
           )}
           <div className="min-w-0 flex-1">
@@ -1263,7 +1263,7 @@ function LeagueCard({ league }: { league: StreamerPageData["league"] }) {
         시청자 리그
       </h2>
       <p className="mb-3 text-xs text-text-tertiary">
-        이 방송 내전만 따로 센 순위 · 점수는 50에서 시작해요
+        이 방송 게임만 따로 센 순위 · 점수는 50에서 시작해요
       </p>
       <ol className="space-y-1">
         {league.map((e, i) => (

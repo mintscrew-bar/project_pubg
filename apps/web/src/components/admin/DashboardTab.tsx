@@ -451,7 +451,7 @@ export function DashboardTab({
             value={stats.totalMatches + (stats.totalScrims ?? 0)}
             sub={
               GAME_KEYS.includes("LOL")
-                ? `롤 내전 ${stats.totalMatches.toLocaleString()} · 배그 스크림 ${(stats.totalScrims ?? 0).toLocaleString()}`
+                ? `롤 게임 ${stats.totalMatches.toLocaleString()} · 배그 스크림 ${(stats.totalScrims ?? 0).toLocaleString()}`
                 : `배그 스크림 ${(stats.totalScrims ?? 0).toLocaleString()}`
             }
             details={GAME_KEYS.map((g) => ({
@@ -461,7 +461,7 @@ export function DashboardTab({
             onClick={go(GAME_KEYS.includes("LOL") ? "matches" : "scrims")}
             actionLabel={
               GAME_KEYS.includes("LOL")
-                ? "롤 내전 기록으로"
+                ? "롤 게임 기록으로"
                 : "배그 스크림 기록으로"
             }
           />

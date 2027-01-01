@@ -23,7 +23,7 @@ export const RECENT_TAB_LABEL: Record<RecentTab, string> = {
   flexRanked: "자유 랭크",
   normal: "일반",
   aram: "칼바람",
-  nexus: "내전",
+  nexus: "게임",
 };
 
 export interface RecentGame {

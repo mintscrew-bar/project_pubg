@@ -71,7 +71,7 @@ export interface PubgGameModeDefinition {
 const MODE_DEFINITIONS: Record<PubgGameMode, PubgGameModeDefinition> = {
   BATTLE_ROYALE: {
     mode: "BATTLE_ROYALE",
-    label: "배틀로얄 내전",
+    label: "배틀로얄 게임",
     description:
       "여러 팀이 한 매치에 들어가 라운드를 반복하고 순위·킬 포인트를 누적합니다.",
     // 8팀(32명)부터 인게임 정원 한계인 25팀(100명)까지.

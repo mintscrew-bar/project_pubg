@@ -161,7 +161,7 @@ export class DiscordVoiceService {
    * 길드에서 내전 모집 공지를 보낼 만한 텍스트 채널을 찾는다.
    * 시스템 채널 → 봇이 실제로 쓸 수 있는 첫 텍스트 채널 순.
    *
-   * 관리자가 /nexus setannounce로 지정하지 않은 길드를 위한 폴백이다.
+   * 관리자가 /drop setannounce로 지정하지 않은 길드를 위한 폴백이다.
    * 지정을 유도하되, 지정 전에도 공지가 아예 사라지지는 않게 한다.
    */
   private async resolveDefaultAnnounceChannel(
@@ -257,7 +257,7 @@ export class DiscordVoiceService {
     const fallbackChannelId = await this.resolveDefaultAnnounceChannel(guildId);
     if (fallbackChannelId) {
       this.logger.log(
-        `[RoomNotify] 길드 ${guildId}: 공지 채널 미지정 → 기본 채널로 발송 (/nexus setannounce 권장)`,
+        `[RoomNotify] 길드 ${guildId}: 공지 채널 미지정 → 기본 채널로 발송 (/drop setannounce 권장)`,
       );
       return { guildId, channelId: fallbackChannelId };
     }
@@ -1455,7 +1455,7 @@ export class DiscordVoiceService {
     // 전역 "내전 대기실"은 홈 서버 전용 개념(방 컨텍스트 없음)이라 홈 길드(env) 고정.
     const guildId = this.configService.get("DISCORD_GUILD_ID");
     const lobbyChannelName =
-      this.configService.get("DISCORD_LOBBY_CHANNEL_NAME") || "내전 대기실";
+      this.configService.get("DISCORD_LOBBY_CHANNEL_NAME") || "게임 대기실";
 
     if (!guildId) {
       this.logger.warn(

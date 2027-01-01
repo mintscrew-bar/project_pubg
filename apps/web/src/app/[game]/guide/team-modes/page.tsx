@@ -46,7 +46,7 @@ function LolTeamModesGuidePage() {
     <GuidePageLayout
       icon={Scale}
       title="팀 구성"
-      description="가장 공정한 방식 하나를 찾기보다, 이번 내전에서 빠른 시작과 선택의 재미 중 무엇이 중요한지 먼저 정하세요."
+      description="가장 공정한 방식 하나를 찾기보다, 이번 게임에서 빠른 시작과 선택의 재미 중 무엇이 중요한지 먼저 정하세요."
     >
       <GuideSection title="모드 한눈에 비교">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -63,7 +63,7 @@ function LolTeamModesGuidePage() {
           <InfoCard
             icon={Scale}
             title="자동 밸런스"
-            description="라인별 티어와 랭크·내전 기록을 반영해 팀과 역할을 함께 나눕니다. 친선전과 빠른 시작에 적합합니다."
+            description="라인별 티어와 랭크·게임 기록을 반영해 팀과 역할을 함께 나눕니다. 친선전과 빠른 시작에 적합합니다."
           />
           <InfoCard
             icon={ArrowLeftRight}
@@ -82,7 +82,7 @@ function LolTeamModesGuidePage() {
           <GuideStep number={2} title="순서대로 선택">
             경매는 최고 입찰 팀이 영입하고, 스네이크는 화면에 표시된 순서로
             선수를 선택합니다. 경매 매물 카드에는 라인별 티어와 선호 챔피언,
-            내전 승률·받은 칭찬·KDA·킬관여·피해량·CS·시야·골드가 함께 나오고, 맨
+            게임 승률·받은 칭찬·KDA·킬관여·피해량·CS·시야·골드가 함께 나오고, 맨
             위 줄의 큰 숫자와 줄어드는 막대로 남은 시간을 보여줍니다.
           </GuideStep>
           <GuideStep number={3} title="역할 선택으로 이동">
@@ -93,7 +93,7 @@ function LolTeamModesGuidePage() {
         <div className="mt-5 space-y-4">
           <GuideFigure
             src="/images/guide/auction.webp"
-            alt="경매 화면. 왼쪽에 팀별 남은 포인트와 영입한 선수, 가운데에 현재 매물의 라인별 티어·선호 챔피언·내전 기록과 남은 시간, 아래에 입찰 버튼, 오른쪽에 남은 매물과 채팅이 있다"
+            alt="경매 화면. 왼쪽에 팀별 남은 포인트와 영입한 선수, 가운데에 현재 매물의 라인별 티어·선호 챔피언·게임 기록과 남은 시간, 아래에 입찰 버튼, 오른쪽에 남은 매물과 채팅이 있다"
             width={1600}
             height={806}
             caption="경매 — 왼쪽은 팀별 남은 포인트와 영입한 선수, 가운데는 지금 올라온 매물과 남은 시간, 오른쪽은 남은 매물 순서입니다. +50·+100·+250 버튼으로 금액을 올려 입찰합니다."
@@ -140,7 +140,7 @@ function LolTeamModesGuidePage() {
         <BulletList>
           <Bullet>
             자동 밸런스는 전원 입장과 준비 완료 뒤 실행하며, 라인별 티어와
-            랭크·내전 기록이 최신인지 확인합니다.
+            랭크·게임 기록이 최신인지 확인합니다.
           </Bullet>
           <Bullet>
             결과가 어색하면 포지션 충돌처럼 분명한 이유가 있을 때만 소수 인원을

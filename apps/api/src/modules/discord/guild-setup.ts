@@ -171,7 +171,7 @@ export class GuildSetupFlow {
     return buildSetupStartPanel(await this.snapshot(guild, channel));
   }
 
-  /** `/nexus setup` — 처음이면 1단계, 설정한 서버면 상태 화면 */
+  /** `/drop setup` — 처음이면 1단계, 설정한 서버면 상태 화면 */
   async handleCommand(interaction: ChatInputCommandInteraction) {
     if (!interaction.guild) {
       await interaction.reply({
@@ -226,7 +226,7 @@ export class GuildSetupFlow {
             new ActionRowBuilder<TextInputBuilder>().addComponents(
               new TextInputBuilder()
                 .setCustomId(SETUP_CHANNEL_NAME_INPUT)
-                .setLabel("채널 이름 (비우면 「내전-모집」)")
+                .setLabel("채널 이름 (비우면 「게임-모집」)")
                 .setPlaceholder(CHANNEL_NAME_PLACEHOLDER)
                 .setStyle(TextInputStyle.Short)
                 .setRequired(false)
@@ -322,8 +322,8 @@ export class GuildSetupFlow {
       const channel = await guild.channels.create({
         name,
         type: ChannelType.GuildText,
-        topic: "DROP.ing 내전 모집 공지가 올라오는 채널이에요.",
-        reason: "DROP.ing 서버 설정 — 내전 모집 공지 채널",
+        topic: "DROP.ing 게임 모집 공지가 올라오는 채널이에요.",
+        reason: "DROP.ing 서버 설정 — 게임 모집 공지 채널",
       });
       error = await this.setAnnounceChannel(guild, channel.id);
     } catch {
@@ -359,7 +359,7 @@ export class GuildSetupFlow {
   }
 
   /**
-   * 공식 서버 구성(`/nexus setupserver`)이 쓰는 지름길 — 만든 채널을 공지 채널로 정하고
+   * 공식 서버 구성(`/drop setupserver`)이 쓰는 지름길 — 만든 채널을 공지 채널로 정하고
    * 알림 역할이 없으면 「내전 알림」 을 만든다. 이미 같은 값이면 건드리지 않아
    * 다시 실행해도 「알림 받기」 카드가 또 올라가지 않는다.
    */
@@ -428,7 +428,7 @@ export class GuildSetupFlow {
         (await guild.roles.create({
           name: DEFAULT_ALERT_ROLE_NAME,
           mentionable: true,
-          reason: "DROP.ing 서버 설정 — 내전 알림 역할",
+          reason: "DROP.ing 서버 설정 — 게임 알림 역할",
         }));
       return await this.setAlertRole(guild, role.id);
     } catch {
@@ -494,13 +494,13 @@ export class GuildSetupFlow {
       : null;
     if (!role) {
       await interaction.editReply(
-        "❌ 이 서버는 지금 알림 역할을 쓰지 않아요. 관리자에게 `/nexus setup` 을 부탁해 주세요.",
+        "❌ 이 서버는 지금 알림 역할을 쓰지 않아요. 관리자에게 `/drop setup` 을 부탁해 주세요.",
       );
       return;
     }
     if (!role.editable) {
       await interaction.editReply(
-        "❌ 봇이 이 역할을 붙여 줄 수 없어요. 관리자에게 `/nexus setup` 의 알림 역할을 확인해 달라고 해 주세요.",
+        "❌ 봇이 이 역할을 붙여 줄 수 없어요. 관리자에게 `/drop setup` 의 알림 역할을 확인해 달라고 해 주세요.",
       );
       return;
     }
@@ -509,12 +509,12 @@ export class GuildSetupFlow {
         ? interaction.member
         : await interaction.guild.members.fetch(interaction.user.id);
     try {
-      if (on) await member.roles.add(role, "DROP.ing 내전 알림 받기");
-      else await member.roles.remove(role, "DROP.ing 내전 알림 끄기");
+      if (on) await member.roles.add(role, "DROP.ing 게임 알림 받기");
+      else await member.roles.remove(role, "DROP.ing 게임 알림 끄기");
       await interaction.editReply(
         on
-          ? "🔔 이제 내전이 열리면 알려 드릴게요."
-          : "🔕 내전 알림을 껐어요. 다시 받으려면 「알림 받기」를 눌러 주세요.",
+          ? "🔔 이제 게임이 열리면 알려 드릴게요."
+          : "🔕 게임 알림을 껐어요. 다시 받으려면 「알림 받기」를 눌러 주세요.",
       );
     } catch {
       await interaction.editReply(

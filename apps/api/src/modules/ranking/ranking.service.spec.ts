@@ -492,7 +492,7 @@ describe("RankingService", () => {
   });
 
   describe("랭킹 점수 재계산 (refreshRatingScores)", () => {
-    it("모든 내전을 다시 돌려 이긴 쪽은 50 위, 진 쪽은 50 아래로 저장하고 순위를 매긴다", async () => {
+    it("모든 게임을 다시 돌려 이긴 쪽은 50 위, 진 쪽은 50 아래로 저장하고 순위를 매긴다", async () => {
       const roster = (userId: string, teamSlot: string) => ({
         userId,
         teamSlot,

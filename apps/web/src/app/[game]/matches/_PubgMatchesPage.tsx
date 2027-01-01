@@ -119,7 +119,7 @@ export function PubgMatchesPage() {
             PUBG RECORDS
           </p>
           <h1 className="mt-1 text-2xl font-bold text-text-primary">
-            배그 내전 전적
+            배그 게임 전적
           </h1>
           <p className="mt-2 text-sm text-text-secondary">
             DROP.ing에서 치른 배틀로얄 스크림과 킬내기 기록입니다. 인게임 일반
@@ -141,7 +141,7 @@ export function PubgMatchesPage() {
                 />
                 <div className="min-w-0">
                   <p className="truncate text-lg font-bold text-text-primary">
-                    {target ? `${target.username}님의 내전 기록` : "내전 기록"}
+                    {target ? `${target.username}님의 게임 기록` : "게임 기록"}
                   </p>
                   {target?.playerName && (
                     <p className="truncate text-xs text-text-secondary">
@@ -182,7 +182,7 @@ export function PubgMatchesPage() {
             <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
               <Lock className="h-6 w-6 text-text-tertiary" aria-hidden />
               <p className="text-sm font-semibold text-text-primary">
-                이 유저는 내전 전적을 공개하지 않습니다
+                이 유저는 게임 전적을 공개하지 않습니다
               </p>
             </CardContent>
           </Card>

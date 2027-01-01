@@ -76,7 +76,7 @@ export class PubgHistoryService {
       select: { showMatchHistory: true },
     });
     if (settings?.showMatchHistory === false) {
-      throw new ForbiddenException("이 유저는 내전 전적을 공개하지 않습니다.");
+      throw new ForbiddenException("이 유저는 게임 전적을 공개하지 않습니다.");
     }
   }
 
@@ -389,7 +389,7 @@ export class PubgHistoryService {
       },
     });
     if (!membership)
-      throw new NotFoundException("이 내전에 참가한 기록이 없습니다.");
+      throw new NotFoundException("이 게임에 참가한 기록이 없습니다.");
     const teamId = membership.teamId;
 
     const [rounds, members, playerIds] = await Promise.all([

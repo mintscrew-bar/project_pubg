@@ -175,7 +175,7 @@ export function DesktopWelcome() {
               라이엇 계정 연결
             </h1>
             <p className="mb-5 mt-2 break-keep text-sm leading-6 text-text-muted">
-              내전 참가와 전적에 써요. 롤에서 쓰는 Riot ID(이름#태그)를 넣으면
+              게임 참가와 전적에 써요. 롤에서 쓰는 Riot ID(이름#태그)를 넣으면
               확인한 뒤 연결해요.
             </p>
             <div className="flex gap-2">

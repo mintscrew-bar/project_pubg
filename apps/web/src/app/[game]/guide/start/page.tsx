@@ -37,7 +37,7 @@ export async function generateMetadata({
         ? "빠른 시작 가이드 (배그) — DROP.ing"
         : "빠른 시작 가이드 — DROP.ing",
     description:
-      "내전 방 생성부터 참가 확인, 준비 완료, 시작까지 필요한 순서를 안내합니다.",
+      "게임 방 생성부터 참가 확인, 준비 완료, 시작까지 필요한 순서를 안내합니다.",
     alternates: { canonical: guideUrl("/guide/start", game) },
   };
 }
@@ -61,11 +61,11 @@ function LolStartGuidePage() {
           <GuideStep number={2} title="참가와 준비">
             실제 플레이어가 모두 입장했는지 확인하고 준비를 받습니다. 관전자는
             팀 구성 인원에서 제외되며, 관전 허용 방이 만석이면 새 입장자는
-            자동으로 관전자가 됩니다. 친구 목록에서 우클릭 「내전 초대하기」를
+            자동으로 관전자가 됩니다. 친구 목록에서 우클릭 「게임 초대하기」를
             쓰면 친구 화면에 바로 참가 팝업이 뜨고, 비공개 방이어도 비밀번호
             없이 들어올 수 있습니다.
           </GuideStep>
-          <GuideStep number={3} title="내전 시작">
+          <GuideStep number={3} title="게임 시작">
             참가자 전원이 준비하고 Discord 음성 대기실에 들어오면 방장이 다음
             단계로 진행합니다. 로비의 시작 조건 카드에서 미완료 인원과 이유를
             확인할 수 있습니다.
@@ -74,10 +74,10 @@ function LolStartGuidePage() {
         <div className="mt-5">
           <GuideFigure
             src="/images/guide/room-list.webp"
-            alt="내전 목록의 방 카드 세 장. 방 제목·방장·팀 구성 방식·생성 서버·관전 허용과 참가 인원 막대가 보이고, 대기 중·진행 중·비공개 상태가 표시된다"
+            alt="게임 목록의 방 카드 세 장. 방 제목·방장·팀 구성 방식·생성 서버·관전 허용과 참가 인원 막대가 보이고, 대기 중·진행 중·비공개 상태가 표시된다"
             width={1360}
             height={270}
-            caption="내전 목록 — 방마다 팀 구성 방식, 음성 채널을 만들 서버, 관전 허용 여부와 참가 인원이 나옵니다. 자물쇠는 비공개 방, 빨간 막대는 정원이 찬 방입니다."
+            caption="게임 목록 — 방마다 팀 구성 방식, 음성 채널을 만들 서버, 관전 허용 여부와 참가 인원이 나옵니다. 자물쇠는 비공개 방, 빨간 막대는 정원이 찬 방입니다."
           />
         </div>
       </GuideSection>
@@ -90,7 +90,7 @@ function LolStartGuidePage() {
           <InfoCard
             icon={Settings2}
             title="방 제목과 Discord 서버"
-            description="방 제목은 내전 목록과 Discord 카테고리 이름에 함께 사용됩니다. 서버를 선택하면 그곳에 『방 제목』 카테고리, 대기실과 팀 음성 채널이 생성됩니다."
+            description="방 제목은 게임 목록과 Discord 카테고리 이름에 함께 사용됩니다. 서버를 선택하면 그곳에 『방 제목』 카테고리, 대기실과 팀 음성 채널이 생성됩니다."
           />
           <InfoCard
             icon={Users}
@@ -115,7 +115,7 @@ function LolStartGuidePage() {
           <InfoCard
             icon={DoorOpen}
             title="방장 퇴장 시 해산"
-            description="켜 두면 대기실 단계에서 방장이 나갈 때 방을 해산합니다. 남은 참가자에게는 알림과 안내가 뜨고 내전 목록으로 이동합니다. 꺼 두면 방장 권한이 다른 참가자에게 넘어가며, 경기가 시작된 뒤에는 항상 이양됩니다."
+            description="켜 두면 대기실 단계에서 방장이 나갈 때 방을 해산합니다. 남은 참가자에게는 알림과 안내가 뜨고 게임 목록으로 이동합니다. 꺼 두면 방장 권한이 다른 참가자에게 넘어가며, 경기가 시작된 뒤에는 항상 이양됩니다."
           />
           <InfoCard
             icon={Eye}
@@ -163,7 +163,7 @@ function LolStartGuidePage() {
           <InfoCard
             icon={Users}
             title="팀 구성 방식"
-            description="경매·스네이크·자동 밸런스·자유 팀 선택 중 이번 내전의 목적에 맞는 방식을 미리 공지합니다."
+            description="경매·스네이크·자동 밸런스·자유 팀 선택 중 이번 게임의 목적에 맞는 방식을 미리 공지합니다."
           />
           <InfoCard
             icon={Play}

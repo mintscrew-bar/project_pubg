@@ -1131,7 +1131,7 @@ export class RoomService {
 
     // 게임마다 팀 인원이 달라 고를 수 있는 정원도 다르다.
     if (!game.enabled) {
-      throw new BadRequestException(`${game.label} 내전은 아직 준비 중입니다.`);
+      throw new BadRequestException(`${game.label} 게임은 아직 준비 중입니다.`);
     }
 
     // 배그는 어느 플랫폼에서 하는지와 어떤 경기를 하는지가 방마다 확정돼야 한다.
@@ -2013,7 +2013,7 @@ export class RoomService {
       );
       if (activeParticipation) {
         throw new BadRequestException(
-          `ACTIVE_ROOM_EXISTS::${activeParticipation.room.id}::진행 중인 내전 '${activeParticipation.room.name}'에 먼저 복귀해주세요.`,
+          `ACTIVE_ROOM_EXISTS::${activeParticipation.room.id}::진행 중인 게임 '${activeParticipation.room.name}'에 먼저 복귀해주세요.`,
         );
       }
 
@@ -3946,7 +3946,7 @@ export class RoomService {
     }
 
     if (room.hostId !== hostId) {
-      throw new ForbiddenException("방장만 내전을 시작할 수 있습니다.");
+      throw new ForbiddenException("방장만 게임을 시작할 수 있습니다.");
     }
 
     if (room.status !== RoomStatus.WAITING) {

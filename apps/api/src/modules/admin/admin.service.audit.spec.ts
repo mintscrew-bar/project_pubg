@@ -165,7 +165,7 @@ describe("AdminService.getUserActivity", () => {
       {
         room: {
           id: "r1",
-          name: "금요 내전",
+          name: "금요 게임",
           status: "WAITING",
           gameTitle: "LOL",
         },
@@ -173,7 +173,7 @@ describe("AdminService.getUserActivity", () => {
     ]);
     const res = await service.getUserActivity("u1");
     expect(res.currentRooms).toEqual([
-      { id: "r1", name: "금요 내전", status: "WAITING", gameTitle: "LOL" },
+      { id: "r1", name: "금요 게임", status: "WAITING", gameTitle: "LOL" },
     ]);
   });
 });

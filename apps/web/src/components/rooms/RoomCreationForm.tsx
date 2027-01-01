@@ -688,13 +688,13 @@ export function RoomCreationForm({
                   id="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="예: 다이아+ 경매 내전, 즐겜팟 모집"
+                  placeholder="예: 다이아+ 경매 게임, 즐겜팟 모집"
                   className="w-full input"
                   maxLength={50}
                   required
                 />
                 <p className="mt-1 text-xs text-text-tertiary">
-                  내전 목록과 Discord 카테고리에 같은 제목으로 표시됩니다.{" "}
+                  게임 목록과 Discord 카테고리에 같은 제목으로 표시됩니다.{" "}
                   {name.length}/50자
                 </p>
               </div>

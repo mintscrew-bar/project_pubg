@@ -44,7 +44,7 @@ export function DesktopNav() {
       active: (p) => p.startsWith("/desktop"),
     },
     {
-      label: "내전",
+      label: "게임",
       href: `${prefix}/tournaments`,
       icon: Users,
       active: (p) =>

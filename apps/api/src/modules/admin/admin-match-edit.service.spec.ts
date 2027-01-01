@@ -131,7 +131,7 @@ describe("AdminMatchEditService", () => {
       setup({ isInternal: false });
 
       await expect(service.deleteMatch("m1", "admin-1", "x")).rejects.toThrow(
-        "내전 기록을 찾을 수 없습니다",
+        "게임 기록을 찾을 수 없습니다",
       );
     });
   });

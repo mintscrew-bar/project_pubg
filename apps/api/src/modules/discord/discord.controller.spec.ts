@@ -67,19 +67,19 @@ describe("DiscordController", () => {
   it("OAuth callback stores the verified Discord guild name", async () => {
     authService.verifyLinkToken.mockResolvedValue("user-1");
     discordService.exchangeGuildInstallCode.mockResolvedValue({
-      guild: { id: "guild-1", name: "내전 서버" },
+      guild: { id: "guild-1", name: "게임 서버" },
       manageableGuilds: [],
     });
     discordBotService.verifyGuildPermissions.mockResolvedValue({
       inGuild: true,
       hasManageChannels: true,
       hasMoveMembers: true,
-      guildName: "내전 서버",
+      guildName: "게임 서버",
     });
     discordService.linkGuild.mockResolvedValue({
       id: "link-1",
       guildId: "guild-1",
-      guildName: "내전 서버",
+      guildName: "게임 서버",
       ownerId: "user-1",
       owner: { username: "nexus-user" },
       status: "ACTIVE",
@@ -99,7 +99,7 @@ describe("DiscordController", () => {
     expect(discordService.linkGuild).toHaveBeenCalledWith(
       "user-1",
       "guild-1",
-      "내전 서버",
+      "게임 서버",
     );
     expect(response.redirect).toHaveBeenCalledWith(
       "https://nexus.test/settings?discord_guild=active",

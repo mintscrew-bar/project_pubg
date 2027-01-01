@@ -98,11 +98,11 @@ describe("normalizeBroadcastSettings (방송 커스터마이징 정규화)", () 
 
   it("문구는 앞뒤 공백을 자르고 길이를 제한하며, 빈 문자열은 기본값(null)", () => {
     const result = normalizeBroadcastSettings({
-      title: "  금요 내전  ",
+      title: "  금요 게임  ",
       subtitle: "",
       pauseText: { title: "가".repeat(100) },
     });
-    expect(result.title).toBe("금요 내전");
+    expect(result.title).toBe("금요 게임");
     expect(result.subtitle).toBeNull();
     expect(result.pauseText.title).toHaveLength(40);
   });
@@ -138,16 +138,16 @@ describe("normalizeBroadcastSettings (방송 커스터마이징 정규화)", () 
     expect(DEFAULT_BROADCAST_SETTINGS.titleOn).toBe(true);
     expect(DEFAULT_BROADCAST_SETTINGS.pauseText.on).toBe(true);
     const off = normalizeBroadcastSettings({
-      title: "금요 내전",
+      title: "금요 게임",
       titleOn: false,
     });
     expect(off.titleOn).toBe(false);
-    expect(off.title).toBe("금요 내전");
+    expect(off.title).toBe("금요 게임");
   });
 
   it("화면에 쓸 문구 — 꺼 두면 기본 문구(null)로", () => {
     const settings = normalizeBroadcastSettings({
-      title: "금요 내전",
+      title: "금요 게임",
       subtitle: "시참",
       titleOn: false,
       pauseText: { on: true, title: "10분 뒤 재개" },
@@ -162,7 +162,7 @@ describe("normalizeBroadcastSettings (방송 커스터마이징 정규화)", () 
     });
     expect(pauseOff.pauseText.title).toBeNull();
     // 원본은 그대로(설정 화면에선 써 둔 문구가 보여야 한다)
-    expect(settings.title).toBe("금요 내전");
+    expect(settings.title).toBe("금요 게임");
   });
 
   it("공지 프리셋은 문자열만, 80자·6개까지 남긴다", () => {

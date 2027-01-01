@@ -198,7 +198,7 @@ export class RiotService {
     }
     if (count > 0) {
       this.logger.log(
-        `주인 없는 내전 기록 ${count}건을 연결 userId=${userId} puuid=${puuid}`,
+        `주인 없는 게임 기록 ${count}건을 연결 userId=${userId} puuid=${puuid}`,
       );
       await this.enqueueStatsRecompute(userId, "custom-match-claimed");
     }

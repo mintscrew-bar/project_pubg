@@ -598,7 +598,7 @@ export function PlayerProfileModal({
                   detail={
                     pubgSummary && pubgSummary.killMatchCount > 0
                       ? `킬내기 ${pubgSummary.killMatchWins}승`
-                      : "내전 기록 기준"
+                      : "게임 기록 기준"
                   }
                 />
               </div>
@@ -728,7 +728,7 @@ export function PlayerProfileModal({
                 <h3 className="text-sm font-black text-text-primary">
                   최근 5경기
                 </h3>
-                <span className="text-xs text-text-muted">내전 기록</span>
+                <span className="text-xs text-text-muted">게임 기록</span>
               </div>
               {recentMatches.length > 0 ? (
                 <div className="grid gap-2 md:grid-cols-2">

@@ -250,7 +250,7 @@ describe("MatchService", () => {
         winnerId: "team-a",
         room: {
           id: "room-1",
-          name: "여름 내전",
+          name: "여름 게임",
           isPrivate: false,
           teamMode: "MANUAL_TEAM",
           host: { id: "host-1", username: "방장" },
@@ -302,7 +302,7 @@ describe("MatchService", () => {
         data: expect.objectContaining({
           isInternal: true,
           roomIdSnapshot: "room-1",
-          roomName: "여름 내전",
+          roomName: "여름 게임",
           roomIsPrivate: false,
           teamAIdSnapshot: "team-a",
           teamBIdSnapshot: "team-b",
@@ -377,7 +377,7 @@ describe("MatchService", () => {
           id: "match-1",
           room: null,
           roomIdSnapshot: "room-old",
-          roomName: "지난 내전",
+          roomName: "지난 게임",
           teamA: null,
           teamAIdSnapshot: "team-a",
           teamAName: "A팀",
@@ -411,7 +411,7 @@ describe("MatchService", () => {
       );
       expect(result[0]).toEqual(
         expect.objectContaining({
-          room: { id: "room-old", name: "지난 내전" },
+          room: { id: "room-old", name: "지난 게임" },
           teamA: expect.objectContaining({ id: "team-a", name: "A팀" }),
           winner: { id: "team-a", name: "A팀" },
         }),
@@ -922,7 +922,7 @@ describe("MatchService", () => {
   });
 
   describe("getUserRiotMatchIds", () => {
-    it("참가자 전적 저장 전에도 대진 팀 멤버십으로 연결된 내전을 반환한다", async () => {
+    it("참가자 전적 저장 전에도 대진 팀 멤버십으로 연결된 게임을 반환한다", async () => {
       prisma.match.findMany.mockResolvedValue([
         { riotMatchId: "KR_100" },
         { riotMatchId: "KR_200" },

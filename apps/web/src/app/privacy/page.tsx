@@ -36,7 +36,7 @@ export default function PrivacyPage() {
       <Section title="2. 개인정보의 수집 및 이용 목적">
         <ul className="list-disc pl-5 space-y-1.5 text-sm">
           <li>회원 식별 및 서비스 제공 (이용계약 이행)</li>
-          <li>내전(커스텀 게임) 매칭 및 MMR 산정</li>
+          <li>커스텀 게임 매칭 및 MMR 산정</li>
           <li>친구 관계 및 1:1 메시지 기능 제공</li>
           <li>클랜 활동 및 클랜 채팅 기능 제공</li>
           <li>신고 접수 및 이용 제한 조치</li>
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
       <Section title="4. 채팅 메시지 처리 방침">
         <ul className="list-disc pl-5 space-y-1.5 text-sm">
           <li>
-            <strong>내전방 채팅:</strong> 서비스 운영 목적(신고 대응, 불법행위
+            <strong>게임방 채팅:</strong> 서비스 운영 목적(신고 대응, 불법행위
             조사)으로 저장되며, 운영자가 검토할 수 있습니다. 이 사실은
             이용약관에 명시됩니다.
           </li>
@@ -103,7 +103,7 @@ export default function PrivacyPage() {
             [
               "PUBG Developer API (KRAFTON)",
               "닉네임, 계정 ID, 공식 랭크, 매치 기록 조회",
-              "편성 등급 산정, 내전 결과 집계",
+              "편성 등급 산정, 게임 결과 집계",
             ],
             [
               "Discord OAuth",

@@ -1592,7 +1592,7 @@ export class AdminService {
       },
     });
     if (!match || !match.isInternal)
-      throw new NotFoundException("내전 기록을 찾을 수 없습니다.");
+      throw new NotFoundException("게임 기록을 찾을 수 없습니다.");
     if (match.status !== "COMPLETED")
       throw new BadRequestException("끝난 경기만 다시 수집할 수 있습니다.");
     // 이미 수집된 경기도 Riot 매치 ID 가 있으면 다시 받는다. 2026-11-02 이전 저장분은
@@ -2530,7 +2530,7 @@ export class AdminService {
       },
     });
 
-    if (!match) throw new NotFoundException("내전 기록을 찾을 수 없습니다.");
+    if (!match) throw new NotFoundException("게임 기록을 찾을 수 없습니다.");
 
     return {
       ...match,

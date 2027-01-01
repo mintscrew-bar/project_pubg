@@ -27,7 +27,7 @@ describe("DiscordService", () => {
         ok: true,
         json: async () => ({
           access_token: "discord-access-token",
-          guild: { id: "guild-1", name: "내전 서버" },
+          guild: { id: "guild-1", name: "게임 서버" },
         }),
       } as Response)
       .mockResolvedValueOnce({
@@ -35,7 +35,7 @@ describe("DiscordService", () => {
         json: async () => [
           {
             id: "guild-1",
-            name: "내전 서버",
+            name: "게임 서버",
             owner: true,
             permissions: "0",
           },
@@ -59,9 +59,9 @@ describe("DiscordService", () => {
       "https://api.nexus.test/api/discord/guild-link/callback",
     );
 
-    expect(result.guild).toEqual({ id: "guild-1", name: "내전 서버" });
+    expect(result.guild).toEqual({ id: "guild-1", name: "게임 서버" });
     expect(result.manageableGuilds).toEqual([
-      { id: "guild-1", name: "내전 서버" },
+      { id: "guild-1", name: "게임 서버" },
       { id: "guild-2", name: "관리 서버" },
     ]);
     const [, request] = fetchMock.mock.calls[0];
@@ -99,7 +99,7 @@ describe("DiscordService", () => {
     );
 
     await expect(
-      guardedService.linkGuild("new-owner", "guild-1", "내전 서버"),
+      guardedService.linkGuild("new-owner", "guild-1", "게임 서버"),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.discordGuildLink.upsert).not.toHaveBeenCalled();
   });

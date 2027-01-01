@@ -238,7 +238,7 @@ export class DiscordScheduleService {
         `**${room.name}** 모집을 닫았습니다. (${room.participants.length}/${room.maxParticipants})`,
         "",
         "사람이 가장 잘 모이는 시간에 미리 예고해두면 확률이 올라갑니다.",
-        "`/nexus schedule time:오늘 21:00 mode:경매 드래프트` 처럼 예약해보세요.",
+        "`/drop schedule time:오늘 21:00 mode:경매 드래프트` 처럼 예약해보세요.",
         "",
         `방은 그대로 남아 있습니다: ${roomLobbyUrl(appUrl, room.id, room.gameTitle)}`,
       ].join("\n"),
@@ -355,7 +355,7 @@ export class DiscordScheduleService {
     });
 
     const lines = [
-      `🎮 **${room.name}** 내전이 시작됩니다.`,
+      `🎮 **${room.name}** 게임이 시작됩니다.`,
       `로비: ${roomLobbyUrl(appUrl, room.id, room.gameTitle)}`,
     ];
     if (room.discordGuildId && lobbyChannel) {

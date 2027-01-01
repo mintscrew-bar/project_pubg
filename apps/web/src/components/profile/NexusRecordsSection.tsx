@@ -49,7 +49,7 @@ export function NexusMatchHistoryList({ userId }: { userId: string }) {
     <div className="min-w-0 self-start rounded-xl border border-bg-tertiary bg-bg-secondary p-3 sm:p-6">
       <h2 className="mb-4 flex items-center gap-2 text-xl font-bold text-text-primary">
         <Trophy className="h-5 w-5 text-accent-primary" />
-        DROP.ing 내전 기록
+        DROP.ing 게임 기록
       </h2>
 
       {history.isLoading ? (
@@ -62,10 +62,10 @@ export function NexusMatchHistoryList({ userId }: { userId: string }) {
         <div className="py-16 text-center">
           <Target className="mx-auto mb-4 h-16 w-16 text-text-tertiary opacity-50" />
           <h3 className="mb-2 text-lg font-semibold text-text-primary">
-            내전 기록이 없습니다
+            게임 기록이 없습니다
           </h3>
           <p className="text-text-secondary">
-            내전에 참가하면 여기에 기록이 쌓입니다.
+            게임에 참가하면 여기에 기록이 쌓입니다.
           </p>
         </div>
       ) : (

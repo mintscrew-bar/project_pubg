@@ -476,7 +476,7 @@ export function RoomList({
         rooms.length === 0 ? (
           <EmptyState
             icon={Home}
-            title="아직 열린 내전 방이 없습니다"
+            title="아직 열린 게임 방이 없습니다"
             description={
               <>
                 첫 방을 만들면 이 목록 맨 위에 바로 노출됩니다. 처음이라면

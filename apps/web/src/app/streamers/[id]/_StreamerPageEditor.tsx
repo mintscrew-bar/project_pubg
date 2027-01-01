@@ -72,7 +72,7 @@ export function StreamerPageEditor({
             value={tagline}
             onChange={(e) => setTagline(e.target.value)}
             maxLength={120}
-            placeholder="예: 화·목 21시 내전! 처음 오신 분도 환영해요"
+            placeholder="예: 화·목 21시 게임! 처음 오신 분도 환영해요"
             className="w-full rounded-lg border border-bg-elevated bg-bg-tertiary px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
           />
           <p className="mt-1 text-right text-[11px] text-text-muted">
@@ -121,7 +121,7 @@ export function StreamerPageEditor({
               비공개 방 기록도 보여 주기
             </p>
             <p className="mt-0.5 text-xs text-text-tertiary">
-              비밀번호로 연 내전도 방송 내전 기록에 올려요. 참가한 사람 이름이
+              비밀번호로 연 게임도 방송 게임 기록에 올려요. 참가한 사람 이름이
               보이니, 참가자들이 괜찮을 때만 켜 주세요.
             </p>
           </div>

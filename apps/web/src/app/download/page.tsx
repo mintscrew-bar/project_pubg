@@ -21,13 +21,13 @@ const INSTALLER_URL =
 export const metadata: Metadata = {
   title: "DROP.ing 데스크톱 앱 받기",
   description:
-    "내전 밴픽 중 상대가 어떤 챔피언을 하는 사람인지 바로 보고, 방송 화면에 실시간 밴픽을 띄우는 DROP.ing 데스크톱 앱(윈도우).",
+    "게임 밴픽 중 상대가 어떤 챔피언을 하는 사람인지 바로 보고, 방송 화면에 실시간 밴픽을 띄우는 DROP.ing 데스크톱 앱(윈도우).",
   alternates: { canonical: absoluteUrl("/download") },
   openGraph: {
     images: DEFAULT_OG_IMAGES,
     title: "DROP.ing 데스크톱 앱",
     description:
-      "내전 밴픽 정찰과 방송 실시간 밴픽, DROP.ing 사이트 전체를 앱 하나로.",
+      "게임 밴픽 정찰과 방송 실시간 밴픽, DROP.ing 사이트 전체를 앱 하나로.",
     url: absoluteUrl("/download"),
   },
 };
@@ -35,8 +35,8 @@ export const metadata: Metadata = {
 const features = [
   {
     icon: Swords,
-    title: "내전 밴픽 정찰",
-    body: "밴픽 중 롤 클라이언트 옆에 상대·우리 팀이 많이 한 챔피언과 최근 내전 성적이 붙어요.",
+    title: "게임 밴픽 정찰",
+    body: "밴픽 중 롤 클라이언트 옆에 상대·우리 팀이 많이 한 챔피언과 최근 게임 성적이 붙어요.",
   },
   {
     icon: Radio,
@@ -63,7 +63,7 @@ export default function DownloadPage() {
           DROP.ing 데스크톱 앱
         </h1>
         <p className="mt-3 max-w-2xl text-base text-text-secondary break-keep">
-          내전 밴픽 중에 상대가 어떤 챔피언을 하는 사람인지 바로 보고, 방송
+          게임 밴픽 중에 상대가 어떤 챔피언을 하는 사람인지 바로 보고, 방송
           화면에는 실시간 밴픽을 띄워요. 윈도우 10·11 전용이에요.
         </p>
 

@@ -39,11 +39,11 @@ export function PubgStartGuide() {
     <GuidePageLayout
       icon={Gamepad2}
       title="빠른 시작"
-      description="배그 내전은 계정 등록부터 시작합니다. 닉네임으로 계정을 찾아 연동하고, 경기 모드와 정원을 정해 방을 열기까지의 순서입니다."
+      description="배그 게임은 계정 등록부터 시작합니다. 닉네임으로 계정을 찾아 연동하고, 경기 모드와 정원을 정해 방을 열기까지의 순서입니다."
     >
       <GuideSection
         title="1. PUBG 계정 연동"
-        description="내전 참가와 결과 수집이 이 계정을 기준으로 이뤄집니다. 프로필에서 한 번만 해두면 됩니다."
+        description="게임 참가와 결과 수집이 이 계정을 기준으로 이뤄집니다. 프로필에서 한 번만 해두면 됩니다."
       >
         <ol className="grid gap-3 lg:grid-cols-3">
           <GuideStep number={1} title="닉네임으로 조회">
@@ -190,7 +190,7 @@ export function PubgTeamModesGuide() {
 
       <GuideSection
         title="DROP.ing 편성 점수"
-        description="공식 PUBG 랭크가 아니라 내전 팀을 맞추기 위한 별도 값입니다."
+        description="공식 PUBG 랭크가 아니라 게임 팀을 맞추기 위한 별도 값입니다."
       >
         <BulletList>
           <Bullet>
@@ -198,7 +198,7 @@ export function PubgTeamModesGuide() {
             직접 입력할 수 있습니다.
           </Bullet>
           <Bullet>
-            내전 기록이 쌓이면 자동으로 산정됩니다. 사람이 입력한 값과 운영자
+            게임 기록이 쌓이면 자동으로 산정됩니다. 사람이 입력한 값과 운영자
             보정은 자동 산정이 덮지 않습니다.
           </Bullet>
           <Bullet>
@@ -331,7 +331,7 @@ export function PubgDiscordGuide() {
       <GuideSection title="봇으로 방 열기">
         <BulletList>
           <Bullet>
-            <code>/nexus schedule</code> 로 Discord에서 바로 배그 방을 예약할 수
+            <code>/drop schedule</code> 로 Discord에서 바로 배그 방을 예약할 수
             있습니다.
           </Bullet>
           <Bullet>게임·경기 모드·플랫폼·정원을 명령 옵션으로 고릅니다.</Bullet>
@@ -347,15 +347,14 @@ export function PubgDiscordGuide() {
       >
         <ol className="grid gap-3 lg:grid-cols-3">
           <GuideStep number={1} title="역할 준비">
-            <code>/nexus setuproles</code>로 서버 기본 역할을 생성합니다. 봇
+            <code>/drop setuproles</code>로 서버 기본 역할을 생성합니다. 봇
             역할은 지급할 역할보다 위에 있어야 합니다.
           </GuideStep>
           <GuideStep number={2} title="인증 패널 게시">
-            패널을 둘 채널에서 <code>/nexus setupverifypanel</code>을
-            실행합니다.
+            패널을 둘 채널에서 <code>/drop setupverifypanel</code>을 실행합니다.
           </GuideStep>
           <GuideStep number={3} title="모집 공지 채널 지정">
-            공지를 받을 채널에서 <code>/nexus setannounce</code>를 실행하거나,
+            공지를 받을 채널에서 <code>/drop setannounce</code>를 실행하거나,
             <code> channel</code> 옵션으로 다른 텍스트 채널을 고릅니다.
           </GuideStep>
         </ol>
@@ -364,7 +363,7 @@ export function PubgDiscordGuide() {
             <code>role</code> 옵션을 고르면 모집 공지에 해당 역할을 멘션합니다.
           </Bullet>
           <Bullet>
-            <code>crossguild</code> 옵션으로 다른 서버에서 열린 내전 공지를
+            <code>crossguild</code> 옵션으로 다른 서버에서 열린 게임 공지를
             받을지 정합니다.
           </Bullet>
           <Bullet>
@@ -409,7 +408,7 @@ export function PubgRecordsGuide() {
           <InfoCard
             icon={ScrollText}
             title="개인 전적"
-            description="프로필에서 참가한 내전과 평균 순위·킬을 봅니다. 계정을 지운 뒤에도 지난 기록은 남습니다."
+            description="프로필에서 참가한 게임과 평균 순위·킬을 봅니다. 계정을 지운 뒤에도 지난 기록은 남습니다."
           />
           <InfoCard
             icon={Radio}
@@ -482,7 +481,7 @@ export function PubgFaqGuide() {
     <GuidePageLayout
       icon={HelpCircle}
       title="자주 묻는 질문"
-      description="배그 내전을 열기 전에 가장 많이 나오는 질문들입니다."
+      description="배그 게임을 열기 전에 가장 많이 나오는 질문들입니다."
     >
       <GuideSection title="계정과 방 설정">
         <div className="space-y-4">

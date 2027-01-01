@@ -646,7 +646,7 @@ export default function ProfileModalDevPage() {
           <section className="rounded-xl bg-[#181818] p-4">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-sm font-black text-white">최근 5경기</h3>
-              <span className="text-xs text-zinc-600">내전 기록</span>
+              <span className="text-xs text-zinc-600">게임 기록</span>
             </div>
             <div className="grid gap-2 md:grid-cols-2">
               {RECENT_MATCHES.map((match) => {

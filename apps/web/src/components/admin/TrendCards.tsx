@@ -282,7 +282,7 @@ export function gameLines(game: GameTitle): Line[] {
     },
     {
       key: "records",
-      label: game === "PUBG" ? "스크림" : "내전 기록",
+      label: game === "PUBG" ? "스크림" : "게임 기록",
       stroke: "stroke-text-secondary",
       dot: "bg-text-secondary",
     },
@@ -370,7 +370,7 @@ export function TrendCards({
               유입 경로별 가입 ({days}일)
             </CardTitle>
             <p className="text-[11px] text-text-muted">
-              연동 = PUBG 계정을 연결한 가입자. 내전 완주는 배그에서는 유저
+              연동 = PUBG 계정을 연결한 가입자. 게임 완주는 배그에서는 유저
               단위로 셀 수 없습니다. 경로 없음은 기능 도입 이전 가입자이거나
               쿠키를 막은 사람입니다.
             </p>
@@ -382,7 +382,7 @@ export function TrendCards({
                   <th className="py-1 text-left font-medium">경로</th>
                   <th className="text-right font-medium">가입</th>
                   <th className="text-right font-medium">연동</th>
-                  <th className="text-right font-medium">내전 완주</th>
+                  <th className="text-right font-medium">게임 완주</th>
                 </tr>
               </thead>
               <tbody className="tabular-nums text-text-secondary">

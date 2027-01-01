@@ -1638,7 +1638,7 @@ export function InternalMatchView({ match }: { match: MatchDetails }) {
               })}
             </span>
             <span>•</span>
-            <span>내전 매치</span>
+            <span>게임 매치</span>
             {match.bracketRound && (
               <>
                 <span>•</span>

@@ -147,7 +147,7 @@ export class StreamerReviewService {
     const scrim = shared.find((item) => item.scrimId === input.scrimId);
     if (!scrim)
       throw new ForbiddenException(
-        "이 스트리머와 같이 참가한 내전만 평가할 수 있어요.",
+        "이 스트리머와 같이 참가한 게임만 평가할 수 있어요.",
       );
     const exists = await this.prisma.streamerReview.findUnique({
       where: {
@@ -159,7 +159,7 @@ export class StreamerReviewService {
       },
       select: { id: true },
     });
-    if (exists) throw new ConflictException("이 내전은 이미 평가했어요.");
+    if (exists) throw new ConflictException("이 게임은 이미 평가했어요.");
 
     return this.prisma.streamerReview.create({
       data: {

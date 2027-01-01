@@ -39,7 +39,7 @@ const contactCards = [
   {
     icon: Mail,
     title: "서비스 문의",
-    body: "계정, 내전 방, 전적 기록, 디스코드 연동 오류처럼 서비스 사용 중 생긴 문제를 이메일로 보낼 수 있습니다.",
+    body: "계정, 게임 방, 전적 기록, 디스코드 연동 오류처럼 서비스 사용 중 생긴 문제를 이메일로 보낼 수 있습니다.",
     action: "nexuscshelper@gmail.com",
     href: "mailto:nexuscshelper@gmail.com",
   },
@@ -53,7 +53,7 @@ const contactCards = [
   {
     icon: AlertTriangle,
     title: "신고와 제재 문의",
-    body: "게시글, 댓글, 채팅, 내전 참여 과정의 부적절한 행위는 서비스 내 신고 기능을 우선 이용해주세요.",
+    body: "게시글, 댓글, 채팅, 게임 참여 과정의 부적절한 행위는 서비스 내 신고 기능을 우선 이용해주세요.",
     action: "이용약관 보기",
     href: "/terms",
   },
@@ -83,7 +83,7 @@ export default function ContactPage() {
           <p className="mt-5 max-w-3xl text-sm leading-relaxed text-text-secondary md:text-lg">
             서비스 오류, 계정 연동, 개인정보 요청, 커뮤니티 신고와 관련된 문의
             경로를 한곳에 정리했습니다. 문의 시 사용 중인 브라우저, 발생한 화면,
-            내전 방 주소나 계정 정보를 함께 보내주면 확인이 더 빠릅니다.
+            게임 방 주소나 계정 정보를 함께 보내주면 확인이 더 빠릅니다.
           </p>
         </header>
 

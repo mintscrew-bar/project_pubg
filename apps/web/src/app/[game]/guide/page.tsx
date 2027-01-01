@@ -30,15 +30,15 @@ export async function generateMetadata({
   const game = guideGame((await params).game);
   const label = game === "PUBG" ? "배그" : "롤";
   return {
-    title: `${label} 내전 가이드와 운영 자료 — DROP.ing`,
+    title: `${label} 게임 가이드와 운영 자료 — DROP.ing`,
     description:
       game === "PUBG"
-        ? "배그 내전의 계정 연동, 방 개설, 팀 구성, 라운드 진행과 결과 기록 방법을 주제별로 확인하세요."
-        : "DROP.ing의 방 생성, 팀 구성, 역할 선택, 대진표, Discord 연동 사용법과 실제 내전 운영 자료를 주제별로 확인하세요.",
+        ? "배그 게임의 계정 연동, 방 개설, 팀 구성, 라운드 진행과 결과 기록 방법을 주제별로 확인하세요."
+        : "DROP.ing의 방 생성, 팀 구성, 역할 선택, 대진표, Discord 연동 사용법과 실제 게임 운영 자료를 주제별로 확인하세요.",
     alternates: { canonical: guideUrl("/guide", game) },
     openGraph: {
       images: DEFAULT_OG_IMAGES,
-      title: `${label} 내전 가이드와 운영 자료 — DROP.ing`,
+      title: `${label} 게임 가이드와 운영 자료 — DROP.ing`,
       description:
         "기능 사용법과 실제 운영 자료를 주제별 페이지에서 확인하세요.",
       url: guideUrl("/guide", game),
@@ -55,14 +55,14 @@ export async function generateMetadata({
 const CATEGORY_COPY = {
   LOL: {
     start:
-      "방 생성부터 참가, 준비 완료, 내전 시작까지 처음 필요한 흐름을 확인합니다.",
+      "방 생성부터 참가, 준비 완료, 게임 시작까지 처음 필요한 흐름을 확인합니다.",
     teams:
       "경매, 스네이크, 자동 밸런스, 자유 팀 선택의 차이와 진행법을 비교합니다.",
     match:
       "역할 선택부터 대진표, 경기 결과 입력까지 이어지는 순서를 안내합니다.",
     discord: "봇 추가, 서버 승인, 음성 채널 이동과 주요 명령어를 정리했습니다.",
     records:
-      "내전 전적, 랭킹, 클랜을 다음 내전 준비에 활용하는 방법을 확인합니다.",
+      "게임 전적, 랭킹, 클랜을 다음 게임 준비에 활용하는 방법을 확인합니다.",
     resources:
       "실제 운영 체크리스트와 기능 개선 기록을 문서별로 찾아볼 수 있습니다.",
     faq: "시작 조건, 팀 편성, 대진표와 Discord 연동에 관한 답변을 모았습니다.",
@@ -291,7 +291,7 @@ function GuideCardVisual({ type }: { type: GuideVisual }) {
         <div className="grid h-full w-full grid-cols-[1fr_118px] overflow-hidden rounded-2xl bg-[#1a1f2c] pubg:bg-bg-tertiary shadow-2xl">
           <div className="p-4">
             <div className="flex items-center gap-2 text-sm font-bold text-white">
-              <Mic2 className="h-4 w-4 text-emerald-400" /> 내전 대기실
+              <Mic2 className="h-4 w-4 text-emerald-400" /> 게임 대기실
             </div>
             <div className="mt-3 space-y-1.5">
               {["대기 채널", "Team 1", "Team 2"].map((label, index) => (
@@ -454,7 +454,7 @@ export default async function GuidePage({
           <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-14">
             <div>
               <h1 className="text-4xl font-black leading-[1.02] tracking-[-0.055em] text-text-primary sm:text-5xl lg:text-6xl">
-                {game === "PUBG" ? "배그 내전 가이드를" : "필요한 가이드를"}
+                {game === "PUBG" ? "배그 게임 가이드를" : "필요한 가이드를"}
                 <br />
                 <span className="bg-gradient-to-r from-accent-primary via-violet-400 to-cyan-400 pubg:via-accent-gold pubg:to-accent-hover bg-clip-text text-transparent">
                   페이지별로 빠르게
@@ -470,7 +470,7 @@ export default async function GuidePage({
                   href={`${base}/tournaments`}
                   className="inline-flex items-center gap-2 rounded-xl bg-accent-primary px-5 py-3 font-semibold text-accent-on transition-colors hover:bg-accent-hover"
                 >
-                  내전 방 보기 <ArrowRight className="h-4 w-4" />
+                  게임 방 보기 <ArrowRight className="h-4 w-4" />
                 </Link>
                 <a
                   href={NEXUS_DISCORD_INVITE_URL}
@@ -487,7 +487,7 @@ export default async function GuidePage({
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="font-bold text-text-primary">
-                    내전 진행 흐름
+                    게임 진행 흐름
                   </h2>
                   <p className="mt-1 text-xs text-text-tertiary">
                     각 단계마다 필요한 문서를 확인하세요

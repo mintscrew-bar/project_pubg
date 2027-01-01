@@ -276,7 +276,7 @@ describe("DiscordVoiceService.getRoomAnnounceTargets", () => {
       room: { crossGuildAnnounce: true, isPrivate: false },
       others: [
         { guildId: "g2", guildName: "롤파크", announceChannelId: "c2" },
-        { guildId: "g3", guildName: "내전내전", announceChannelId: "c3" },
+        { guildId: "g3", guildName: "게임서버", announceChannelId: "c3" },
       ],
     });
 

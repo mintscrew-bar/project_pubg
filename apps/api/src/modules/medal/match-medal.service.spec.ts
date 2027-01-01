@@ -120,7 +120,7 @@ describe("경기 메달 — 지급표", () => {
     return planMatchGrants(match, res.humans, opts);
   };
 
-  it("이긴 팀은 완주 10 + 승리 10, 진 팀은 완주 10 (첫 내전 50 별도)", () => {
+  it("이긴 팀은 완주 10 + 승리 10, 진 팀은 완주 10 (첫 게임 50 별도)", () => {
     const grants = plan(makeMatch());
     const capped = grants.filter((g) => g.capped);
     expect(sumFor(capped, "a2")).toBe(20);
@@ -236,7 +236,7 @@ describe("경기 메달 — 하루 상한", () => {
     });
   });
 
-  it("상한은 날마다 따로, 첫 내전 보너스는 상한 밖", async () => {
+  it("상한은 날마다 따로, 첫 게임 보너스는 상한 밖", async () => {
     const db = createFakePrisma();
     const medal = new MedalService(db.api);
     const opts = { dailyCap: MEDAL_DAILY_CAP, cappedReasons: CAPPED_REASONS };
@@ -272,7 +272,7 @@ describe("경기 메달 — 하루 상한", () => {
   });
 });
 
-describe("경기 메달 — 첫 내전 보너스와 무효 처리", () => {
+describe("경기 메달 — 첫 게임 보너스와 무효 처리", () => {
   it("받은 적 없으면 기본 키", () => {
     expect(firstMatchKey("u1", [], new Set())).toBe("first-match:u1");
   });

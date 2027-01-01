@@ -172,8 +172,8 @@ export function StreamerViewerRewardPanel({
             스트리머 시청자 지급
           </h3>
           <p className="mt-1 text-xs text-text-tertiary">
-            고른 기간에 스트리머가 연 방송 내전에 <b>뛴 시청자</b>에게{" "}
-            <b>기본 + 뛴 판 수 × 판당</b>만큼 줍니다. 스트리머 페이지「내전
+            고른 기간에 스트리머가 연 방송 게임에 <b>뛴 시청자</b>에게{" "}
+            <b>기본 + 뛴 판 수 × 판당</b>만큼 줍니다. 스트리머 페이지「게임
             참가자 통계」와 같은 기준이에요(스트리머 본인·테스트 봇·정지된 사람
             제외, 비공개 방 판 포함).
           </p>
@@ -290,7 +290,7 @@ export function StreamerViewerRewardPanel({
                 {payableTotal.toLocaleString()} {MEDAL_LABEL}
               </b>
               <span className="ml-2 text-xs text-text-muted">
-                {preview.streamer.username} 방송 내전{" "}
+                {preview.streamer.username} 방송 게임{" "}
                 {preview.matches.toLocaleString()}판 · 뛴 시청자{" "}
                 {preview.users.toLocaleString()}명
                 {excluded.size > 0 && ` · 체크 해제 ${excluded.size}명`}
@@ -298,7 +298,7 @@ export function StreamerViewerRewardPanel({
             </p>
             {preview.matches === 0 && (
               <p className="text-amber-300">
-                이 기간에 끝난 방송 내전이 없어요 — 스트리머와 날짜를 확인해
+                이 기간에 끝난 방송 게임이 없어요 — 스트리머와 날짜를 확인해
                 주세요.
               </p>
             )}

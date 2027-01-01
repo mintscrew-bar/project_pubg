@@ -30,7 +30,7 @@ export function friendActivity(
   const online = status?.status === "ONLINE" || status?.status === "AWAY";
   if (online && status?.currentRoomId) {
     return {
-      text: `방 참가 중 · ${status.currentRoomName ?? "내전"}`,
+      text: `방 참가 중 · ${status.currentRoomName ?? "게임"}`,
       tone: "room",
     };
   }

@@ -24,7 +24,7 @@ export const REASON_LABEL: Record<string, string> = {
   COMMEND_RECEIVED: "칭찬 받음",
   COMMEND_SESSION: "칭찬 창",
   HOST_COMPLETE: "방장 보너스",
-  FIRST_MATCH: "첫 내전",
+  FIRST_MATCH: "첫 게임",
   MATCH_VOID: "결과 정정 회수",
   PURCHASE: "구매",
   REFUND: "환불",
@@ -306,7 +306,7 @@ export function MedalChip({ compact = false }: { compact?: boolean } = {}) {
               {balance.toLocaleString()}
             </div>
             <p className="mt-1 text-xs text-text-tertiary">
-              매일 출석하고, 내전을 끝까지 하면 받아요.
+              매일 출석하고, 게임을 끝까지 하면 받아요.
             </p>
             <Link
               href="/shop"

@@ -39,7 +39,7 @@ describe("공식 서버 구성표", () => {
     expect(alerts.every((ch) => ch.access === "staff")).toBe(true);
   });
 
-  it("규칙·내전 모집 채널이 하나씩 있다", () => {
+  it("규칙·게임 모집 채널이 하나씩 있다", () => {
     const all = OFFICIAL_CATEGORIES.flatMap((c) => c.channels);
     expect(all.filter((ch) => ch.purpose === "rules")).toHaveLength(1);
     expect(all.filter((ch) => ch.purpose === "announce")).toHaveLength(1);
@@ -69,7 +69,7 @@ describe("채널 권한", () => {
     expect(of(o, ids.everyone).deny & SEND).toBe(0n);
   });
 
-  it("내전 모집은 동의한 사람이 보기만 한다", () => {
+  it("게임 모집은 동의한 사람이 보기만 한다", () => {
     const o = officialOverwrites("member-read", "text", ids);
     expect(of(o, ids.everyone).deny).toBe(VIEW | SEND);
     expect(of(o, ids.member).allow).toBe(VIEW);

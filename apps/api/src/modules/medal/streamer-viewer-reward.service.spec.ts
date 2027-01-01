@@ -106,7 +106,7 @@ describe("StreamerViewerRewardService (스트리머 시청자 지급)", () => {
     );
   });
 
-  it("기간 안 그 스트리머 방송 내전에 뛴 시청자만, 판 수대로 몫을 계산한다", async () => {
+  it("기간 안 그 스트리머 방송 게임에 뛴 시청자만, 판 수대로 몫을 계산한다", async () => {
     const p = await rewards.preview(input);
     // v1 3판(상한 2) → 100+50×2=200, v2·v3·v4 1판 → 150
     expect(p).toMatchObject({

@@ -31,7 +31,7 @@ describe("DiscordAdminAlertService", () => {
       service.notifyDiscordGuildApprovalPending({
         linkId: "link-1",
         guildId: "guild-1",
-        guildName: "내전 서버",
+        guildName: "게임 서버",
         ownerId: "user-1",
         status: "ACTIVE",
       }),

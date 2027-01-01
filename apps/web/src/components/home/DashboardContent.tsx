@@ -247,7 +247,7 @@ export function DashboardHero({
   const clanMemberCount = clan?._count?.members ?? clan?.members?.length ?? 0;
   /* 배그는 "내전"이 아니라 "스크림"이다. 전에는 라벨이 한글로 박혀 있어서
      배그 홈에서도 "참가 가능한 내전 / 내전 기록"이라고 나왔다. */
-  const matchWord = isPubg ? "스크림" : "내전";
+  const matchWord = isPubg ? "스크림" : "게임";
   const metrics = [
     {
       label: `참가 가능한 ${matchWord}`,
@@ -301,7 +301,7 @@ export function DashboardHero({
               ? `${rooms.length}개의 ${matchWord}이 참가자를 기다리고 있습니다. 로비에 합류하거나 직접 새로 시작해보세요.`
               : isPubg
                 ? "현재 모집 중인 스크림이 없습니다. 새 로비를 열고 오늘의 라운드를 시작해보세요."
-                : "현재 모집 중인 내전이 없습니다. 새 로비를 열고 오늘의 경기를 시작해보세요."}
+                : "현재 모집 중인 게임이 없습니다. 새 로비를 열고 오늘의 경기를 시작해보세요."}
           </p>
 
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
@@ -405,7 +405,7 @@ function QuickActions({ gameTitle }: { gameTitle?: "LOL" | "PUBG" }) {
       description:
         gameTitle === "PUBG"
           ? "편성 등급별로 모아 봐요"
-          : "내전 순위를 확인해요",
+          : "게임 순위를 확인해요",
       icon: Trophy,
       href: `${gamePrefix}/ranking`,
     },
@@ -711,7 +711,7 @@ function MyStatsCard({
               <div className="grid grid-cols-3 gap-2">
                 <div className="text-center">
                   <p className="text-[10px] uppercase tracking-wider text-text-tertiary">
-                    내전
+                    게임
                   </p>
                   <p className="mt-1 text-2xl font-black tabular-nums text-text-primary">
                     {stats?.gamesPlayed ?? 0}
@@ -750,7 +750,7 @@ function MyStatsCard({
               <p className="mt-2 text-[10px] text-text-tertiary">
                 {stats?.gamesPlayed
                   ? `${stats.participations}회 참가 · 총 ${stats.gamesPlayed}경기 기록`
-                  : "내전에 참가하면 승률과 경기 기록이 여기에 쌓입니다."}
+                  : "게임에 참가하면 승률과 경기 기록이 여기에 쌓입니다."}
               </p>
             </div>
 
@@ -842,7 +842,7 @@ function ActiveRoomsCard({ rooms }: { rooms: Room[] }) {
         <CardHeader
           icon={Swords}
           iconColor="bg-amber-500/80"
-          title="모집중인 내전"
+          title="모집중인 게임"
           actionLabel="전체"
           onAction={() => router.push(`${gamePrefix}/tournaments`)}
         />
@@ -854,7 +854,7 @@ function ActiveRoomsCard({ rooms }: { rooms: Room[] }) {
                 <Swords className="h-7 w-7 text-amber-400" />
               </div>
               <p className="text-sm text-text-secondary">
-                모집 중인 내전이 없습니다
+                모집 중인 게임이 없습니다
               </p>
               <button
                 onClick={() => router.push(`${gamePrefix}/tournaments`)}
@@ -926,7 +926,7 @@ function ActiveRoomsCard({ rooms }: { rooms: Room[] }) {
                 className="flex flex-col items-center justify-center gap-2 p-4 rounded-control border border-dashed border-white/[0.08] text-text-tertiary hover:text-violet-400 hover:border-violet-500/30 transition-all duration-200 min-h-[80px]"
               >
                 <Plus className="h-5 w-5" />
-                <span className="text-xs">새 내전 만들기</span>
+                <span className="text-xs">새 게임 만들기</span>
               </button>
             </div>
           )}

@@ -169,8 +169,8 @@ function ContextMenu({
       {(onInvite || onJoin) && (
         <div className="border-t border-bg-tertiary my-1" />
       )}
-      {onInvite && item(Sword, "내전 초대하기", onInvite)}
-      {onJoin && item(ExternalLink, "내전 참가하기", onJoin)}
+      {onInvite && item(Sword, "게임 초대하기", onInvite)}
+      {onJoin && item(ExternalLink, "게임 참가하기", onJoin)}
       <div className="border-t border-bg-tertiary my-1" />
       {item(Trash2, "친구 삭제", onRemove, true)}
     </div>
@@ -378,7 +378,7 @@ function FriendItem({
                 setInviting(true);
                 try {
                   await inviteFriendToRoom(room.id, friendUser.id);
-                  addToast("내전 초대를 보냈습니다.", "success");
+                  addToast("게임 초대를 보냈습니다.", "success");
                 } catch {
                   addToast("초대를 보내지 못했습니다.", "error");
                 } finally {
@@ -1101,7 +1101,7 @@ export function JoinRoomModal({
   };
 
   return (
-    <InlineModal title={`내전 참가 — ${roomName}`} onClose={onClose}>
+    <InlineModal title={`게임 참가 — ${roomName}`} onClose={onClose}>
       {isPrivate && (
         <>
           <p className="text-xs text-text-tertiary mb-2">
@@ -1436,7 +1436,7 @@ function PendingList({ currentUserId }: { currentUserId: string }) {
       {roomInvites.length > 0 && (
         <div>
           <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wider px-2 mb-1">
-            받은 내전 초대 ({roomInvites.length})
+            받은 게임 초대 ({roomInvites.length})
           </p>
           {roomInvites.map((invite) => (
             <ClanRow
@@ -1779,7 +1779,7 @@ export function FriendsPanel() {
     if (!room) return;
     try {
       await inviteFriendToRoom(room.id, friendId);
-      addToast("내전 초대를 보냈습니다.", "success");
+      addToast("게임 초대를 보냈습니다.", "success");
     } catch (e: any) {
       addToast(
         e?.response?.data?.message ?? "초대를 보내지 못했습니다.",

@@ -27,7 +27,7 @@ const TEAM_MODES = [
   },
   {
     name: "자동 밸런스",
-    text: "공식 랭크, 내전 평균 순위와 킬로 스쿼드를 고르게",
+    text: "공식 랭크, 게임 평균 순위와 킬로 스쿼드를 고르게",
   },
   { name: "자유 팀 선택", text: "참가자가 로비에서 직접 스쿼드 고르기" },
 ];
@@ -39,7 +39,7 @@ const MODE_COPY: Record<string, { title: string; text: string }> = {
     text: "스쿼드끼리 제한시간 동안 킬을 겨뤄요. 킬 +1, 사망 −3, 치킨 +8점이 판마다 쌓여요.",
   },
   BATTLE_ROYALE: {
-    title: "배틀로얄 내전",
+    title: "배틀로얄 게임",
     text: "여러 스쿼드가 한 매치에 들어가 라운드를 반복해요. 순위 점수와 킬 점수로 누적 순위가 정해져요.",
   },
 };
@@ -90,13 +90,13 @@ export function LandingSections() {
             <div className={styles.cta}>
               {/* 로그인 전이면 로그인을 거쳐, 로그인했으면 바로 배그 홈으로 간다 */}
               <GameEntryLink slug={gameSlug} className={styles.btn}>
-                내전 방 만들기
+                게임 방 만들기
               </GameEntryLink>
               <Link
                 href={`${DEFAULT_GAME_PREFIX}/tournaments`}
                 className={styles.link}
               >
-                열린 내전 둘러보기
+                열린 게임 둘러보기
               </Link>
             </div>
           </div>
@@ -167,12 +167,12 @@ export function LandingSections() {
       <section className={cn(styles.wrap, styles.deco)}>
         <div className={styles.decoCopy}>
           <h2>
-            내전을 뛰면 쌓이는 메달,
+            게임을 뛰면 쌓이는 메달,
             <br />
             메달로 바꾸는 내 카드
           </h2>
           <p>
-            내전을 끝까지 하면 메달이 쌓여요. 모은 메달로 로비 카드와 프로필을
+            게임을 끝까지 하면 메달이 쌓여요. 모은 메달로 로비 카드와 프로필을
             꾸밀 수 있어요.
           </p>
         </div>
@@ -206,7 +206,7 @@ export function LandingSections() {
         </h2>
         <div className={styles.lastCta}>
           <GameEntryLink slug={gameSlug} className={styles.btn}>
-            내전 방 만들기
+            게임 방 만들기
           </GameEntryLink>
           <span>
             {minSize}명부터 {maxSize}명까지 열 수 있어요.

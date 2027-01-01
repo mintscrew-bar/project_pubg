@@ -204,7 +204,7 @@ const TAB_GROUPS: TabGroup[] = [
       },
       {
         id: "matches",
-        label: "롤 내전 기록",
+        label: "롤 게임 기록",
         icon: <Swords className="h-4 w-4" />,
       },
     ],

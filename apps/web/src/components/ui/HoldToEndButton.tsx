@@ -110,7 +110,7 @@ export function HoldToEndButton({
         className,
       )}
       title={title}
-      aria-label="내전 종료 — 길게 눌러 실행"
+      aria-label="게임 종료 — 길게 눌러 실행"
     >
       {/* 차오르는 빨강 */}
       <span

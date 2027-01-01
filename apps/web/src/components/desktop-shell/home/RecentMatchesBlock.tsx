@@ -19,7 +19,7 @@ export function RecentMatchesBlock() {
     >
       <div className="mb-2 flex shrink-0 items-center justify-between">
         <h2 className="text-[13px] font-extrabold text-text-secondary">
-          최근 내전
+          최근 게임
         </h2>
         <Link
           href="/me?game=lol#nexus-records"
@@ -46,10 +46,10 @@ export function RecentMatchesBlock() {
         ) : (
           <p className="py-2 text-[13px] text-text-muted">
             {userId && history.isPending
-              ? "내전 기록 불러오는 중…"
+              ? "게임 기록 불러오는 중…"
               : history.isError
-                ? "내전 기록을 불러오지 못했어요"
-                : "아직 내전 기록이 없어요 — 첫 내전을 열어 보세요"}
+                ? "게임 기록을 불러오지 못했어요"
+                : "아직 게임 기록이 없어요 — 첫 게임을 열어 보세요"}
           </p>
         )}
       </div>

@@ -122,12 +122,12 @@ export function MobileMenu({ className }: MobileMenuProps) {
     { href: "/", label: "홈", icon: Home },
     {
       href: gamePath(currentGame, "/tournaments"),
-      label: "내전",
+      label: "게임",
       icon: Swords,
     },
     {
       href: gamePath(currentGame, "/matches"),
-      label: "내전 전적",
+      label: "게임 전적",
       icon: Trophy,
     },
     // 클랜은 게임별로 갈린다. 경로에 프리픽스는 없지만 쿼리로 게임을 넘긴다.

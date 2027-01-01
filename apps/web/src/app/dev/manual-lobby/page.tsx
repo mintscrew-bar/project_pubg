@@ -47,21 +47,19 @@ export default function ManualLobbyPreview() {
     const ids = ROWS.map((_, i) => `bot-${i}`).sort();
     queryClient.setQueryData(
       ["pubgCards", ids.join(",")],
-      ROWS.map(
-        (row, i): PubgPlayerCard => ({
-          userId: `bot-${i}`,
-          username: `유저${i + 1}`,
-          avatar: null,
-          playerName: row[0],
-          tier: row[1],
-          band: row[2],
-          provisional: false,
-          streamer: false,
-          games: row[3],
-          kda: row[4],
-          averageDamage: row[5],
-        }),
-      ),
+      ROWS.map((row, i): PubgPlayerCard => ({
+        userId: `bot-${i}`,
+        username: `유저${i + 1}`,
+        avatar: null,
+        playerName: row[0],
+        tier: row[1],
+        band: row[2],
+        provisional: false,
+        streamer: false,
+        games: row[3],
+        kda: row[4],
+        averageDamage: row[5],
+      })),
     );
     queryClient.setQueryData(["cosmeticLoadouts", ids.join(",")], {
       "bot-8": { CARD_FRAME: "FX_SAKURA", NAME_STYLE: "NM_GOLD" },
@@ -102,7 +100,7 @@ export default function ManualLobbyPreview() {
       messages: [],
       room: {
         id: "preview",
-        name: "토요일 스쿼드 내전",
+        name: "토요일 스쿼드 게임",
         code: "cmwc",
         hostId: "bot-0",
         status: "WAITING",

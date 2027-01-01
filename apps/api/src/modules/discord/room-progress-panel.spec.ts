@@ -41,7 +41,7 @@ const links = {
 const snapshot = (
   overrides: Partial<RoomProgressSnapshot> = {},
 ): RoomProgressSnapshot => ({
-  roomName: "금요일 내전",
+  roomName: "금요일 게임",
   hostName: "호스트",
   gameTitle: "LOL",
   teamMode: "AUCTION",
@@ -279,7 +279,7 @@ describe("buildRoomProgressPanel", () => {
       links,
     );
     const text = textOf(payload);
-    expect(text).toContain("내전 종료");
+    expect(text).toContain("게임 종료");
     expect(text).toContain("🏆 **우승 블루팀**");
     expect(text).toContain("-# 팀장 · A · B");
     expect(text).not.toContain("**팀 명단**");
@@ -301,7 +301,7 @@ describe("buildRoomProgressPanel", () => {
       originGuildName: "원 서버",
     });
     expect(buttonsOf(copy).map((b) => b.label)).not.toContain("음성채널 참가");
-    expect(textOf(copy)).toContain("**원 서버** 서버에서 열린 내전입니다");
+    expect(textOf(copy)).toContain("**원 서버** 서버에서 열린 게임입니다");
   });
 
   it("팀이 많으면 명단 대신 개수만 쓴다", () => {
@@ -516,7 +516,7 @@ describe("buildRoomProgressPanel", () => {
 
 describe("buildRoomDissolvedPanel", () => {
   it("해산을 알리고 버튼을 전부 걷어낸다", () => {
-    const payload = buildRoomDissolvedPanel("금요일 내전");
+    const payload = buildRoomDissolvedPanel("금요일 게임");
     expect(textOf(payload)).toContain("방이 해산되었습니다");
     expect(buttonsOf(payload)).toHaveLength(0);
   });

@@ -262,7 +262,7 @@ export function DesktopClanHome({ clanId }: { clanId: string }) {
                 />
                 <Mini label="접속" value={String(onlineCount)} />
                 <Mini
-                  label="내전 승률"
+                  label="게임 승률"
                   value={stats?.totalGames ? `${stats.winRate}%` : "—"}
                   accent={!!stats?.totalGames}
                 />
@@ -393,7 +393,7 @@ export function DesktopClanHome({ clanId }: { clanId: string }) {
                           setInviting(m.userId);
                           try {
                             await inviteFriendToRoom(myRoom!.id, m.userId);
-                            addToast("내전 초대를 보냈습니다.", "success");
+                            addToast("게임 초대를 보냈습니다.", "success");
                           } catch {
                             addToast("초대를 보내지 못했습니다.", "error");
                           } finally {
@@ -426,11 +426,11 @@ export function DesktopClanHome({ clanId }: { clanId: string }) {
         <div className="flex min-h-0 flex-col gap-4">
           <section className="rounded-xl border border-bg-tertiary bg-bg-secondary p-4">
             <h2 className="mb-3 text-[15px] font-extrabold text-text-primary">
-              클랜 내전
+              클랜 게임
             </h2>
             <div className="grid grid-cols-2 gap-2">
               <Mini
-                label="내전"
+                label="게임"
                 value={stats ? `${stats.totalGames}판` : "—"}
                 sub={
                   stats
@@ -462,13 +462,13 @@ export function DesktopClanHome({ clanId }: { clanId: string }) {
           <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-bg-tertiary bg-bg-secondary p-4">
             <div className="mb-2 flex items-center">
               <h2 className="text-[15px] font-extrabold text-text-primary">
-                내전 순위
+                게임 순위
               </h2>
               <span className="ml-auto text-xs text-text-muted">승률</span>
             </div>
             {rankings.length === 0 ? (
               <p className="py-6 text-center text-xs text-text-muted">
-                아직 클랜 내전 기록이 없어요
+                아직 클랜 게임 기록이 없어요
               </p>
             ) : (
               <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">

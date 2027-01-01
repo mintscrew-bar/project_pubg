@@ -39,12 +39,12 @@ export function StatBlocks() {
   return (
     <div className="grid h-[100px] shrink-0 grid-cols-3 gap-3" data-home-stats>
       <Stat
-        label="내전 승률"
+        label="게임 승률"
         value={ranking?.totalGames ? `${ranking.winRate.toFixed(1)}%` : "—"}
       >
         {ranking?.totalGames
           ? `${ranking.totalGames}전 ${ranking.wins}승 ${ranking.losses}패`
-          : "아직 내전 기록이 없어요"}
+          : "아직 게임 기록이 없어요"}
       </Stat>
       <Stat label="평균 KDA" value={kda ? kda.ratio.toFixed(2) : "—"}>
         {kda ? `최근 ${kda.games}판` : ""}

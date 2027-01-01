@@ -18,15 +18,15 @@ describe("디스코드 글 → 사이트 공지", () => {
   });
 
   it("굵게 표시한 첫 줄도 제목으로 쓴다", () => {
-    expect(discordTextToNotice("**내전 일정**\n토요일", "공지").title).toBe(
-      "내전 일정",
+    expect(discordTextToNotice("**게임 일정**\n토요일", "공지").title).toBe(
+      "게임 일정",
     );
   });
 
   it("한 줄짜리는 본문에도 같은 글을 둔다", () => {
-    expect(discordTextToNotice("오늘 내전 쉽니다", "공지")).toEqual({
-      title: "오늘 내전 쉽니다",
-      content: "오늘 내전 쉽니다",
+    expect(discordTextToNotice("오늘 게임 쉽니다", "공지")).toEqual({
+      title: "오늘 게임 쉽니다",
+      content: "오늘 게임 쉽니다",
     });
   });
 

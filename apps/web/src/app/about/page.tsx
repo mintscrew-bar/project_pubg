@@ -16,17 +16,17 @@ import { DEFAULT_GAME_PREFIX } from "@/lib/game-links";
 import { jsonLdHtml } from "@/lib/json-ld";
 
 export const metadata: Metadata = {
-  title: "DROP.ing 소개 — 배그 내전 운영과 전적 기록을 연결하는 서비스",
+  title: "DROP.ing 소개 — 배그 게임 운영과 전적 기록을 연결하는 서비스",
   description:
-    "DROP.ing이 배그 내전 모집, 팀 구성, 디스코드 연동, 경기 결과 기록, 내전 전적 분석을 어떤 방식으로 제공하는지 안내합니다.",
+    "DROP.ing이 배그 게임 모집, 팀 구성, 디스코드 연동, 경기 결과 기록, 게임 전적 분석을 어떤 방식으로 제공하는지 안내합니다.",
   alternates: {
     canonical: absoluteUrl("/about"),
   },
   openGraph: {
     images: DEFAULT_OG_IMAGES,
-    title: "DROP.ing 소개 — 배그 내전 운영과 전적 기록",
+    title: "DROP.ing 소개 — 배그 게임 운영과 전적 기록",
     description:
-      "배그 내전 운영자가 반복하던 모집, 팀 구성, 결과 기록을 DROP.ing이 어떻게 정리하는지 확인하세요.",
+      "배그 게임 운영자가 반복하던 모집, 팀 구성, 결과 기록을 DROP.ing이 어떻게 정리하는지 확인하세요.",
     url: absoluteUrl("/about"),
   },
 };
@@ -38,7 +38,7 @@ const aboutJsonLd = {
   url: absoluteUrl("/about"),
   inLanguage: "ko-KR",
   description:
-    "DROP.ing은 배틀그라운드 내전 운영, 전적 기록, 스크림 준비를 돕는 커뮤니티 플랫폼입니다.",
+    "DROP.ing은 배틀그라운드 게임 운영, 전적 기록, 스크림 준비를 돕는 커뮤니티 플랫폼입니다.",
   mainEntity: {
     "@type": "WebApplication",
     name: "DROP.ing",
@@ -55,7 +55,7 @@ const servicePoints: Array<{
 }> = [
   {
     icon: Swords,
-    title: "내전 방 운영",
+    title: "게임 방 운영",
     body: "방 생성, 참가자 준비 상태, 관전자 전환, 시작 조건 확인을 한 화면에서 처리합니다. 방장은 참가자가 실제로 준비되었는지 확인하고 다음 단계로 이동할 수 있습니다.",
   },
   {
@@ -66,12 +66,12 @@ const servicePoints: Array<{
   {
     icon: MessageSquare,
     title: "Discord 연결",
-    body: "Discord 계정과 서버를 연동하면 내전 참가 확인, 음성 채널 이동, 봇 명령어 안내를 함께 사용할 수 있습니다. 수동 호출을 줄이는 것이 목표입니다.",
+    body: "Discord 계정과 서버를 연동하면 게임 참가 확인, 음성 채널 이동, 봇 명령어 안내를 함께 사용할 수 있습니다. 수동 호출을 줄이는 것이 목표입니다.",
   },
   {
     icon: BarChart3,
     title: "전적과 결과 기록",
-    body: "경기 결과, 리더보드, 킬·순위 기록을 남겨 다음 내전의 팀 구성과 커뮤니티 회고에 활용할 수 있습니다.",
+    body: "경기 결과, 리더보드, 킬·순위 기록을 남겨 다음 게임의 팀 구성과 커뮤니티 회고에 활용할 수 있습니다.",
   },
 ];
 
@@ -82,11 +82,11 @@ const principles = [
   },
   {
     title: "커뮤니티 기록과 개인 정보를 분리",
-    body: "내전 결과처럼 커뮤니티 운영에 필요한 기록과 로그인, OAuth, PUBG 계정 등록처럼 개인 식별에 필요한 정보를 구분해 처리합니다. 자세한 항목은 개인정보처리방침에서 확인할 수 있습니다.",
+    body: "게임 결과처럼 커뮤니티 운영에 필요한 기록과 로그인, OAuth, PUBG 계정 등록처럼 개인 식별에 필요한 정보를 구분해 처리합니다. 자세한 항목은 개인정보처리방침에서 확인할 수 있습니다.",
   },
   {
     title: "운영자가 검토할 수 있는 공개 영역 관리",
-    body: "커뮤니티 게시글, 내전방 채팅, 신고와 제재 기준은 이용약관에 명시되어 있습니다. 사용자 생성 콘텐츠가 포함되는 페이지는 스팸과 부적절한 콘텐츠를 줄이는 운영 기준을 따릅니다.",
+    body: "커뮤니티 게시글, 게임방 채팅, 신고와 제재 기준은 이용약관에 명시되어 있습니다. 사용자 생성 콘텐츠가 포함되는 페이지는 스팸과 부적절한 콘텐츠를 줄이는 운영 기준을 따릅니다.",
   },
 ];
 
@@ -104,10 +104,10 @@ export default function AboutPage() {
             서비스 소개
           </p>
           <h1 className="mt-3 text-3xl font-bold leading-tight text-text-primary md:text-5xl">
-            DROP.ing은 배그 내전을 운영 가능한 기록으로 바꾸는 서비스입니다.
+            DROP.ing은 배그 게임을 운영 가능한 기록으로 바꾸는 서비스입니다.
           </h1>
           <p className="mt-5 max-w-3xl text-sm leading-relaxed text-text-secondary md:text-lg">
-            많은 내전은 디스코드 공지, 채팅 투표, 엑셀 표, 수동 점수 집계를
+            많은 게임은 디스코드 공지, 채팅 투표, 엑셀 표, 수동 점수 집계를
             오가며 진행됩니다. DROP.ing은 그 과정을 한곳에 모아 참가자 모집, 팀
             구성, 점수 집계, 경기 결과 기록까지 이어지도록 만든 배틀그라운드
             커뮤니티 플랫폼입니다.
@@ -128,8 +128,8 @@ export default function AboutPage() {
             무엇을 제공하나요?
           </h2>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-text-secondary">
-            DROP.ing은 내전을 시작하는 순간부터 끝난 뒤 기록을 확인하는 순간까지
-            필요한 기능을 연결합니다. 각 기능은 내전 방 안에서 사용되는 실제
+            DROP.ing은 게임을 시작하는 순간부터 끝난 뒤 기록을 확인하는 순간까지
+            필요한 기능을 연결합니다. 각 기능은 게임 방 안에서 사용되는 실제
             운영 단계를 기준으로 설계되어 있습니다.
           </p>
           <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -166,7 +166,7 @@ export default function AboutPage() {
                 DROP.ing이 해결하려는 운영 문제
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-text-secondary md:text-base">
-                내전은 참가자 수가 많아질수록 운영자가 확인해야 할 항목이
+                게임은 참가자 수가 많아질수록 운영자가 확인해야 할 항목이
                 늘어납니다. 누가 준비했는지, 팀장이 누구인지, 어느 팀에 자리가
                 비었는지, 지금 몇 판째인지가 흩어지면 경기 시작이 늦어집니다.
                 DROP.ing은 이 정보를 방 단위로 묶고, 로비에서 다음 단계로 넘어갈
@@ -203,7 +203,7 @@ export default function AboutPage() {
             <p>
               서비스 이용에는 Google 또는 Discord 로그인, PUBG 계정 등록,
               Discord 서버 연동이 사용될 수 있습니다. PUBG 계정 정보는 참가 조건
-              확인, 편성 등급 기반 팀 구성, 내전 전적 표시를 위해 사용됩니다.
+              확인, 편성 등급 기반 팀 구성, 게임 전적 표시를 위해 사용됩니다.
             </p>
             <p>
               DROP.ing은 KRAFTON의 공식 서비스가 아니며 KRAFTON의 보증을 받지

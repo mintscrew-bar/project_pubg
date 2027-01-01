@@ -608,7 +608,7 @@ export function WaitingScene({ snapshot }: { snapshot: any }) {
           <div className="min-w-0">
             <HudLabel color={accent}>WAITING ROOM</HudLabel>
             <h1 className="mt-6 max-w-[1180px] text-[82px] font-black leading-[0.96] tracking-normal text-white">
-              {room.name ?? "내전 대기 중"}
+              {room.name ?? "게임 대기 중"}
             </h1>
             <p className="mt-8 text-2xl font-black uppercase tracking-[0.32em] text-white/38">
               DROP.ing Custom Match

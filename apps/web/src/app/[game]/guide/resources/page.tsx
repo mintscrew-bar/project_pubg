@@ -9,7 +9,7 @@ import { GuidePageLayout, GuideSection } from "../_components/GuidePageLayout";
 // 게임별로 갈리는 다른 가이드(faq·team-modes 등)와 달리 내용이 같아서,
 // 두 URL 을 각자 색인시키면 같은 글이 중복으로 잡힌다.
 export const metadata: Metadata = {
-  title: "내전 운영 자료 — DROP.ing",
+  title: "게임 운영 자료 — DROP.ing",
   description:
     "DROP.ing의 실제 운영 체크리스트와 기능 개선 기록을 문서별로 확인하세요.",
   alternates: { canonical: guideUrl("/guide/resources") },
@@ -27,7 +27,7 @@ export default async function GuideResourcesPage({
     <GuidePageLayout
       icon={BookOpen}
       title="운영 자료"
-      description="실제 내전 운영과 사용자 피드백에서 출발한 체크리스트, 모드 선택법, 기능 개선 기록을 모았습니다."
+      description="실제 게임 운영과 사용자 피드백에서 출발한 체크리스트, 모드 선택법, 기능 개선 기록을 모았습니다."
     >
       <GuideSection
         title={`전체 문서 ${RESOURCE_ARTICLES.length}개`}

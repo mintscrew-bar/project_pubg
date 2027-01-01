@@ -20,10 +20,10 @@ function getRedirectNotice(redirect: string | null) {
   if (!redirect) return null;
   redirect = withoutGamePrefix(redirect);
   if (/^\/tournaments\/[^/]+\/lobby/.test(redirect)) {
-    return "로그인하면 참여하려던 내전 방으로 다시 돌아갑니다.";
+    return "로그인하면 참여하려던 게임 방으로 다시 돌아갑니다.";
   }
   if (redirect.startsWith("/tournaments")) {
-    return "로그인 후 내전 방 목록으로 돌아가 바로 방을 만들 수 있습니다.";
+    return "로그인 후 게임 방 목록으로 돌아가 바로 방을 만들 수 있습니다.";
   }
   if (redirect.startsWith("/community"))
     return "로그인하면 보던 커뮤니티 화면으로 돌아갑니다.";
@@ -131,7 +131,7 @@ function LoginPageContent() {
             <span className="text-accent-primary">DROP.ing</span>
           </h1>
           <p className="text-text-secondary">
-            배그 내전 운영 플랫폼에 오신 것을 환영합니다
+            배그 게임 운영 플랫폼에 오신 것을 환영합니다
           </p>
         </div>
 
@@ -183,7 +183,7 @@ function LoginPageContent() {
                 <span className="text-text-secondary">
                   기본 프로필과 이메일(identify, email)
                 </span>
-                만 받아 계정 식별과 내전 알림에 사용합니다.
+                만 받아 계정 식별과 게임 알림에 사용합니다.
               </li>
               <li>
                 배그 닉네임은 로그인 후 별도 단계에서 직접 입력합니다.{" "}

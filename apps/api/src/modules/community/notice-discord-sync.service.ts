@@ -45,7 +45,7 @@ const MAX_ATTACHMENTS = 6;
  * 한계: 디스코드에서 쓴 공지를 사이트에서 고치거나 지워도, 봇은 남이 쓴 메시지를 고칠 수
  * 없다(지우기는 봇에게 「메시지 관리」 권한이 있을 때만 된다).
  *
- * 공지 채널은 `/nexus setupserver` 가 서버 연동 줄(noticeChannelId)에 적어 둔다.
+ * 공지 채널은 `/drop setupserver` 가 서버 연동 줄(noticeChannelId)에 적어 둔다.
  */
 @Injectable()
 export class NoticeDiscordSyncService implements OnModuleInit {

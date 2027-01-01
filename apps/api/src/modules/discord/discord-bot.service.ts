@@ -189,7 +189,7 @@ interface RoomNotifEntry {
 @Injectable()
 export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   private client: Client;
-  /** 서버 초기 설정 카드(`/nexus setup`) — guild-setup.ts */
+  /** 서버 초기 설정 카드(`/drop setup`) — guild-setup.ts */
   private readonly setupFlow: GuildSetupFlow;
   private rest: REST;
   private voiceService: DiscordVoiceService | null = null;
@@ -326,7 +326,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     this.client.on("clientReady", async () => {
       console.log(`Discord bot logged in as ${this.client.user?.tag}`);
       // 봇 상태 메시지 설정
-      this.client.user?.setActivity("🎮 /nexus help", { type: 0 });
+      this.client.user?.setActivity("🎮 /drop help", { type: 0 });
 
       // 서버 재시작 후 현재 Discord 음성 채널 멤버 상태를 동기화.
       // 재시작 전에 이미 채널에 있던 유저들을 "음성 접속 중"으로 복구한다.
@@ -429,14 +429,14 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     components: ActionRowBuilder<ButtonBuilder>[];
   } {
     const content = [
-      "**DROP.ing 내전 모집 공지 채널을 지정해주세요**",
+      "**DROP.ing 게임 모집 공지 채널을 지정해주세요**",
       "",
-      "지정하지 않으면 이 서버 멤버들이 내전이 열린 것을 제때 보지 못합니다.",
+      "지정하지 않으면 이 서버 멤버들이 게임이 열린 것을 제때 보지 못합니다.",
       "",
       "아래 버튼을 누르면 **이 채널**이 공지 채널이 됩니다.",
-      "다른 채널로 지정하려면 `/nexus setannounce channel:#원하는채널`",
+      "다른 채널로 지정하려면 `/drop setannounce channel:#원하는채널`",
       "",
-      "클랜이 있다면 `/nexus linkclan` 으로 이 서버와 연결해두세요.",
+      "클랜이 있다면 `/drop linkclan` 으로 이 서버와 연결해두세요.",
       "",
       "(서버 관리 권한이 있는 분만 설정할 수 있습니다)",
     ].join("\n");
@@ -491,15 +491,15 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     });
 
     return [
-      `✅ 내전 모집 공지 채널을 <#${channel.id}> 로 지정했습니다.`,
+      `✅ 게임 모집 공지 채널을 <#${channel.id}> 로 지정했습니다.`,
       roleId ? `📢 공지 시 <@&${roleId}> 를 멘션합니다.` : null,
       acceptsCrossGuild === false
-        ? "🚫 다른 서버 내전 공지는 받지 않습니다."
+        ? "🚫 다른 서버 게임 공지는 받지 않습니다."
         : acceptsCrossGuild === true
-          ? "🌐 다른 서버에서 열린 내전 공지도 받습니다."
+          ? "🌐 다른 서버에서 열린 게임 공지도 받습니다."
           : null,
       link.status === "ACTIVE"
-        ? "이제 이 서버에서 내전이 열리면 해당 채널로 공지가 올라갑니다."
+        ? "이제 이 서버에서 게임이 열리면 해당 채널로 공지가 올라갑니다."
         : "⚠️ 서버 연동이 아직 활성화(ACTIVE) 상태가 아닙니다. 활성화 후부터 공지가 발송됩니다.",
     ]
       .filter(Boolean)
@@ -586,7 +586,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** 채널에 못 올릴 때 — 연동한 사람에게 DM 으로 `/nexus setup` 을 알린다 */
+  /** 채널에 못 올릴 때 — 연동한 사람에게 DM 으로 `/drop setup` 을 알린다 */
   private async sendSetupOnboardingDm(
     guildId: string,
     guildName: string,
@@ -613,7 +613,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         [
           `**${guildName}** 에 DROP.ing이 들어왔어요!`,
           "봇이 글을 쓸 수 있는 채널이 없어 DM 으로 알려 드려요.",
-          "서버의 아무 채널에서 `/nexus setup` 을 입력하면 버튼 몇 번으로 설정이 끝나요.",
+          "서버의 아무 채널에서 `/drop setup` 을 입력하면 버튼 몇 번으로 설정이 끝나요.",
         ].join("\n"),
       );
       return true;
@@ -689,7 +689,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * `/nexus serverstats` — 최근 30일 이 서버의 내전 기록 요약.
+   * `/drop serverstats` — 최근 30일 이 서버의 내전 기록 요약.
    *
    * "우리 서버에서 내전이 돌고 있다"를 서버 사람들이 눈으로 보게 하는 게 목적이라
    * 개인 통계와 달리 공개로 답한다. 이 서버가 원 서버인 방만 센다 —
@@ -744,11 +744,11 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         embeds: [
           new EmbedBuilder()
             .setColor(Colors.Grey)
-            .setTitle("📊 최근 30일 내전 기록")
+            .setTitle("📊 최근 30일 게임 기록")
             .setDescription(
               [
-                "이 서버에서 열린 내전이 아직 없습니다.",
-                "`/nexus schedule` 로 첫 내전을 예약해보세요.",
+                "이 서버에서 열린 게임이 아직 없습니다.",
+                "`/drop schedule` 로 첫 게임을 예약해보세요.",
               ].join("\n"),
             )
             .setFooter({ text: appUrl })
@@ -802,7 +802,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     const embed = new EmbedBuilder()
       .setColor(Colors.Blurple)
-      .setTitle("📊 최근 30일 내전 기록")
+      .setTitle("📊 최근 30일 게임 기록")
       .setDescription(
         link?.clan
           ? `**${link.clan.name}** [${link.clan.tag}] · ${interaction.guild?.name ?? ""}`
@@ -813,7 +813,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           name: "개설",
           value: [
             `총 **${rooms.length}회** (예약 ${scheduledRooms.length}회)`,
-            `시작한 내전 **${startedRooms.length}회** · 완료 **${completedRooms.length}회**`,
+            `시작한 게임 **${startedRooms.length}회** · 완료 **${completedRooms.length}회**`,
           ].join("\n"),
           inline: false,
         },
@@ -826,7 +826,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           inline: false,
         },
         { name: "많이 연 사람", value: topHosts || "-", inline: false },
-        { name: "최근 내전", value: recent || "-", inline: false },
+        { name: "최근 게임", value: recent || "-", inline: false },
       )
       .setFooter({ text: `${appUrl} · 삭제된 방은 집계되지 않습니다` })
       .setTimestamp();
@@ -835,7 +835,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * `/nexus linkclan` — 연동된 서버를 클랜에 이어붙인다.
+   * `/drop linkclan` — 연동된 서버를 클랜에 이어붙인다.
    *
    * 지금까지 `DiscordGuildLink.clanId`는 스키마에만 있고 아무도 채우지 않았다.
    * 서버와 클랜이 연결돼야 "이 서버 사람들"이 한 조직으로 이어지고, 서버 기록도
@@ -925,7 +925,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           "연결할 수 있는 클랜:",
           clanList,
           "",
-          "`/nexus linkclan clan:태그` 로 연결해주세요.",
+          "`/drop linkclan clan:태그` 로 연결해주세요.",
         ].join("\n"),
       );
       return;
@@ -1125,8 +1125,8 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   private async registerCommands() {
     const commands = [
       new SlashCommandBuilder()
-        .setName("nexus")
-        .setDescription("DROP.ing 내전 토너먼트 명령어")
+        .setName("drop")
+        .setDescription("DROP.ing 게임 토너먼트 명령어")
         .addSubcommand((sub) =>
           sub.setName("help").setDescription("모든 명령어 도움말 보기"),
         )
@@ -1147,7 +1147,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         .addSubcommand((sub) =>
           sub
             .setName("rooms")
-            .setDescription("현재 활성화된 내전 방 목록 보기"),
+            .setDescription("현재 활성화된 게임 방 목록 보기"),
         )
         .addSubcommand((sub) =>
           sub.setName("team").setDescription("현재 참가 중인 팀 정보 보기"),
@@ -1166,7 +1166,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         .addSubcommand((sub) =>
           sub
             .setName("stats")
-            .setDescription("내 내전 기록 보기 — 참가·평균 순위·판당 킬")
+            .setDescription("내 게임 기록 보기 — 참가·평균 순위·판당 킬")
             .addStringOption((opt) =>
               opt
                 .setName("game")
@@ -1239,7 +1239,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         .addSubcommand((sub) =>
           sub
             .setName("setannounce")
-            .setDescription("내전 모집 공지를 받을 채널 지정")
+            .setDescription("게임 모집 공지를 받을 채널 지정")
             .addChannelOption((opt) =>
               opt
                 .setName("channel")
@@ -1257,7 +1257,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
               opt
                 .setName("crossguild")
                 .setDescription(
-                  "다른 서버에서 열린 내전 공지도 받을지 (기본: 받음)",
+                  "다른 서버에서 열린 게임 공지도 받을지 (기본: 받음)",
                 )
                 .setRequired(false),
             ),
@@ -1265,7 +1265,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         .addSubcommand((sub) =>
           sub
             .setName("schedule")
-            .setDescription("내전을 예약 개설하고 모집 공지를 올린다")
+            .setDescription("게임을 예약 개설하고 모집 공지를 올린다")
             .addStringOption((opt) =>
               opt
                 .setName("time")
@@ -1289,7 +1289,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
             .addStringOption((opt) =>
               opt
                 .setName("game")
-                .setDescription("어떤 게임의 내전인지 (기본: 배그)")
+                .setDescription("어떤 종목인지 (기본: 배그)")
                 .setRequired(false)
                 .addChoices(
                   // 롤은 이 서비스에 없다 — 고를 수 있는 게임은 배그 하나다
@@ -1367,7 +1367,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         .addSubcommand((sub) =>
           sub
             .setName("serverstats")
-            .setDescription("최근 30일 이 서버의 내전 기록 요약"),
+            .setDescription("최근 30일 이 서버의 게임 기록 요약"),
         ),
     ].map((cmd) => cmd.toJSON());
 
@@ -1464,7 +1464,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (!interaction.isChatInputCommand()) return;
 
-    if (interaction.commandName === "nexus") {
+    if (interaction.commandName === "drop") {
       const subcommand = interaction.options.getSubcommand();
 
       try {
@@ -1678,7 +1678,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * `/nexus setupserver` — 공식 서버를 구성표대로 한 번에 꾸린다.
+   * `/drop setupserver` — 공식 서버를 구성표대로 한 번에 꾸린다.
    *
    * 운영진 채널과 운영 알림 자리까지 만들기 때문에 아무 서버 관리자나 쓰지 못하게,
    * 서버 관리 권한 + 사이트 운영자(ADMIN·MODERATOR) 둘 다 확인한다.
@@ -1728,10 +1728,10 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         report.announceChannelId,
       );
       announceNote = !result.linked
-        ? "이 서버가 아직 사이트에 연동되지 않아 #내전-모집 을 공지 채널로 정하지 못했어요. 웹사이트 설정 → Discord 서버 연동을 마친 뒤 이 명령을 한 번 더 실행해 주세요."
+        ? "이 서버가 아직 사이트에 연동되지 않아 #게임-모집 을 공지 채널로 정하지 못했어요. 웹사이트 설정 → Discord 서버 연동을 마친 뒤 이 명령을 한 번 더 실행해 주세요."
         : result.error
-          ? `#내전-모집 설정 중 문제가 있었어요 — ${result.error}`
-          : "#내전-모집 을 공지 채널로 정하고 「내전 알림」 역할을 연결했어요.";
+          ? `#게임-모집 설정 중 문제가 있었어요 — ${result.error}`
+          : "#게임-모집 을 공지 채널로 정하고 「게임 알림」 역할을 연결했어요.";
     }
 
     // #공지 를 사이트 공지와 서로 옮겨 적는 채널로 적어 둔다(서버가 연동돼 있을 때만 저장된다)
@@ -2079,54 +2079,54 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     const embed = new EmbedBuilder()
       .setColor(Colors.Blue)
       .setTitle("🎮 DROP.ing 명령어 도움말")
-      .setDescription("배그 내전을 열고 기록하는 DROP.ing의 Discord 봇입니다.")
+      .setDescription("배그 게임을 열고 기록하는 DROP.ing의 Discord 봇입니다.")
       .addFields(
         {
           name: "📋 기본 명령어",
           value: [
-            "`/nexus help` - 이 도움말 보기",
-            "`/nexus link` - Discord 계정 연동",
-            "`/nexus profile [@유저]` - 프로필 보기",
-            "`/nexus stats [game] [@유저]` - 내전 기록 (참가·평균 순위·판당 킬)",
+            "`/drop help` - 이 도움말 보기",
+            "`/drop link` - Discord 계정 연동",
+            "`/drop profile [@유저]` - 프로필 보기",
+            "`/drop stats [game] [@유저]` - 게임 기록 (참가·평균 순위·판당 킬)",
           ].join("\n"),
         },
         {
           name: "🏅 클랜",
           value: [
-            "`/nexus clan` - 내 클랜 정보",
-            "`/nexus serverstats` - 최근 30일 이 서버 내전 기록",
+            "`/drop clan` - 내 클랜 정보",
+            "`/drop serverstats` - 최근 30일 이 서버 게임 기록",
           ].join("\n"),
         },
         {
           name: "🎖️ 메달",
           value: [
-            "`/nexus attendance` - 오늘 출석하고 메달 받기",
-            "`/nexus medal` - 메달 잔액·출석 현황",
+            "`/drop attendance` - 오늘 출석하고 메달 받기",
+            "`/drop medal` - 메달 잔액·출석 현황",
           ].join("\n"),
         },
         {
           name: "🏠 방 관련",
           value: [
-            "`/nexus rooms` - 활성 방 목록 (모집 중인 방은 바로 참가)",
-            "`/nexus schedule <시간> <모드>` - 내전 예약 개설",
+            "`/drop rooms` - 활성 방 목록 (모집 중인 방은 바로 참가)",
+            "`/drop schedule <시간> <모드>` - 게임 예약 개설",
             "  └ 배그는 `game:배틀그라운드` + `pubgmode` + `platform` 을 함께",
-            "`/nexus team` - 현재 팀 정보",
-            "`/nexus setup` - 서버 설정·문제 고치기 (관리자)",
-            "`/nexus rules` - 서버 규칙 게시 (관리자)",
-            "`/nexus verify` - 서버 기본 역할 받기",
-            "`/nexus setuproles` - 서버 기본 역할 자동 생성 (관리자)",
-            "`/nexus setannounce` - 모집 공지 채널 지정 (관리자)",
-            "`/nexus linkclan` - 이 서버를 내 클랜과 연결 (관리자)",
-            "`/nexus setupverifypanel` - 인증 패널 게시 (관리자)",
-            "`/nexus setupserver` - 공식 서버 역할·채널 한 번에 만들기 (사이트 운영자)",
+            "`/drop team` - 현재 팀 정보",
+            "`/drop setup` - 서버 설정·문제 고치기 (관리자)",
+            "`/drop rules` - 서버 규칙 게시 (관리자)",
+            "`/drop verify` - 서버 기본 역할 받기",
+            "`/drop setuproles` - 서버 기본 역할 자동 생성 (관리자)",
+            "`/drop setannounce` - 모집 공지 채널 지정 (관리자)",
+            "`/drop linkclan` - 이 서버를 내 클랜과 연결 (관리자)",
+            "`/drop setupverifypanel` - 인증 패널 게시 (관리자)",
+            "`/drop setupserver` - 공식 서버 역할·채널 한 번에 만들기 (사이트 운영자)",
           ].join("\n"),
         },
         {
           name: "⚔️ 게임 관련",
           value: [
-            "`/nexus auction` - 경매 상태 (경매 방 참가 시)",
-            "`/nexus match` - 현재 진행 중인 매치 정보",
-            "`/nexus bracket` - 참가 중인 방의 대진표 보기",
+            "`/drop auction` - 경매 상태 (경매 방 참가 시)",
+            "`/drop match` - 현재 진행 중인 매치 정보",
+            "`/drop bracket` - 참가 중인 방의 대진표 보기",
           ].join("\n"),
         },
       )
@@ -2188,7 +2188,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (!user) {
       await interaction.reply({
-        content: `❌ ${targetUser.id === interaction.user.id ? "계정이 연동되지 않았습니다" : "해당 유저가 DROP.ing에 연동되지 않았습니다"}. \`/nexus link\`로 연동하세요!`,
+        content: `❌ ${targetUser.id === interaction.user.id ? "계정이 연동되지 않았습니다" : "해당 유저가 DROP.ing에 연동되지 않았습니다"}. \`/drop link\`로 연동하세요!`,
         ephemeral: true,
       });
       return;
@@ -2410,7 +2410,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (!user) {
       await interaction.reply({
-        content: "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!",
+        content: "❌ 계정이 연동되지 않았습니다. `/drop link`로 연동하세요!",
         ephemeral: true,
       });
       return;
@@ -2501,7 +2501,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (!user) {
       await interaction.reply({
-        content: "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!",
+        content: "❌ 계정이 연동되지 않았습니다. `/drop link`로 연동하세요!",
         ephemeral: true,
       });
       return;
@@ -2601,7 +2601,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (!user) {
       await interaction.reply({
-        content: "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!",
+        content: "❌ 계정이 연동되지 않았습니다. `/drop link`로 연동하세요!",
         ephemeral: true,
       });
       return;
@@ -2706,7 +2706,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (!user) {
       await interaction.reply({
-        content: "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!",
+        content: "❌ 계정이 연동되지 않았습니다. `/drop link`로 연동하세요!",
         ephemeral: true,
       });
       return;
@@ -2861,7 +2861,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * `/nexus stats [game] [@유저]` — 웹 랭킹과 같은 값으로 내전 기록을 보인다.
+   * `/drop stats [game] [@유저]` — 웹 랭킹과 같은 값으로 내전 기록을 보인다.
    *
    * 예전 명령은 아무도 남기지 않는 별점(UserRating) 평균과, 내전이 아닌 경기까지 센
    * 승률을 보여 줬다. 지금은 랭킹 점수·순위·승패·KDA·MVP·칭찬을 쓴다.
@@ -2881,7 +2881,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     if (!user) {
       await interaction.reply({
         content: isSelf
-          ? "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!"
+          ? "❌ 계정이 연동되지 않았습니다. `/drop link`로 연동하세요!"
           : "❌ 해당 유저가 DROP.ing에 연동되지 않았습니다.",
         ephemeral: true,
       });
@@ -2899,11 +2899,11 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       const row = rankings.find((r) => r.userId === user.id);
       const embed = new EmbedBuilder()
         .setColor(Colors.Orange)
-        .setTitle(`🍗 ${user.username}의 배그 내전 기록`)
+        .setTitle(`🍗 ${user.username}의 배그 게임 기록`)
         .setURL(gameUrl(appUrl, "ranking", "PUBG"))
         .setTimestamp();
       if (!row) {
-        embed.setDescription("아직 결과가 들어간 배그 내전이 없습니다.");
+        embed.setDescription("아직 결과가 들어간 배그 게임이 없습니다.");
       } else {
         embed.addFields(
           { name: "🎮 참가", value: `${row.scrims}판`, inline: true },
@@ -2933,13 +2933,13 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     const embed = new EmbedBuilder()
       .setColor(Colors.Purple)
-      .setTitle(`📊 ${user.username}의 롤 내전 기록`)
+      .setTitle(`📊 ${user.username}의 롤 게임 기록`)
       .setURL(gameUrl(appUrl, "ranking", "LOL"))
       .setTimestamp();
 
     if (ranking.totalGames === 0 || !("score" in ranking)) {
       embed.setDescription(
-        "아직 끝까지 치른 내전이 없습니다. 내전을 한 판 하면 50점에서 시작해요.",
+        "아직 끝까지 치른 게임이 없습니다. 게임을 한 판 하면 50점에서 시작해요.",
       );
       await interaction.reply({ embeds: [embed] });
       return;
@@ -3004,7 +3004,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * `/nexus leaderboard [game]` — 웹 랭킹 화면의 상위 10명.
+   * `/drop leaderboard [game]` — 웹 랭킹 화면의 상위 10명.
    *
    * 예전엔 대표 Riot 계정의 솔로랭크 티어·LP 순서였다. 내전 실력과 관계없는 순위라
    * 웹 랭킹(롤: 랭킹 점수, 배그: 평균 순위)과 같은 기준으로 바꿨다.
@@ -3054,7 +3054,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (lines.length === 0) {
       await interaction.reply({
-        content: "❌ 아직 랭킹에 오른 사람이 없습니다. 내전을 한 판 해 보세요!",
+        content: "❌ 아직 랭킹에 오른 사람이 없습니다. 게임을 한 판 해 보세요!",
         ephemeral: true,
       });
       return;
@@ -3064,8 +3064,8 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       .setColor(Colors.Gold)
       .setTitle(
         game === "PUBG"
-          ? "🏆 배그 내전 랭킹 — 상위 10명"
-          : "🏆 롤 내전 랭킹 — 상위 10명",
+          ? "🏆 배그 게임 랭킹 — 상위 10명"
+          : "🏆 롤 게임 랭킹 — 상위 10명",
       )
       .setURL(gameUrl(appUrl, "ranking", game))
       .setDescription(lines.join("\n"))
@@ -3080,7 +3080,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     await interaction.reply({ embeds: [embed] });
   }
 
-  /** `/nexus attendance` — 웹 헤더 메달 버튼과 같은 출석. 하루 한 번만 받는다 */
+  /** `/drop attendance` — 웹 헤더 메달 버튼과 같은 출석. 하루 한 번만 받는다 */
   private async handleAttendanceCommand(
     interaction: ChatInputCommandInteraction,
   ) {
@@ -3090,7 +3090,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     const user = await this.findUserByDiscordId(interaction.user.id);
     if (!user) {
       await interaction.reply({
-        content: "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!",
+        content: "❌ 계정이 연동되지 않았습니다. `/drop link`로 연동하세요!",
         ephemeral: true,
       });
       return;
@@ -3119,7 +3119,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     await interaction.editReply({ embeds: [embed] });
   }
 
-  /** `/nexus medal` — 메달 잔액과 출석 현황(출석은 하지 않는다) */
+  /** `/drop medal` — 메달 잔액과 출석 현황(출석은 하지 않는다) */
   private async handleMedalCommand(interaction: ChatInputCommandInteraction) {
     if (!this.attendanceService || !this.medalService) {
       return this.replyUnavailable(interaction);
@@ -3127,7 +3127,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     const user = await this.findUserByDiscordId(interaction.user.id);
     if (!user) {
       await interaction.reply({
-        content: "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!",
+        content: "❌ 계정이 연동되지 않았습니다. `/drop link`로 연동하세요!",
         ephemeral: true,
       });
       return;
@@ -3148,13 +3148,13 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         { name: "🎖️ 잔액", value: `${balance}개`, inline: true },
         {
           name: "📅 오늘 출석",
-          value: status.checkedToday ? "완료" : "아직 — `/nexus attendance`",
+          value: status.checkedToday ? "완료" : "아직 — `/drop attendance`",
           inline: true,
         },
         { name: "🔥 연속 출석", value: `${status.streak}일`, inline: true },
       )
       .setDescription(
-        `메달은 출석과 내전으로 모이고, [상점](${appUrl.replace(/\/+$/, "")}/shop)에서 꾸미기로 바꿀 수 있어요.`,
+        `메달은 출석과 게임으로 모이고, [상점](${appUrl.replace(/\/+$/, "")}/shop)에서 꾸미기로 바꿀 수 있어요.`,
       )
       .setFooter({
         text: formatNextBonus({ ...status, granted: 0, bonus: 0 }),
@@ -3168,7 +3168,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     if (!user) {
       await interaction.reply({
-        content: "❌ 계정이 연동되지 않았습니다. `/nexus link`로 연동하세요!",
+        content: "❌ 계정이 연동되지 않았습니다. `/drop link`로 연동하세요!",
         ephemeral: true,
       });
       return;
@@ -3506,7 +3506,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * `/nexus schedule` — 디스코드 안에서 예약 내전을 연다.
+   * `/drop schedule` — 디스코드 안에서 예약 내전을 연다.
    *
    * 사용자들이 이미 방 제목에 "9시 시작"을 적어 우회하고 있던 것을 정식 기능으로
    * 만든다. 웹으로 넘어가지 않고 명령 한 줄로 끝나야 의미가 있다.
@@ -3592,7 +3592,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     const name =
       interaction.options.getString("name")?.trim() ||
-      `${formatKst(scheduledAt)} 내전`;
+      `${formatKst(scheduledAt)} 게임`;
 
     // 방의 원 서버로 지정하려면 그 길드 연동의 소유자여야 한다. 소유자가 아니면
     // 원 서버 없이 만들고, 교차 공지를 통해 이 서버에도 공지가 올라간다.
@@ -4617,7 +4617,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     // 다른 서버에서 열린 내전임을 밝힌다. 출처를 숨기면 우리 서버 공지로
     // 오해하고 들어왔다가 낯선 사람들과 만나게 된다.
     if (originGuildName) {
-      headerLines.push(`-# 🌐 **${originGuildName}** 서버에서 열린 내전입니다`);
+      headerLines.push(`-# 🌐 **${originGuildName}** 서버에서 열린 게임입니다`);
     }
     container.addSectionComponents(
       new SectionBuilder()

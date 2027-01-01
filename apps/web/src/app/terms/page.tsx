@@ -5,7 +5,7 @@ import { absoluteUrl } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "이용약관",
   description:
-    "DROP.ing 내전 매칭, 클랜, 커뮤니티, 채팅 기능 이용 조건과 사용자 의무, 신고와 제재 기준을 안내합니다.",
+    "DROP.ing 게임 매칭, 클랜, 커뮤니티, 채팅 기능 이용 조건과 사용자 의무, 신고와 제재 기준을 안내합니다.",
   alternates: {
     canonical: absoluteUrl("/terms"),
   },
@@ -22,7 +22,7 @@ export default function TermsPage() {
       <Section title="제1조 (목적)">
         <p>
           이 약관은 DROP.ing(이하 &quot;서비스&quot;)가 제공하는 배틀그라운드
-          내전(커스텀 게임) 매칭 및 커뮤니티 서비스의 이용 조건과 절차, 이용자와
+          커스텀 게임 매칭 및 커뮤니티 서비스의 이용 조건과 절차, 이용자와
           서비스 간의 권리·의무 및 책임 사항을 규정함을 목적으로 합니다.
         </p>
       </Section>
@@ -30,7 +30,7 @@ export default function TermsPage() {
       <Section title="제2조 (정의)">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            &quot;서비스&quot;란 DROP.ing이 운영하는 내전 매칭, 클랜, 커뮤니티,
+            &quot;서비스&quot;란 DROP.ing이 운영하는 게임 매칭, 클랜, 커뮤니티,
             채팅 등 일체의 기능을 말합니다.
           </li>
           <li>
@@ -38,7 +38,7 @@ export default function TermsPage() {
             자를 말합니다.
           </li>
           <li>
-            &quot;내전&quot;이란 이용자 간 배틀그라운드 커스텀 게임을 조직하고
+            &quot;게임&quot;이란 이용자 간 배틀그라운드 커스텀 게임을 조직하고
             진행하는 서비스 내 기능을 말합니다.
           </li>
           <li>
@@ -70,7 +70,7 @@ export default function TermsPage() {
           </li>
           <li>
             <strong>
-              내전 참여를 위해서는 PUBG 계정 등록과 Discord 계정 연동이
+              게임 참여를 위해서는 PUBG 계정 등록과 Discord 계정 연동이
               필수입니다.
             </strong>
             이는 편성 등급 확인 및 음성채널 자동 이동을 위한 것입니다.
@@ -84,11 +84,11 @@ export default function TermsPage() {
       <Section title="제5조 (채팅 및 메시지 서비스)">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            <strong>내전방 채팅:</strong> 방 참가자 전원이 볼 수 있는 공개
+            <strong>게임방 채팅:</strong> 방 참가자 전원이 볼 수 있는 공개
             채팅입니다. 서비스 운영, 신고 대응, 불법·유해 행위 조사 목적으로
             운영자가 열람할 수 있으며,{" "}
             <strong>
-              이에 동의하지 않는 경우 내전방 참가를 삼가시기 바랍니다.
+              이에 동의하지 않는 경우 게임방 참가를 삼가시기 바랍니다.
             </strong>
           </li>
           <li>

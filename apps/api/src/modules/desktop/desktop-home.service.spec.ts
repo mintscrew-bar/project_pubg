@@ -27,7 +27,7 @@ describe("DesktopHomeService", () => {
   it("방 요약 — 인원·방장 이름·게임", async () => {
     const { service } = make({
       id: "r1",
-      name: "치지직 알트탭 시참 내전",
+      name: "치지직 알트탭 시참 게임",
       status: "TEAM_SELECTION",
       gameTitle: "LOL",
       teamMode: "AUCTION",
@@ -39,7 +39,7 @@ describe("DesktopHomeService", () => {
     await expect(service.home("u1")).resolves.toEqual({
       activeRoom: {
         id: "r1",
-        name: "치지직 알트탭 시참 내전",
+        name: "치지직 알트탭 시참 게임",
         status: "TEAM_SELECTION",
         gameTitle: "LOL",
         teamMode: "AUCTION",

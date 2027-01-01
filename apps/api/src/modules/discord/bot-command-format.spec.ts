@@ -121,7 +121,7 @@ describe("bot-command-format", () => {
   });
 
   it("참가 버튼 글자 — 긴 방 이름은 줄인다", () => {
-    expect(joinButtonLabel("금요 내전")).toBe("참가 · 금요 내전");
+    expect(joinButtonLabel("금요 게임")).toBe("참가 · 금요 게임");
     const long = joinButtonLabel("가".repeat(50));
     expect(long.length).toBeLessThanOrEqual(80);
     expect(long.endsWith("…")).toBe(true);

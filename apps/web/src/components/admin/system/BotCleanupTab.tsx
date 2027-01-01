@@ -43,7 +43,7 @@ export function BotCleanupTab({ addToast }: { addToast: AddToast }) {
   }, [previewQuery.isError, addToast]);
 
   const run = async () => {
-    const targets = [rooms && "방", matches && "내전 기록"]
+    const targets = [rooms && "방", matches && "게임 기록"]
       .filter(Boolean)
       .join("과 ");
     const ok = await confirm({
@@ -119,7 +119,7 @@ export function BotCleanupTab({ addToast }: { addToast: AddToast }) {
               className="mt-1"
             />
             <span>
-              봇끼리만 한 내전 기록{" "}
+              봇끼리만 한 게임 기록{" "}
               <b className="tabular-nums">{preview.matches}</b>건
               <span className="block text-xs text-text-tertiary">
                 참가자가 전부 봇인 끝난 경기. 사람이 섞인 기록은 건드리지

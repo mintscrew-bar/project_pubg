@@ -10,7 +10,7 @@ import {
 describe("RoomInviteService", () => {
   const waitingRoom = (overrides: Record<string, any> = {}) => ({
     id: "room-1",
-    name: "금요 내전",
+    name: "금요 게임",
     gameTitle: "LOL",
     pubgPlatform: null,
     status: "WAITING",

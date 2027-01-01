@@ -159,7 +159,7 @@ const CLAN_ROLE_LABEL: Record<string, string> = {
 export function ActivityTab({ detail }: { detail: AdminUserDetail }) {
   const a = detail.activity;
   const tiles: [string, string][] = [
-    ["내전", `${a.matches.toLocaleString()}판`],
+    ["게임", `${a.matches.toLocaleString()}판`],
     ["연 방", `${a.hostedRooms.toLocaleString()}개`],
     ["게시글", `${a.posts.toLocaleString()}개`],
     ["댓글", `${a.comments.toLocaleString()}개`],

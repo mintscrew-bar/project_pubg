@@ -291,7 +291,7 @@ describe("MatchDataCollectionService", () => {
       );
     });
 
-    it("연속 내전에서는 종료 시각이 가장 가까운 경기를 고른다", async () => {
+    it("연속 게임에서는 종료 시각이 가장 가까운 경기를 고른다", async () => {
       // 같은 팀이 연달아 2판을 했다. 두 판 모두 같은 10명 / 커스텀 / 시간 허용치(±2h)
       // 안이라 둘 다 "유효"하다. 먼저 나온 후보를 그냥 쓰면 뒤 경기를 앞 대진에
       // 연결하게 되므로, 종료 시각이 가까운 쪽을 골라야 한다.
@@ -650,7 +650,7 @@ describe("MatchDataCollectionService", () => {
         ...overrides,
       });
 
-      it("진행 중인 내전의 커스텀 게임을 찾으면 Riot 매치 ID 로 저장한다", async () => {
+      it("진행 중인 게임의 커스텀 게임을 찾으면 Riot 매치 ID 로 저장한다", async () => {
         const update = jest.fn().mockResolvedValue(undefined);
         const getActiveGameByPUUID = jest.fn().mockResolvedValue(activeGame());
         const service = createService(
@@ -721,7 +721,7 @@ describe("MatchDataCollectionService", () => {
         expect(update).not.toHaveBeenCalled();
       });
 
-      it("진행 중인 내전이 없으면 관전 API 를 부르지 않는다", async () => {
+      it("진행 중인 게임이 없으면 관전 API 를 부르지 않는다", async () => {
         const getActiveGameByPUUID = jest.fn();
         const service = createService(
           { findMany: jest.fn().mockResolvedValue([]) },
@@ -847,7 +847,7 @@ describe("MatchDataCollectionService", () => {
         data: { info: { queueId, gameType, participants: [] } },
       });
 
-      it("커스텀 게임이면 그 시각 근처 미수집 내전을 캐시만 보고 채운다", async () => {
+      it("커스텀 게임이면 그 시각 근처 미수집 게임을 캐시만 보고 채운다", async () => {
         const findMany = jest
           .fn()
           .mockResolvedValue([{ id: "pending-1" }, { id: "pending-2" }]);
@@ -905,7 +905,7 @@ describe("MatchDataCollectionService", () => {
         expect(crossrefSpy).not.toHaveBeenCalled();
       });
 
-      it("이미 다른 내전이 가져간 판이면 건너뛴다", async () => {
+      it("이미 다른 게임이 가져간 판이면 건너뛴다", async () => {
         const findMany = jest.fn();
         const service = createService(
           {

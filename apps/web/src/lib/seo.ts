@@ -1,8 +1,8 @@
 // 배그 전용 서비스 DROP.ing — 넥서스(롤)에서 갈라져 나왔다(2026-12-14).
 export const SITE_NAME = "DROP.ing";
-export const SITE_TITLE = "DROP.ing - 배그 내전 · 스크림 운영 플랫폼";
+export const SITE_TITLE = "DROP.ing - 배그 게임 · 스크림 운영 플랫폼";
 export const SITE_DESCRIPTION =
-  "배그 내전 모집부터 스쿼드 편성, 경매와 자동 밸런스, 킬내기·배틀로얄 점수 집계, 디스코드 연동, 내전 기록까지 한곳에서 운영하는 배틀그라운드 내전 플랫폼입니다.";
+  "배그 게임 모집부터 스쿼드 편성, 경매와 자동 밸런스, 킬내기·배틀로얄 점수 집계, 디스코드 연동, 게임 기록까지 한곳에서 운영하는 배틀그라운드 게임 플랫폼입니다.";
 
 export function getSiteUrl(): URL {
   const rawUrl =
@@ -33,7 +33,7 @@ export const DEFAULT_OG_IMAGES = [
     url: absoluteUrl("/images/og-droping.jpg"),
     width: 1200,
     height: 630,
-    alt: `${SITE_NAME} - 배그 내전 운영 플랫폼`,
+    alt: `${SITE_NAME} - 배그 게임 운영 플랫폼`,
   },
 ];
 

@@ -264,7 +264,7 @@ export default function TournamentLobbyPage() {
     if (!activeRoomId || activeRoomId === roomId || hasRedirected.current)
       return;
     hasRedirected.current = true;
-    addToast(message || "진행 중인 내전으로 돌아갑니다.", "warning");
+    addToast(message || "진행 중인 게임으로 돌아갑니다.", "warning");
     router.replace(`${gamePrefix}/tournaments/${activeRoomId}/lobby`);
   }, [error, roomId, router, addToast, gamePrefix]);
 
@@ -275,13 +275,13 @@ export default function TournamentLobbyPage() {
       // 모바일 등 네이티브 공유 시트 우선 사용, 미지원 시 클립보드 복사
       if (navigator.share) {
         await navigator.share({
-          title: room?.name ?? "내전 방",
+          title: room?.name ?? "게임 방",
           url: shareUrl,
         });
         return;
       }
       await navigator.clipboard.writeText(shareUrl);
-      addToast("내전 방 링크를 복사했습니다.", "success");
+      addToast("게임 방 링크를 복사했습니다.", "success");
     } catch (e: any) {
       // 사용자가 공유 시트를 취소한 경우는 무시
       if (e?.name === "AbortError") return;
@@ -557,7 +557,7 @@ export default function TournamentLobbyPage() {
   if (!isAuthenticated) {
     return (
       <LobbyErrorState
-        error="NOT_AUTHENTICATED::내전 방에 입장하려면 로그인이 필요합니다. 로그인하면 이 방으로 다시 돌아옵니다."
+        error="NOT_AUTHENTICATED::게임 방에 입장하려면 로그인이 필요합니다. 로그인하면 이 방으로 다시 돌아옵니다."
         onGoSettings={() => router.push("/settings")}
         onGoProfile={() => router.push(`/settings/game-accounts${gamePrefix}`)}
         loginHref={`/auth/login?redirect=${encodeURIComponent(`${gamePrefix}/tournaments/${roomId}/lobby`)}`}
@@ -620,7 +620,7 @@ export default function TournamentLobbyPage() {
   if (connectTimedOut) {
     return (
       <LobbyErrorState
-        error="CONNECT_TIMEOUT::방이 삭제되었거나 네트워크 연결이 불안정할 수 있습니다. 다시 시도하거나 내전 목록에서 방을 확인해 주세요."
+        error="CONNECT_TIMEOUT::방이 삭제되었거나 네트워크 연결이 불안정할 수 있습니다. 다시 시도하거나 게임 목록에서 방을 확인해 주세요."
         onGoSettings={() => router.push("/settings")}
         onGoProfile={() => router.push(`/settings/game-accounts${gamePrefix}`)}
         onRetry={handleRetryConnect}
@@ -1160,7 +1160,7 @@ export default function TournamentLobbyPage() {
           onClick={handleStartClick}
           title={startBlockedMessage}
         >
-          내전 시작
+          게임 시작
         </button>
       )}
     </>
@@ -1284,7 +1284,7 @@ export default function TournamentLobbyPage() {
               title={startBlockedMessage}
             >
               {currentUserIsSpectator && <Crown className="h-4 w-4" />}
-              내전 시작
+              게임 시작
             </button>
           )}
           {currentUser?.role === "ADMIN" &&
@@ -1458,8 +1458,8 @@ export default function TournamentLobbyPage() {
               <button
                 onClick={handleShare}
                 className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
-                title="내전 방 링크 공유"
-                aria-label="내전 방 링크 공유"
+                title="게임 방 링크 공유"
+                aria-label="게임 방 링크 공유"
               >
                 <Share2 className="h-5 w-5" />
               </button>
@@ -1559,7 +1559,7 @@ export default function TournamentLobbyPage() {
           >
             <div className="container mx-auto flex flex-col gap-2">
               <div
-                aria-label="내전 시작 조건"
+                aria-label="게임 시작 조건"
                 aria-live="polite"
                 className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5"
               >
@@ -1666,7 +1666,7 @@ export default function TournamentLobbyPage() {
                   {/* 머리줄: 인원 + 시작 조건 칩 + 막힌 이유 한 줄 */}
                   <div
                     data-tour="lobby-ready-status"
-                    aria-label="내전 시작 조건"
+                    aria-label="게임 시작 조건"
                     aria-live="polite"
                     className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-bg-tertiary px-4 py-3"
                   >
@@ -1811,7 +1811,7 @@ export default function TournamentLobbyPage() {
                       <button
                         onClick={handleShare}
                         className="flex items-center justify-center gap-1.5 rounded-lg bg-bg-tertiary/60 px-3 py-2 transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-                        title="내전 방 링크 공유"
+                        title="게임 방 링크 공유"
                       >
                         <Share2 className="h-4 w-4" /> 링크 공유
                       </button>
@@ -1969,7 +1969,7 @@ export default function TournamentLobbyPage() {
         message={
           room.status === "WAITING"
             ? "준비 상태와 참가 슬롯이 해제됩니다."
-            : "진행 중인 내전의 실시간 연결을 종료합니다."
+            : "진행 중인 게임의 실시간 연결을 종료합니다."
         }
         confirmText="방 나가기"
         cancelText="계속 있기"

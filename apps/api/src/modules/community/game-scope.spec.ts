@@ -23,7 +23,7 @@ describe("공유 섹션 게임 범위", () => {
     await service.listPosts({
       gameTitle: "PUBG",
       boardId: "lol-free",
-      search: "내전",
+      search: "게임",
     });
     const args = prisma.post.findMany.mock.calls[0][0];
     expect(args.where.AND).toEqual([

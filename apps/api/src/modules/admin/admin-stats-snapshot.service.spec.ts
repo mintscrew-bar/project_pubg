@@ -194,7 +194,7 @@ describe("AdminStatsSnapshotService.getCohortSurvival", () => {
 });
 
 describe("AdminStatsSnapshotService.getSignupSources", () => {
-  it("유입 경로별로 가입·연동·내전 완주를 센다 — 경로 없음(null)은 따로 둔다", async () => {
+  it("유입 경로별로 가입·연동·게임 완주를 센다 — 경로 없음(null)은 따로 둔다", async () => {
     const { service, prisma } = make();
     prisma.user.groupBy = jest.fn().mockResolvedValue([
       { signupSource: "youtube", _count: { _all: 5 } },
@@ -225,7 +225,7 @@ describe("AdminStatsSnapshotService.getSignupSources", () => {
     expect(days).toBeCloseTo(7, 1);
   });
 
-  it("내전 완주는 끝난 내부 내전의 로스터로만 센다", async () => {
+  it("게임 완주는 끝난 내부 게임의 로스터로만 센다", async () => {
     const { service, prisma } = make();
     prisma.user.groupBy = jest
       .fn()

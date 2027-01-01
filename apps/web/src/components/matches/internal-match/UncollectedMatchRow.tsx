@@ -64,7 +64,7 @@ export function UncollectedMatchRow({
                   ? "패배"
                   : "결과 없음"}
             </span>
-            <span className="text-text-secondary">내전</span>
+            <span className="text-text-secondary">게임</span>
             {assignedRole && (
               <span>· {POSITION_KO[assignedRole] ?? assignedRole}</span>
             )}

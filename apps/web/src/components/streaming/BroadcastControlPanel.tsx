@@ -260,7 +260,7 @@ const MOCK_VIEW: ControlView = {
   roomId: "preview-room",
   room: {
     id: "preview-room",
-    name: "제1회 DROP.ing 내전 리그",
+    name: "제1회 DROP.ing 게임 리그",
     status: "IN_PROGRESS",
   } as BroadcastControlRoom,
   focusMatchId: "preview-match-1",

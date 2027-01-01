@@ -12,7 +12,7 @@ import {
 const STEPS: GuidedTourStep[] = [
   {
     selector: '[data-tour="home-active-rooms"]',
-    title: "참가할 내전을 찾아보세요",
+    title: "참가할 게임을 찾아보세요",
     description:
       "지금 모집 중인 방이 여기에 표시됩니다. 방을 선택하면 참가자와 진행 방식을 확인할 수 있어요.",
   },
@@ -20,11 +20,11 @@ const STEPS: GuidedTourStep[] = [
     selector: '[data-tour="home-create-room"]',
     title: "직접 방을 만들 수도 있어요",
     description:
-      "원하는 인원과 경매·스네이크·자동 밸런스 같은 팀 구성 방식을 선택해 새 내전을 시작하세요.",
+      "원하는 인원과 경매·스네이크·자동 밸런스 같은 팀 구성 방식을 선택해 새 게임을 시작하세요.",
   },
   {
     selector: '[data-tour="home-my-stats"]',
-    title: "내전 기록은 여기에 쌓여요",
+    title: "게임 기록은 여기에 쌓여요",
     description:
       "게임이 끝나면 승률, 포지션, 자주 플레이한 챔피언 기록을 한눈에 확인할 수 있습니다.",
   },

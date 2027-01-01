@@ -27,7 +27,7 @@ describe("RiotService.linkUnclaimedMatchParticipants", () => {
     return { service, prisma };
   };
 
-  it("주인 없는 내전 행만 골라 userId 를 채우고 통계를 다시 계산한다", async () => {
+  it("주인 없는 게임 행만 골라 userId 를 채우고 통계를 다시 계산한다", async () => {
     const { service, prisma } = makeService(2);
 
     await expect(

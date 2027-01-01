@@ -5,7 +5,7 @@ import { UserService } from "./user.service";
  * 킬관여율은 2026-11-02 매물 카드 여덟 번째 칸으로 추가했다.
  */
 // 롤 내전 평균 지표(KDA·킬관여율)를 보는 테스트라 게임을 롤로 적는다 — 기본 게임은 이제 배그다.
-describe("UserService.getHoverProfile — 내전 평균 지표", () => {
+describe("UserService.getHoverProfile — 게임 평균 지표", () => {
   const build = (killParticipationAvg: number | null) => {
     const prisma = {
       user: {
@@ -75,7 +75,7 @@ describe("UserService.getHoverProfile — 내전 평균 지표", () => {
     expect(profile.kda?.killParticipation).toBeNull();
   });
 
-  it("방이 정리돼 팀이 지워진 판도 평균 지표에 넣는다(teamId 가 아니라 내전 여부로 거른다)", async () => {
+  it("방이 정리돼 팀이 지워진 판도 평균 지표에 넣는다(teamId 가 아니라 게임 여부로 거른다)", async () => {
     const { service, prisma } = build(0.5);
 
     await service.getHoverProfile("user-1", "LOL");
@@ -86,7 +86,7 @@ describe("UserService.getHoverProfile — 내전 평균 지표", () => {
   });
 });
 
-describe("UserService.getUserStats — 내전 승패", () => {
+describe("UserService.getUserStats — 게임 승패", () => {
   const match = (over: Record<string, unknown>) => ({
     status: "COMPLETED",
     roomId: null,

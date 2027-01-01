@@ -110,7 +110,7 @@ describe("CommendationService", () => {
       prisma.match.findFirst.mockResolvedValue({
         id: "m1",
         completedAt: new Date(),
-        roomName: "금요 내전",
+        roomName: "금요 게임",
         gameNumber: 2,
         rosterSnapshots: [
           {

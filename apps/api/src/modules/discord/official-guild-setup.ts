@@ -15,7 +15,7 @@ import {
 } from "discord.js";
 
 /*
- * 공식 디스코드 서버 한 번에 꾸리기 (`/nexus setupserver`).
+ * 공식 디스코드 서버 한 번에 꾸리기 (`/drop setupserver`).
  *
  * 빈 서버에 봇을 넣고 명령 한 번이면 역할·카테고리·채널·규칙 동의 버튼까지 만든다.
  * 여러 번 돌려도 안전하다 — 이름이 같은 역할·채널이 이미 있으면 건드리지 않고 없는 것만
@@ -106,13 +106,13 @@ export const OFFICIAL_CATEGORIES: OfficialCategorySpec[] = [
     ],
   },
   {
-    name: "🎮 내전",
+    name: "🎮 게임",
     channels: [
       {
-        name: "내전-모집",
+        name: "게임-모집",
         kind: "text",
         access: "member-read",
-        topic: "DROP.ing 내전 모집 공지가 올라오는 채널이에요.",
+        topic: "DROP.ing 게임 모집 공지가 올라오는 채널이에요.",
         purpose: "announce",
       },
       {
@@ -125,7 +125,7 @@ export const OFFICIAL_CATEGORIES: OfficialCategorySpec[] = [
         name: "결과-자랑",
         kind: "text",
         access: "member",
-        topic: "내전 결과와 명장면을 올려요.",
+        topic: "게임 결과와 명장면을 올려요.",
       },
     ],
   },
@@ -290,7 +290,7 @@ function categoryAccess(category: OfficialCategorySpec): OfficialAccess {
   return all.includes("open-read") ? "open-read" : "member";
 }
 
-/** #규칙 에 올리는 기본 규칙 글 — 운영자가 `/nexus rules` 로 고쳐 다시 올릴 수 있다 */
+/** #규칙 에 올리는 기본 규칙 글 — 운영자가 `/drop rules` 로 고쳐 다시 올릴 수 있다 */
 export function buildOfficialRulesMessage() {
   const embed = new EmbedBuilder()
     .setColor(Colors.Orange)
@@ -300,7 +300,7 @@ export function buildOfficialRulesMessage() {
         "**1. 서로 존중해요**",
         "욕설·비하·차별 발언, 특정인을 깎아내리는 말은 하지 않아요.",
         "",
-        "**2. 내전 약속을 지켜요**",
+        "**2. 게임 약속을 지켜요**",
         "참가를 신청했으면 시간에 맞춰 들어와요. 말없이 빠지거나 일부러 경기를 망치지 않아요.",
         "",
         "**3. 정정당당하게 해요**",
@@ -312,7 +312,7 @@ export function buildOfficialRulesMessage() {
         "**5. 판정은 운영자가 해요**",
         "점수·결과에 다툼이 생기면 운영자 판단을 따라요.",
         "",
-        "규칙을 어기면 경고, 내전 참가 제한, 내보내기 순으로 조치해요.",
+        "규칙을 어기면 경고, 게임 참가 제한, 내보내기 순으로 조치해요.",
         "",
         "아래 버튼을 누르면 나머지 채널이 열려요.",
       ].join("\n"),
@@ -369,7 +369,7 @@ export async function runOfficialGuildSetup(
     !me.permissions.has(PermissionFlagsBits.ManageChannels) && "채널 관리",
   ].filter(Boolean);
   if (missing.length) {
-    report.blocked = `봇에게 ${missing.join("·")} 권한이 없어요. \`/nexus setup\` 의 「권한 다시 주기」 로 권한을 채운 뒤 다시 실행해 주세요.`;
+    report.blocked = `봇에게 ${missing.join("·")} 권한이 없어요. \`/drop setup\` 의 「권한 다시 주기」 로 권한을 채운 뒤 다시 실행해 주세요.`;
     return report;
   }
 
@@ -529,7 +529,7 @@ export function formatOfficialSetupReport(
   if (report.rulesPosted) {
     lines.push("**규칙:** 기본 규칙 글과 동의 버튼을 #규칙 에 올렸어요.");
   }
-  if (extra.announceNote) lines.push(`**내전 모집:** ${extra.announceNote}`);
+  if (extra.announceNote) lines.push(`**게임 모집:** ${extra.announceNote}`);
   if (extra.noticeNote) lines.push(`**공지 연동:** ${extra.noticeNote}`);
   if (report.failed.length) {
     lines.push("", "**실패한 항목**", ...report.failed.map((f) => `- ${f}`));

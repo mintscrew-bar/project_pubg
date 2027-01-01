@@ -113,7 +113,7 @@ export function StatsTab() {
         },
         {
           icon: <Swords className="h-5 w-5" />,
-          label: game === "PUBG" ? "스크림 기록" : "내전 기록",
+          label: game === "PUBG" ? "스크림 기록" : "게임 기록",
           ...summary("records", "sum"),
         },
       ]

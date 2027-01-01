@@ -251,7 +251,7 @@ function statusLine(snapshot: RoomProgressSnapshot): string {
       }
       return "⚔️ **경기 진행 중**";
     case "COMPLETED":
-      return "🏆 **내전 종료**";
+      return "🏆 **게임 종료**";
   }
 }
 
@@ -413,7 +413,7 @@ export function buildRoomProgressPanel(
   ];
   if (links.originGuildName) {
     headerLines.push(
-      `-# 🌐 **${links.originGuildName}** 서버에서 열린 내전입니다`,
+      `-# 🌐 **${links.originGuildName}** 서버에서 열린 게임입니다`,
     );
   }
 
@@ -476,7 +476,7 @@ export function buildRoomProgressPanel(
     snapshot.status === "COMPLETED"
       ? snapshot.finishedAt
         ? `-# <t:${unix(snapshot.finishedAt)}:f> 종료`
-        : "-# 내전이 종료되었습니다"
+        : "-# 게임이 종료되었습니다"
       : "-# 진행 상황에 따라 자동으로 업데이트됩니다.";
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent(footer),
@@ -504,7 +504,7 @@ export function buildRoomDissolvedPanel(roomName: string): PanelPayload {
         [
           `## ${roomName}`,
           "-# 방이 해산되었습니다",
-          "이 내전은 더 이상 진행되지 않습니다.",
+          "이 게임은 더 이상 진행되지 않습니다.",
         ].join("\n"),
       ),
     );

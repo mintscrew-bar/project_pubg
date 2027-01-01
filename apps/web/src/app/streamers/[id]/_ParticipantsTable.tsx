@@ -67,7 +67,7 @@ const COLUMNS: Column[] = [
     key: "score",
     label: "점수",
     numeric: true,
-    title: "이 방송 내전만으로 다시 계산한 점수 (50에서 시작)",
+    title: "이 방송 게임만으로 다시 계산한 점수 (50에서 시작)",
   },
   {
     key: null,
@@ -183,7 +183,7 @@ function downloadCsv(rows: StreamerParticipantRow[], streamerName: string) {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${streamerName}_내전참가자_${new Date()
+  a.download = `${streamerName}_게임참가자_${new Date()
     .toISOString()
     .slice(0, 10)}.csv`;
   a.click();
@@ -238,7 +238,7 @@ export function ParticipantsTable({
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h2 className="flex items-center gap-2 text-xl font-bold text-text-primary">
           <Table2 className="h-5 w-5 text-accent-primary" />
-          내전 참가자 통계
+          게임 참가자 통계
           <span className="text-sm font-medium text-text-tertiary">
             {rows.length}명
           </span>

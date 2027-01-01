@@ -32,7 +32,7 @@ import { UploadModule } from "../upload/upload.module";
     StreamerViewerRewardService,
     ShopBundleService,
   ],
-  // AttendanceService — 디스코드 `/nexus attendance` 로도 출석한다
+  // AttendanceService — 디스코드 `/drop attendance` 로도 출석한다
   exports: [MedalService, ShopService, MatchMedalService, AttendanceService],
 })
 export class MedalModule {}

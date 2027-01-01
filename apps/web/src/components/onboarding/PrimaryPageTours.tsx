@@ -34,24 +34,24 @@ function PageTour({ ariaLabel, steps, storageKey }: PageTourProps) {
 const MATCHES_STEPS: GuidedTourStep[] = [
   {
     selector: '[data-tour="matches-search"]',
-    eyebrow: "내전 전적 가이드",
+    eyebrow: "게임 전적 가이드",
     title: "소환사 또는 DROP.ing 유저를 검색하세요",
     description:
       "Riot ID는 게임명#태그 형식으로 입력하세요. DROP.ing 유저 검색으로 플랫폼 내 참가자를 바로 찾을 수도 있습니다.",
   },
   {
     selector: '[data-tour="matches-recent"]',
-    eyebrow: "내전 전적 가이드",
+    eyebrow: "게임 전적 가이드",
     title: "최근 검색으로 빠르게 돌아가세요",
     description:
       "이전에 확인한 소환사와 참가자가 기기에 저장되어 반복 검색 없이 전적을 다시 열 수 있습니다.",
   },
   {
     selector: '[data-tour="matches-features"]',
-    eyebrow: "내전 전적 가이드",
-    title: "내전 기록을 상세하게 분석하세요",
+    eyebrow: "게임 전적 가이드",
+    title: "게임 기록을 상세하게 분석하세요",
     description:
-      "검색 결과에서는 경기별 지표, 챔피언 통계, 포지션 성적과 DROP.ing 내전 기록을 확인할 수 있습니다.",
+      "검색 결과에서는 경기별 지표, 챔피언 통계, 포지션 성적과 DROP.ing 게임 기록을 확인할 수 있습니다.",
   },
 ];
 
@@ -61,7 +61,7 @@ const RANKING_STEPS: GuidedTourStep[] = [
     eyebrow: "랭킹 가이드",
     title: "종합과 라인별 순위를 골라 보세요",
     description:
-      "종합은 내전을 한 판만 해도 올라가고, 라인 탭은 그 라인으로 뛴 경기만 따로 줄 세웁니다. 오른쪽에서 내 순위와 점수 계산법을 볼 수 있어요.",
+      "종합은 게임을 한 판만 해도 올라가고, 라인 탭은 그 라인으로 뛴 경기만 따로 줄 세웁니다. 오른쪽에서 내 순위와 점수 계산법을 볼 수 있어요.",
   },
   {
     selector: '[data-tour="ranking-results"]',
@@ -107,9 +107,9 @@ const STREAMERS_STEPS: GuidedTourStep[] = [
   {
     selector: '[data-tour="streamers-list"]',
     eyebrow: "스트리머 가이드",
-    title: "방송과 시참 내전으로 바로 이동하세요",
+    title: "방송과 시참 게임으로 바로 이동하세요",
     description:
-      "스트리머 카드에서 방송 상태와 진행 중인 내전을 확인하고 팔로우하면 라이브 시작 알림을 받을 수 있습니다.",
+      "스트리머 카드에서 방송 상태와 진행 중인 게임을 확인하고 팔로우하면 라이브 시작 알림을 받을 수 있습니다.",
   },
 ];
 
@@ -140,7 +140,7 @@ const COMMUNITY_STEPS: GuidedTourStep[] = [
 export function MatchesTour() {
   return (
     <PageTour
-      ariaLabel="내전 전적 사용 가이드"
+      ariaLabel="게임 전적 사용 가이드"
       steps={MATCHES_STEPS}
       storageKey={MATCHES_TOUR_STORAGE_KEY}
     />

@@ -80,7 +80,7 @@ const SCENE_TRANSITIONS: Record<
   },
   waiting: {
     label: "WAITING ROOM",
-    subLabel: "내전 대기",
+    subLabel: "게임 대기",
     eyebrow: "ROOM STATUS",
     tone: "phase",
   },
