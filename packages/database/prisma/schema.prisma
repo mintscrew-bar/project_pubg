@@ -736,6 +736,11 @@ model DiscordGuildLink {
   /// 우리 커뮤니티끼리만 하고 싶은 서버는 끌 수 있다.
   acceptsCrossGuildRooms Boolean @default(true)
 
+  /// 사이트 공지와 서로 옮겨 적는 디스코드 채널(공식 서버의 #공지).
+  /// `/nexus setupserver` 가 채운다. 이 채널에 운영진이 쓴 글은 사이트 공지로 올라가고,
+  /// 사이트 공지는 이 채널에 올라간다.
+  noticeChannelId String?
+
   status      DiscordGuildLinkStatus @default(PENDING)
   activatedAt DateTime?
   createdAt   DateTime               @default(now())
@@ -1370,6 +1375,10 @@ model Post {
   isBlinded     Boolean           @default(false)
   deletedAt     DateTime?
   deletedBy     String?
+  /// 이 글과 짝인 디스코드 메시지(공지 연동). 사이트에서 쓴 공지는 봇이 올린 메시지,
+  /// 디스코드에서 쓴 공지는 운영진이 쓴 원래 메시지를 가리킨다.
+  discordChannelId String?
+  discordMessageId String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   comments      Comment[]
@@ -1382,6 +1391,7 @@ model Post {
   @@index([category, isPinned, createdAt])
   @@index([boardId, isPinned, createdAt])
   @@index([authorId])
+  @@index([discordMessageId])
   @@map("posts")
 }
 

@@ -61,7 +61,7 @@ export interface OfficialChannelSpec {
   /** 이 채널로 보낼 운영 알림 종류 */
   alert?: OfficialAlertKind;
   /** 봇이 특별히 쓰는 채널 */
-  purpose?: "rules" | "announce";
+  purpose?: "rules" | "announce" | "notice";
 }
 
 export interface OfficialCategorySpec {
@@ -87,7 +87,8 @@ export const OFFICIAL_CATEGORIES: OfficialCategorySpec[] = [
         name: "공지",
         kind: "text",
         access: "open-read",
-        topic: "DROP.ing 공지가 올라와요.",
+        topic: "DROP.ing 공지가 올라와요. 사이트 공지와 이어져 있어요.",
+        purpose: "notice",
       },
       {
         name: "규칙",
@@ -336,6 +337,8 @@ export interface OfficialSetupReport {
   failed: string[];
   rulesPosted: boolean;
   announceChannelId: string | null;
+  /** 사이트 공지와 이어지는 #공지 */
+  noticeChannelId: string | null;
   alertChannelIds: Partial<Record<OfficialAlertKind, string>>;
 }
 
@@ -356,6 +359,7 @@ export async function runOfficialGuildSetup(
     failed: [],
     rulesPosted: false,
     announceChannelId: null,
+    noticeChannelId: null,
     alertChannelIds: {},
   };
 
@@ -475,6 +479,7 @@ export async function runOfficialGuildSetup(
 
       if (spec.alert) report.alertChannelIds[spec.alert] = channel.id;
       if (spec.purpose === "announce") report.announceChannelId = channel.id;
+      if (spec.purpose === "notice") report.noticeChannelId = channel.id;
       if (spec.purpose === "rules") {
         rulesChannel = channel as TextChannel;
         rulesIsNew = created;
@@ -506,7 +511,11 @@ export async function runOfficialGuildSetup(
 /** 보고서를 명령 답글(나만 보임)로 옮긴다 */
 export function formatOfficialSetupReport(
   report: OfficialSetupReport,
-  extra: { guildId: string; announceNote: string | null },
+  extra: {
+    guildId: string;
+    announceNote: string | null;
+    noticeNote?: string | null;
+  },
 ): string {
   if (report.blocked) return `❌ ${report.blocked}`;
   const lines: string[] = ["✅ 공식 서버 구성을 마쳤어요.", ""];
@@ -521,6 +530,7 @@ export function formatOfficialSetupReport(
     lines.push("**규칙:** 기본 규칙 글과 동의 버튼을 #규칙 에 올렸어요.");
   }
   if (extra.announceNote) lines.push(`**내전 모집:** ${extra.announceNote}`);
+  if (extra.noticeNote) lines.push(`**공지 연동:** ${extra.noticeNote}`);
   if (report.failed.length) {
     lines.push("", "**실패한 항목**", ...report.failed.map((f) => `- ${f}`));
   }

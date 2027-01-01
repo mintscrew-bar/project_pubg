@@ -6,6 +6,7 @@ import {
   ConflictException,
   HttpException,
   HttpStatus,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PostCategory } from "./community.types";
@@ -19,6 +20,11 @@ import {
   UserRole,
 } from "@nexus/database";
 import { DiscordAdminAlertService } from "../discord/discord-admin-alert.service";
+import { EventEmitter2 } from "@nestjs/event-emitter";
+import {
+  NOTICE_DELETED_EVENT,
+  NOTICE_SAVED_EVENT,
+} from "./notice-discord-events";
 
 /**
  * 기본 게시판 슬러그 → 레거시 PostCategory enum 매핑.
@@ -126,6 +132,8 @@ export class CommunityService {
     private readonly redis: RedisService,
     private readonly boardService: BoardService,
     private readonly adminAlerts: DiscordAdminAlertService,
+    // 공지 ↔ 디스코드 연동이 듣는다(notice-discord-sync.service.ts). 테스트에서는 없어도 된다.
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   // ========================================
@@ -242,6 +250,7 @@ export class CommunityService {
       await this.syncPostTags(post.id, dto.tags);
     }
 
+    this.eventEmitter?.emit(NOTICE_SAVED_EVENT, { postId: post.id });
     return post;
   }
 
@@ -583,6 +592,7 @@ export class CommunityService {
       await this.syncPostTags(postId, dto.tags);
     }
 
+    this.eventEmitter?.emit(NOTICE_SAVED_EVENT, { postId });
     return updated;
   }
 
@@ -648,6 +658,7 @@ export class CommunityService {
       data: { isDeleted: true, deletedAt: new Date() },
     });
 
+    this.eventEmitter?.emit(NOTICE_DELETED_EVENT, { postId });
     return { message: "Post deleted successfully" };
   }
 

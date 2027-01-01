@@ -38,6 +38,7 @@ import {
   SeparatorSpacingSize,
   TextDisplayBuilder,
   MessageFlags,
+  ApplicationFlags,
 } from "discord.js";
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
@@ -263,6 +264,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     try {
       this.setupEventHandlers();
+      await this.enableMessageContentIfAllowed();
       await this.client.login(token);
       console.log("Discord bot initialized successfully");
       await this.registerCommands().catch((error) => {
@@ -282,6 +284,42 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy() {
     this.client.destroy();
+  }
+
+  /**
+   * 공지 연동(디스코드 #공지 → 사이트)은 메시지 내용을 읽어야 한다.
+   *
+   * 「메시지 내용」 은 개발자 페이지에서 스위치를 켜야 쓸 수 있는 인텐트라, 꺼진 채로
+   * 요청하면 로그인 자체가 거절돼 봇이 통째로 죽는다. 그래서 로그인 전에 애플리케이션
+   * 정보를 읽어 스위치가 켜져 있을 때만 요청한다. 꺼져 있으면 봇은 평소대로 뜨고
+   * 디스코드 → 사이트 방향만 쉰다(사이트 → 디스코드는 인텐트 없이 된다).
+   */
+  private async enableMessageContentIfAllowed() {
+    try {
+      const app = (await this.rest.get(Routes.currentApplication())) as {
+        flags?: number;
+      };
+      const flags = app.flags ?? 0;
+      const allowed =
+        (flags & ApplicationFlags.GatewayMessageContent) !== 0 ||
+        (flags & ApplicationFlags.GatewayMessageContentLimited) !== 0;
+      if (!allowed) {
+        console.warn(
+          "[DiscordBot] Message Content Intent 가 꺼져 있어 디스코드 → 사이트 공지 연동은 쉽니다",
+        );
+        return;
+      }
+      // options.intents 는 얼려 둔 값이라 add 가 새 값을 돌려준다 — 로그인 때 이 값을 읽는다
+      this.client.options.intents = this.client.options.intents.add(
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent,
+      );
+      console.log("[DiscordBot] 공지 연동용 메시지 인텐트 켬");
+    } catch (err: any) {
+      console.warn(
+        `[DiscordBot] 메시지 인텐트 확인 실패(공지 연동 디스코드 → 사이트 쉼): ${err?.message}`,
+      );
+    }
   }
 
   private setupEventHandlers() {
@@ -1696,8 +1734,24 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           : "#내전-모집 을 공지 채널로 정하고 「내전 알림」 역할을 연결했어요.";
     }
 
+    // #공지 를 사이트 공지와 서로 옮겨 적는 채널로 적어 둔다(서버가 연동돼 있을 때만 저장된다)
+    let noticeNote: string | null = null;
+    if (!report.blocked && report.noticeChannelId) {
+      const saved = await this.prisma.discordGuildLink.updateMany({
+        where: { guildId: guild.id },
+        data: { noticeChannelId: report.noticeChannelId },
+      });
+      noticeNote = saved.count
+        ? "#공지 를 사이트 공지와 연결했어요. 사이트에 공지를 쓰면 여기에 올라오고, 사이트 운영자가 여기에 쓰면 사이트 공지로 올라가요."
+        : "이 서버가 아직 사이트에 연동되지 않아 #공지 를 사이트 공지와 연결하지 못했어요. 연동 뒤 이 명령을 한 번 더 실행해 주세요.";
+    }
+
     await interaction.editReply(
-      formatOfficialSetupReport(report, { guildId: guild.id, announceNote }),
+      formatOfficialSetupReport(report, {
+        guildId: guild.id,
+        announceNote,
+        noticeNote,
+      }),
     );
   }
 

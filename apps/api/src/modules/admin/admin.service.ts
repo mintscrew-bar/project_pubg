@@ -1,3 +1,5 @@
+import { EventEmitter2 } from "@nestjs/event-emitter";
+import { NOTICE_DELETED_EVENT } from "../community/notice-discord-events";
 import { computeRoomFunnel } from "./room-funnel";
 import { toCsv } from "./csv";
 import {
@@ -6,6 +8,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -143,6 +146,8 @@ export class AdminService {
     private readonly dmGateway: DmGateway,
     private readonly notificationService: NotificationService,
     private readonly redis: RedisService,
+    // 공지를 지우면 디스코드 #공지 의 짝 메시지도 지운다. 테스트에서는 없어도 된다.
+    @Optional() private readonly eventEmitter?: EventEmitter2,
   ) {}
 
   /**
@@ -1353,6 +1358,7 @@ export class AdminService {
     await this.logAction(adminId, AdminAction.POST_DELETE, "post", postId, {
       title: post.title,
     });
+    this.eventEmitter?.emit(NOTICE_DELETED_EVENT, { postId });
 
     return { success: true };
   }

@@ -112,6 +112,7 @@ describe("결과 보고", () => {
     failed: [],
     rulesPosted: true,
     announceChannelId: "50",
+    noticeChannelId: "51",
     alertChannelIds: { REPORT: "77" },
   };
 
