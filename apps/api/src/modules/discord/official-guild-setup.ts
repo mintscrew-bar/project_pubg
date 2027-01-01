@@ -148,13 +148,15 @@ export const OFFICIAL_CATEGORIES: OfficialCategorySpec[] = [
     ],
   },
   {
+    // 게임용 음성 채널은 두지 않는다 — 방을 만들면 그 방 전용 음성 채널이 따로 열린다.
+    // 여기는 게임 밖에서 쓰는 곳이다: 그냥 떠드는 자유 채널과, 같이 할 사람을 구하는 모집 채널.
     name: "🔊 음성",
     channels: [
-      { name: "대기실", kind: "voice", access: "member" },
-      { name: "스쿼드 1", kind: "voice", access: "member", userLimit: 4 },
-      { name: "스쿼드 2", kind: "voice", access: "member", userLimit: 4 },
-      { name: "스쿼드 3", kind: "voice", access: "member", userLimit: 4 },
-      { name: "스쿼드 4", kind: "voice", access: "member", userLimit: 4 },
+      { name: "자유 1", kind: "voice", access: "member" },
+      { name: "자유 2", kind: "voice", access: "member" },
+      { name: "스쿼드 모집 1", kind: "voice", access: "member", userLimit: 4 },
+      { name: "스쿼드 모집 2", kind: "voice", access: "member", userLimit: 4 },
+      { name: "스쿼드 모집 3", kind: "voice", access: "member", userLimit: 4 },
     ],
   },
   {
