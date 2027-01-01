@@ -1290,20 +1290,23 @@ function MatchesSlide({
                         {...hover}
                       >
                         {/*
-                          올린 판은 그 줄 위를 강조색으로 꽉 덮고 가운데에 「수정」을 띄운다(티가 나게).
+                          올린 판은 그 줄 위를 강조색으로 비치게 덮고 가운데에 「수정」을 띄운다.
                           한 판이 여러 칸이라 첫 칸에서 칸 수만큼 넓혀 덮는다(칸 너비는 모두 같다).
                           눌림은 아래 칸이 받도록 포인터를 통과시킨다.
                         */}
                         {hot && (
                           <span
-                            className="pointer-events-none absolute inset-y-0 left-0 z-[5] flex items-center justify-center gap-1.5 bg-accent-primary text-sm font-black text-accent-on"
+                            className="pointer-events-none absolute inset-y-0 left-0 z-[5] flex items-center justify-center bg-accent-primary/45"
                             // 칸 사이 테두리(1px)만큼 더해야 끝 칸까지 덮인다
                             style={{
                               width: `calc(${span * 100}% + ${span - 1}px)`,
                             }}
                           >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden />
-                            수정
+                            {/* 덮개는 비치게, 글자만 꽉 찬 배지로 — 아래 숫자와 겹쳐도 읽힌다 */}
+                            <span className="inline-flex items-center gap-1 bg-accent-primary px-2 py-0.5 text-xs font-black text-accent-on">
+                              <Pencil className="h-3 w-3" aria-hidden />
+                              수정
+                            </span>
                           </span>
                         )}
                         {provisional ? (
