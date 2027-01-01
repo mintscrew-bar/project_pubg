@@ -358,6 +358,30 @@ export class GuildSetupFlow {
     await interaction.editReply(panel as never);
   }
 
+  /**
+   * 공식 서버 구성(`/nexus setupserver`)이 쓰는 지름길 — 만든 채널을 공지 채널로 정하고
+   * 알림 역할이 없으면 「내전 알림」 을 만든다. 이미 같은 값이면 건드리지 않아
+   * 다시 실행해도 「알림 받기」 카드가 또 올라가지 않는다.
+   */
+  async applyAnnounceDefaults(
+    guild: Guild,
+    channelId: string,
+  ): Promise<{ linked: boolean; error: string | null }> {
+    const link = await this.deps.prisma.discordGuildLink.findUnique({
+      where: { guildId: guild.id },
+      select: { announceChannelId: true, announceRoleId: true },
+    });
+    if (!link) return { linked: false, error: null };
+    let error: string | null = null;
+    if (link.announceChannelId !== channelId) {
+      error = await this.setAnnounceChannel(guild, channelId);
+    }
+    if (!error && !link.announceRoleId) {
+      error = await this.createAlertRole(guild);
+    }
+    return { linked: true, error };
+  }
+
   /** 공지 채널 지정 — 봇이 글을 쓸 수 있어야 저장한다. 실패 이유를 돌려준다 */
   private async setAnnounceChannel(
     guild: Guild,

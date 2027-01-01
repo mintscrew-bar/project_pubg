@@ -79,6 +79,11 @@ import { AttendanceService } from "../medal/attendance.service";
 import { MedalService } from "../medal/medal.service";
 import { GuildSetupFlow } from "./guild-setup";
 import {
+  OFFICIAL_RULES_AGREE_ID,
+  formatOfficialSetupReport,
+  runOfficialGuildSetup,
+} from "./official-guild-setup";
+import {
   formatAttendanceHeadline,
   formatCommendations,
   formatLolLeaderboardLine,
@@ -1183,6 +1188,13 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
         )
         .addSubcommand((sub) =>
           sub
+            .setName("setupserver")
+            .setDescription(
+              "공식 서버 구성(역할·채널·규칙 동의 버튼)을 한 번에 만들기 (사이트 운영자)",
+            ),
+        )
+        .addSubcommand((sub) =>
+          sub
             .setName("setupverifypanel")
             .setDescription("현재 채널에 인증 패널(버튼+모달) 게시"),
         )
@@ -1400,6 +1412,9 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       if (interaction.customId === VERIFY_BUTTON_ID) {
         await this.handleVerifyButton(interaction);
       }
+      if (interaction.customId === OFFICIAL_RULES_AGREE_ID) {
+        await this.handleRulesAgreeButton(interaction);
+      }
       if (interaction.customId === SET_ANNOUNCE_BUTTON_ID) {
         await this.handleSetAnnounceButton(interaction);
       }
@@ -1469,6 +1484,9 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
             break;
           case "setannounce":
             await this.handleSetAnnounceCommand(interaction);
+            break;
+          case "setupserver":
+            await this.handleSetupServerCommand(interaction);
             break;
           case "setupverifypanel":
             await this.handleSetupVerifyPanelCommand(interaction);
@@ -1619,6 +1637,88 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     await interaction.editReply(
       `✅ 역할 생성 ${created}개, 색상 업데이트 ${updated}개 완료`,
     );
+  }
+
+  /**
+   * `/nexus setupserver` — 공식 서버를 구성표대로 한 번에 꾸린다.
+   *
+   * 운영진 채널과 운영 알림 자리까지 만들기 때문에 아무 서버 관리자나 쓰지 못하게,
+   * 서버 관리 권한 + 사이트 운영자(ADMIN·MODERATOR) 둘 다 확인한다.
+   * 없는 것만 만들고 지우지 않으므로 여러 번 실행해도 된다.
+   */
+  private async handleSetupServerCommand(
+    interaction: ChatInputCommandInteraction,
+  ) {
+    if (!interaction.guild) {
+      await interaction.reply({
+        content: "❌ 서버 안에서만 사용할 수 있는 명령어입니다.",
+        ephemeral: true,
+      });
+      return;
+    }
+    if (!this.hasRulesPublishPermission(interaction)) {
+      await interaction.reply({
+        content: "❌ 서버 관리 권한이 있는 분만 쓸 수 있어요.",
+        ephemeral: true,
+      });
+      return;
+    }
+    await interaction.deferReply({ ephemeral: true });
+
+    const provider = await this.prisma.authProvider.findFirst({
+      where: { provider: "DISCORD", providerId: interaction.user.id },
+      select: { user: { select: { role: true } } },
+    });
+    const siteRole = provider?.user?.role;
+    if (siteRole !== "ADMIN" && siteRole !== "MODERATOR") {
+      await interaction.editReply(
+        "❌ DROP.ing 사이트 운영자만 쓸 수 있는 명령이에요. 이 디스코드 계정으로 사이트에 로그인한 운영자 계정이어야 해요.",
+      );
+      return;
+    }
+
+    const guild = interaction.guild;
+    const memberRoleName =
+      this.configService.get("DISCORD_MEMBER_ROLE_NAME") || "인증됨";
+    const report = await runOfficialGuildSetup(guild, memberRoleName);
+
+    // 내전 모집 채널·알림 역할은 서버가 사이트에 연동돼 있어야 저장할 수 있다.
+    let announceNote: string | null = null;
+    if (!report.blocked && report.announceChannelId) {
+      const result = await this.setupFlow.applyAnnounceDefaults(
+        guild,
+        report.announceChannelId,
+      );
+      announceNote = !result.linked
+        ? "이 서버가 아직 사이트에 연동되지 않아 #내전-모집 을 공지 채널로 정하지 못했어요. 웹사이트 설정 → Discord 서버 연동을 마친 뒤 이 명령을 한 번 더 실행해 주세요."
+        : result.error
+          ? `#내전-모집 설정 중 문제가 있었어요 — ${result.error}`
+          : "#내전-모집 을 공지 채널로 정하고 「내전 알림」 역할을 연결했어요.";
+    }
+
+    await interaction.editReply(
+      formatOfficialSetupReport(report, { guildId: guild.id, announceNote }),
+    );
+  }
+
+  /** #규칙 의 「규칙에 동의합니다」 — 서버 기본 역할을 붙여 나머지 채널을 연다 */
+  private async handleRulesAgreeButton(interaction: ButtonInteraction) {
+    await interaction.deferReply({ ephemeral: true });
+    if (!interaction.guild) return;
+    try {
+      const member = await interaction.guild.members.fetch(interaction.user.id);
+      const result = await this.assignMemberAccessRole(member);
+      await interaction.editReply(
+        result === "already_assigned"
+          ? "✅ 이미 동의하셨어요. 채널이 모두 열려 있어요."
+          : "✅ 동의해 주셔서 고마워요. 이제 나머지 채널이 보여요.",
+      );
+    } catch (err: any) {
+      console.warn(`[DiscordBot] 규칙 동의 역할 지급 실패: ${err?.message}`);
+      await interaction.editReply(
+        "❌ 역할을 붙이지 못했어요. 운영자에게 알려 주세요.",
+      );
+    }
   }
 
   private async handleSetupVerifyPanelCommand(
@@ -1964,6 +2064,7 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
             "`/nexus setannounce` - 모집 공지 채널 지정 (관리자)",
             "`/nexus linkclan` - 이 서버를 내 클랜과 연결 (관리자)",
             "`/nexus setupverifypanel` - 인증 패널 게시 (관리자)",
+            "`/nexus setupserver` - 공식 서버 역할·채널 한 번에 만들기 (사이트 운영자)",
           ].join("\n"),
         },
         {
