@@ -271,7 +271,8 @@ export function Modal({
   title: string;
   onClose: () => void;
   children: React.ReactNode;
-  size?: "md" | "lg";
+  /** xl 은 두 칸짜리 내용(등급 조정)용 */
+  size?: "md" | "lg" | "xl";
 }) {
   return (
     <div
@@ -281,7 +282,11 @@ export function Modal({
       <div
         className={cn(
           "max-h-[90vh] w-full overflow-y-auto rounded-xl border border-bg-tertiary bg-bg-secondary",
-          size === "lg" ? "max-w-3xl" : "max-w-md",
+          size === "xl"
+            ? "max-w-5xl"
+            : size === "lg"
+              ? "max-w-3xl"
+              : "max-w-md",
         )}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-bg-tertiary">

@@ -415,6 +415,8 @@ export class AdminService {
       | "no-riot"
       | "hidden-riot";
     presence?: "online" | "offline" | "away";
+    /** 배그 대표 계정의 편성 등급 — "1"~"10", "none"=등급 산정 전 */
+    pubgTier?: string;
   }) {
     const { page, search } = params;
     const limit = clampLimit(params.limit);
@@ -463,12 +465,32 @@ export class AdminService {
         break;
     }
 
+    if (params.pubgTier) {
+      // 등급은 대표 계정 것을 본다 — 화면에 보이는 등급과 같은 기준
+      filters.push({
+        pubgAccounts: {
+          some: {
+            isPrimary: true,
+            nexusTier: params.pubgTier === "none" ? null : params.pubgTier,
+          },
+        },
+      });
+    }
+
     if (search) {
       const emailLookupHash = sensitiveLookup(search);
       filters.push({
         OR: [
           { username: { contains: search, mode: "insensitive" as const } },
           { emailLookupHash },
+          // 배그 닉네임으로도 찾는다 — 등급을 고칠 때는 게임 닉으로 찾는 일이 많다
+          {
+            pubgAccounts: {
+              some: {
+                playerName: { contains: search, mode: "insensitive" as const },
+              },
+            },
+          },
         ],
       });
     }

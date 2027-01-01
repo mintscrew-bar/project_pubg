@@ -287,6 +287,7 @@ export class AdminController {
       role: query.role,
       statusFilter: query.statusFilter,
       presence: query.presence,
+      pubgTier: query.pubgTier,
     });
   }
 

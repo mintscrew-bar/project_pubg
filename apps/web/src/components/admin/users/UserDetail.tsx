@@ -278,9 +278,10 @@ function BasicTab({
   );
 }
 
-type DetailTab = "basic" | "activity" | "privacy" | "sanctions";
+export type DetailTab = "basic" | "tier" | "activity" | "privacy" | "sanctions";
 const DETAIL_TABS: [DetailTab, string][] = [
   ["basic", "기본"],
+  ["tier", "등급"],
   ["activity", "활동"],
   ["privacy", "공개 범위"],
   ["sanctions", "제재"],
@@ -290,8 +291,18 @@ const DETAIL_TABS: [DetailTab, string][] = [
  * 관리자 유저 상세 창 내용(2026-12-11 탭으로 나눔) — 기본 · 활동 · 공개 범위 · 제재.
  * 목록에 이미 있는 정보는 바로 보이고, 나머지는 창을 열 때 /admin/users/:id/detail 로 불러온다.
  */
-export function UserDetailContent({ user }: { user: AdminUser }) {
-  const [tab, setTab] = useState<DetailTab>("basic");
+export function UserDetailContent({
+  user,
+  initialTab = "basic",
+  tierPanel,
+}: {
+  user: AdminUser;
+  /** 처음 열 탭 — 목록의 「배그 등급」 칸을 누르면 「등급」부터 연다 */
+  initialTab?: DetailTab;
+  /** 「등급」 탭 내용(배그 등급 조정). 배그를 안 켠 사이트에서는 안 넘긴다 */
+  tierPanel?: React.ReactNode;
+}) {
+  const [tab, setTab] = useState<DetailTab>(initialTab);
   const { data: detail, isError } = useQuery({
     queryKey: ["admin", "user-detail", user.id],
     queryFn: () => adminApi.getUserDetail(user.id) as Promise<AdminUserDetail>,
@@ -305,23 +316,25 @@ export function UserDetailContent({ user }: { user: AdminUser }) {
         role="tablist"
         aria-label="상세 구분"
       >
-        {DETAIL_TABS.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              "whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-bold transition-colors",
-              tab === key
-                ? "bg-bg-elevated text-text-primary"
-                : "text-text-muted hover:text-text-primary",
-            )}
-          >
-            {label}
-          </button>
-        ))}
+        {DETAIL_TABS.filter(([key]) => key !== "tier" || !!tierPanel).map(
+          ([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className={cn(
+                "whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-bold transition-colors",
+                tab === key
+                  ? "bg-bg-elevated text-text-primary"
+                  : "text-text-muted hover:text-text-primary",
+              )}
+            >
+              {label}
+            </button>
+          ),
+        )}
       </div>
       {isError && (
         <p className="text-xs text-accent-danger">
@@ -330,6 +343,8 @@ export function UserDetailContent({ user }: { user: AdminUser }) {
       )}
       {tab === "basic" ? (
         <BasicTab user={user} detail={detail} />
+      ) : tab === "tier" ? (
+        tierPanel
       ) : !detail ? (
         isError ? null : (
           <div className="flex justify-center py-10">

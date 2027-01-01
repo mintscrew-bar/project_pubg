@@ -19,6 +19,10 @@ import {
   normalizePubgEvalAdjustments,
   pubgTierGap,
   stabilizePubgTier,
+  buildPubgAbilities,
+  isPubgTierBand,
+  pubgTierBand,
+  PUBG_NEWBIE_TIER,
   type PubgEvalAdjustments,
 } from "@nexus/types";
 import { PubgHistoryService } from "./pubg-history.service";
@@ -295,6 +299,7 @@ export class PubgService {
           ...dto,
           nexusScore: claimedScore,
           nexusTier: claimedTier,
+          nexusTierBand: null,
           // 본인이 넣은 값이다. 운영자 보정·자동 산정과 구분해야 나중에 덮어쓸지
           // 판단할 수 있다.
           nexusTierSource: PubgTierSource.SELF,
@@ -357,6 +362,7 @@ export class PubgService {
           ? {
               nexusScore: account.claimedScore,
               nexusTier: claimedTier,
+              nexusTierBand: null,
               // 운영자가 확인한 값이라 자동 산정이 다시 덮지 않는다.
               nexusTierSource: PubgTierSource.ADMIN,
               nexusTierNote: note ?? "본인 신고 승인",
@@ -704,6 +710,8 @@ export class PubgService {
           // 저장 칸은 정수다. 내림해야 소수 점수로 낸 등급과 어긋나지 않는다(39.6 → 39 = 8티어)
           nexusScore: result.score === null ? null : Math.floor(result.score),
           nexusTier: newTier,
+          // 자동 산정으로 등급이 다시 정해지면 손으로 고른 구간은 지운다
+          nexusTierBand: null,
           nexusTierSource:
             result.score === null ? PubgTierSource.NONE : PubgTierSource.AUTO,
           balanceVersion: result.score === null ? null : result.version,
@@ -749,11 +757,16 @@ export class PubgService {
     accountId: string,
     tier: string,
     note?: string,
+    band?: string,
   ) {
     const account = await this.prisma.pubgAccount.findUnique({
       where: { id: accountId },
       select: { id: true, nexusTier: true, nexusScore: true },
     });
+    // 배린이는 구간을 나누지 않는다
+    const tierBand =
+      tier !== PUBG_NEWBIE_TIER && isPubgTierBand(band) ? band : null;
+    const bandNote = tierBand ? `${tierBand} · ` : "";
     if (!account) throw new NotFoundException("PUBG 계정을 찾을 수 없습니다.");
 
     const [updated] = await this.prisma.$transaction([
@@ -761,6 +774,8 @@ export class PubgService {
         where: { id: accountId },
         data: {
           nexusTier: tier,
+          // 운영자가 고른 상·중·하 — 안 골랐으면 비워서 편성 점수로 정한다
+          nexusTierBand: tierBand,
           nexusTierSource: PubgTierSource.ADMIN,
           nexusTierNote: note ?? null,
           scoreUpdatedAt: new Date(),
@@ -775,7 +790,8 @@ export class PubgService {
           previousScore: account.nexusScore,
           newScore: account.nexusScore,
           source: PubgTierSource.ADMIN,
-          note: note ?? null,
+          // 이력에는 구간 칸이 없어 메모 앞에 적어 둔다
+          note: `${bandNote}${note ?? ""}`.trim() || null,
           changedById: adminId,
         },
       }),
@@ -801,6 +817,7 @@ export class PubgService {
         nexusScore: true,
         nexusTierSource: true,
         nexusTierNote: true,
+        nexusTierBand: true,
         balanceAdjustments: true,
         balanceAdjustNote: true,
         balanceAdjustedAt: true,
@@ -833,6 +850,24 @@ export class PubgService {
       rows.push({
         ...account,
         evaluation,
+        // 지금 보이는 상·중·하 — 직접 고른 값이 있으면 그것, 없으면 편성 점수로
+        nexusBand: pubgTierBand(
+          account.nexusTier,
+          account.nexusScore,
+          account.nexusTierBand,
+        ),
+        // 프로필에 나가는 것과 같은 6각형 능력치(보정을 뺀 기록 그대로 + 운영·소통)
+        abilities: buildPubgAbilities(
+          {
+            kills: evaluation.items.kills?.score ?? null,
+            damage: evaluation.items.damage?.score ?? null,
+            survival: evaluation.autoGroups.SURVIVAL,
+            ops: account.opsRating,
+            comms: account.commsRating,
+            teamplay: evaluation.autoGroups.TEAMPLAY,
+          },
+          true,
+        ),
         // 「적용」을 누르면 실제로 되는 등급 — 자동 산정된 등급은 한 번에 한 단계만 움직인다
         evaluatedTier:
           account.nexusTierSource === PubgTierSource.AUTO

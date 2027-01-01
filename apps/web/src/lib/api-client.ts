@@ -3661,6 +3661,12 @@ export interface PubgEvaluationRow {
   evaluatedTier: string | null;
   /** 점수만으로 본 등급 */
   scoreTier?: string | null;
+  /** 지금 보이는 상·중·하(직접 고른 값이 있으면 그것, 없으면 편성 점수로). 배린이·산정 전은 null */
+  nexusBand?: import("@nexus/types").PubgTierBand | null;
+  /** 운영자가 직접 고른 상·중·하. 안 골랐으면 null */
+  nexusTierBand?: string | null;
+  /** 프로필에 나가는 것과 같은 6각형 능력치(숫자 포함). 기록도 평가도 없으면 null */
+  abilities?: import("@nexus/types").PubgAbility[] | null;
   /** 6각형 능력치의 운영·소통(0~100). 안 넣었으면 null */
   opsRating?: number | null;
   commsRating?: number | null;
@@ -3741,11 +3747,16 @@ export const adminApi = {
     );
     return response.data;
   },
-  /** 배그 등급을 운영자가 직접 정한다("1"~"9", "10"=배린이) */
-  setPubgTier: async (accountId: string, tier: string, note?: string) => {
+  /** 배그 등급을 운영자가 직접 정한다("1"~"9", "10"=배린이). band 는 등급 안 상·중·하 */
+  setPubgTier: async (
+    accountId: string,
+    tier: string,
+    note?: string,
+    band?: string | null,
+  ) => {
     const response = await apiClient.patch(
       `/admin/pubg/accounts/${accountId}/tier`,
-      { tier, note },
+      { tier, note, ...(band ? { band } : {}) },
     );
     return response.data;
   },
@@ -3793,6 +3804,8 @@ export const adminApi = {
       | "no-riot"
       | "hidden-riot";
     presence?: "online" | "offline" | "away";
+    /** 배그 대표 계정의 편성 등급 — "1"~"10", "none"=등급 산정 전 */
+    pubgTier?: string;
   }) => {
     const response = await apiClient.get("/admin/users", { params });
     return response.data;

@@ -431,6 +431,9 @@ model PubgAccount {
   nexusTierSource         PubgTierSource    @default(NONE)
   /// 운영자가 등급을 손으로 고쳤을 때의 메모 (사유·근거)
   nexusTierNote           String?
+  /// 운영자가 직접 고른 등급 안 구간("상"·"중"·"하"). 비어 있으면 편성 점수로 정한다.
+  /// 등급이 자동 산정·본인 신고로 바뀌면 지운다 — 옛 등급에 붙였던 구간이 남지 않게.
+  nexusTierBand           String?
   /// 자동 산정에 쓰인 산식 버전. 버전이 다르면 화면에서 다시 계산한다.
   balanceVersion          Int?
   /// 자동 산정에 쓰인 라운드 수. 표본이 적으면 화면에서 그렇게 밝힌다.

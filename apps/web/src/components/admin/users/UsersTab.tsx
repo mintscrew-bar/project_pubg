@@ -1,6 +1,6 @@
 "use client";
 
-import { enabledGames } from "@nexus/types";
+import { enabledGames, PUBG_TIERS, pubgTierLabel } from "@nexus/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminApi } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -38,12 +38,26 @@ import {
   PRESENCE_LABELS,
   PRESENCE_VARIANTS,
 } from "./user-types";
-import { UserDetailContent, RiotAccountsCell } from "./UserDetail";
+import {
+  UserDetailContent,
+  RiotAccountsCell,
+  type DetailTab,
+} from "./UserDetail";
+import {
+  PubgEvalTools,
+  PubgTierAdjust,
+  PubgTierCell,
+  pubgTierDiffers,
+} from "./PubgTierAdjust";
 import { useQueryFieldSetter } from "@/hooks/useQuerySetter";
 import { useQuery } from "@tanstack/react-query";
 
 // 롤 닉 칸은 롤을 켠 사이트에서만 그린다.
 const LOL_ENABLED = enabledGames().some((game) => game.title === "LOL");
+// 배그 등급 칸·추리기·「등급」 탭은 배그를 켠 사이트에서만 그린다.
+const PUBG_ENABLED = enabledGames().some((game) => game.title === "PUBG");
+/** 표의 칸 수 — 빈 목록 안내 줄이 표 전체를 덮게 */
+const COLUMN_COUNT = 6 + (LOL_ENABLED ? 1 : 0) + (PUBG_ENABLED ? 1 : 0);
 
 export function UsersTab({
   addToast,
@@ -71,6 +85,14 @@ export function UsersTab({
   const [banReasonCustom, setBanReasonCustom] = useState("");
   const [restrictModal, setRestrictModal] = useState<AdminUser | null>(null);
   const [detailUser, setDetailUser] = useState<AdminUser | null>(null);
+  // 상세를 어느 탭부터 열지 — 「배그 등급」 칸을 누르면 「등급」부터
+  const [detailTab, setDetailTab] = useState<DetailTab>("basic");
+  const openDetail = (u: AdminUser, tab: DetailTab = "basic") => {
+    setDetailTab(tab);
+    setDetailUser(u);
+  };
+  // 배그 등급으로 추리기 — "" 전체, "1"~"10", "none" 등급 산정 전
+  const [tierFilter, setTierFilter] = useState("");
   // 관리자 계정 삭제 — 로그인을 못 해 스스로 탈퇴할 수 없는 사용자의 요청을 대신 처리
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState("");
@@ -123,6 +145,7 @@ export function UsersTab({
     roleFilter,
     statusFilter,
     presenceFilter,
+    tierFilter,
   ];
   const usersQuery = useQuery({
     queryKey: usersKey,
@@ -135,8 +158,31 @@ export function UsersTab({
         role: roleFilter === "all" ? undefined : roleFilter,
         statusFilter: statusFilter === "all" ? undefined : statusFilter,
         presence: presenceFilter === "all" ? undefined : presenceFilter,
+        pubgTier: tierFilter || undefined,
       }) as Promise<UsersPage>,
   });
+  // 배그 등급 평가 — 대표 계정마다 지금 등급·상·중·하와 기록으로 낸 평가가 온다.
+  // 유저 목록과 따로 읽어 유저 id 로 잇는다(목록 한 쪽에 20명, 평가는 전체).
+  const evalQuery = useQuery({
+    queryKey: ["admin-pubg-evaluations"],
+    queryFn: () => adminApi.getPubgEvaluations(),
+    enabled: PUBG_ENABLED,
+  });
+  const evalByUser = useMemo(
+    () => new Map((evalQuery.data ?? []).map((row) => [row.userId, row])),
+    [evalQuery.data],
+  );
+  const evalRows = evalQuery.data ?? [];
+  const tierCount = (tier: string) =>
+    evalRows.filter((row) =>
+      tier === "none" ? !row.nexusTier : row.nexusTier === tier,
+    ).length;
+  // 사람이 없는 등급은 단추를 빼서 줄을 짧게 둔다
+  const tierFilters = [
+    ...PUBG_TIERS.filter((tier) => tierCount(tier) > 0),
+    ...(tierCount("none") > 0 ? ["none"] : []),
+  ];
+  const differCount = evalRows.filter(pubgTierDiffers).length;
   const users = useMemo(() => usersQuery.data?.users ?? [], [usersQuery.data]);
   const total = usersQuery.data?.total ?? 0;
   const totalPages = Math.ceil(total / limit);
@@ -495,8 +541,12 @@ export function UsersTab({
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="이름/이메일 검색..."
-            className="px-3 py-1.5 rounded-lg bg-bg-tertiary border border-bg-tertiary text-text-primary text-sm w-48 focus:outline-none focus:border-accent-primary"
+            placeholder={
+              PUBG_ENABLED
+                ? "이름/이메일/배그 닉 검색..."
+                : "이름/이메일 검색..."
+            }
+            className="px-3 py-1.5 rounded-lg bg-bg-tertiary border border-bg-tertiary text-text-primary text-sm w-56 focus:outline-none focus:border-accent-primary"
           />
           <Button type="submit" size="sm" variant="outline">
             <Search className="h-4 w-4" />
@@ -608,6 +658,56 @@ export function UsersTab({
         </p>
       </div>
 
+      {/* 배그 등급으로 추리기 + 평가 도구 */}
+      {PUBG_ENABLED && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 whitespace-nowrap text-xs font-semibold text-text-secondary">
+              배그 등급
+            </span>
+            {["", ...tierFilters].map((tier) => (
+              <button
+                key={tier || "all"}
+                type="button"
+                onClick={() => {
+                  setTierFilter(tier);
+                  setPage(1);
+                }}
+                aria-pressed={tierFilter === tier}
+                className={cn(
+                  "whitespace-nowrap px-2.5 py-1.5 text-xs font-bold transition-colors",
+                  tierFilter === tier
+                    ? "bg-accent-primary text-accent-on"
+                    : "bg-bg-secondary text-text-secondary hover:text-text-primary",
+                )}
+              >
+                {tier === ""
+                  ? "전체"
+                  : tier === "none"
+                    ? "등급 산정 전"
+                    : pubgTierLabel(tier)}
+                {tier !== "" && (
+                  <span className="ml-1 font-normal opacity-70">
+                    {tierCount(tier)}
+                  </span>
+                )}
+              </button>
+            ))}
+            {differCount > 0 && (
+              <span className="ml-2 whitespace-nowrap text-xs text-accent-primary">
+                평가와 지금 등급이 다른 계정 {differCount}개
+              </span>
+            )}
+          </div>
+          <PubgEvalTools
+            addToast={addToast}
+            isAdmin={isAdmin}
+            busy={evalQuery.isFetching}
+            onRefresh={() => evalQuery.refetch()}
+          />
+        </div>
+      )}
+
       {selectedUsers.length > 0 && (
         <Card className="p-0">
           <CardContent className="flex flex-col gap-3 p-3 lg:flex-row lg:items-center lg:justify-between">
@@ -715,6 +815,11 @@ export function UsersTab({
                     {LOL_ENABLED && (
                       <th className="text-left px-4 py-3 font-medium">롤 닉</th>
                     )}
+                    {PUBG_ENABLED && (
+                      <th className="text-left px-4 py-3 font-medium">
+                        배그 등급
+                      </th>
+                    )}
                     <th className="text-left px-4 py-3 font-medium">상태</th>
                     <th className="text-left px-4 py-3 font-medium">신고</th>
                     <th className="text-left px-4 py-3 font-medium">권한</th>
@@ -725,7 +830,7 @@ export function UsersTab({
                   {users.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={LOL_ENABLED ? 7 : 6}
+                        colSpan={COLUMN_COUNT}
                         className="px-4 py-12 text-center text-sm text-text-muted"
                       >
                         조건에 맞는 {kind === "bots" ? "테스트 봇" : "유저"}가
@@ -757,7 +862,7 @@ export function UsersTab({
                                 {/* 이름을 누르면 상세 — 폰에선 표 끝의 「상세」 버튼까지 밀어야 했다 */}
                                 <button
                                   type="button"
-                                  onClick={() => setDetailUser(u)}
+                                  onClick={() => openDetail(u)}
                                   className="font-medium text-text-primary underline-offset-2 hover:text-accent-primary hover:underline"
                                 >
                                   {u.username}
@@ -791,6 +896,14 @@ export function UsersTab({
                           {LOL_ENABLED && (
                             <td className="px-4 py-3">
                               <RiotAccountsCell accounts={u.riotAccounts} />
+                            </td>
+                          )}
+                          {PUBG_ENABLED && (
+                            <td className="px-4 py-3">
+                              <PubgTierCell
+                                row={evalByUser.get(u.id)}
+                                onOpen={() => openDetail(u, "tier")}
+                              />
                             </td>
                           )}
                           <td className="px-4 py-3">
@@ -927,7 +1040,7 @@ export function UsersTab({
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => setDetailUser(u)}
+                              onClick={() => openDetail(u)}
                               className="mt-1"
                             >
                               상세
@@ -1142,9 +1255,31 @@ export function UsersTab({
         <Modal
           title={`${detailUser.username} 상세`}
           onClose={() => setDetailUser(null)}
-          size="lg"
+          size={PUBG_ENABLED ? "xl" : "lg"}
         >
-          <UserDetailContent user={detailUser} />
+          <UserDetailContent
+            // 다른 사람·다른 탭으로 다시 열면 처음 탭을 새로 잡는다
+            key={`${detailUser.id}:${detailTab}`}
+            user={detailUser}
+            initialTab={detailTab}
+            tierPanel={
+              !PUBG_ENABLED ? undefined : evalByUser.get(detailUser.id) ? (
+                <PubgTierAdjust
+                  // 저장 뒤 새로 읽은 값으로 고르기 칸을 다시 맞춘다
+                  key={evalQuery.dataUpdatedAt}
+                  row={evalByUser.get(detailUser.id)!}
+                  addToast={addToast}
+                  onChanged={() => void evalQuery.refetch()}
+                />
+              ) : (
+                <p className="py-10 text-center text-sm text-text-muted">
+                  {evalQuery.isLoading
+                    ? "등급을 불러오는 중…"
+                    : "대표 배그 계정이 없어 등급을 정할 수 없습니다."}
+                </p>
+              )
+            }
+          />
         </Modal>
       )}
 

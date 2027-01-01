@@ -90,6 +90,7 @@ export class UserService {
             pubgTier: true,
             nexusTier: true,
             nexusScore: true,
+            nexusTierBand: true,
             // 점수의 근거를 함께 보여준다. 산식이 바뀌었거나 표본이 적으면
             // 화면에서 그렇게 밝혀야 숫자를 곧이곧대로 믿지 않는다.
             nexusTierSource: true,
@@ -313,6 +314,7 @@ export class UserService {
             pubgTier: true,
             nexusTier: true,
             nexusScore: true,
+            nexusTierBand: true,
             nexusTierSource: true,
             balanceSampleSize: true,
           },
@@ -1062,13 +1064,18 @@ function withPubgBand<
   T extends {
     nexusTier: string | null;
     nexusScore: number | null;
+    nexusTierBand?: string | null;
     nexusTierSource: string | null;
     balanceSampleSize: number | null;
   },
 >(account: T, requesterRole?: string) {
   return {
     ...account,
-    nexusBand: pubgTierBand(account.nexusTier, account.nexusScore),
+    nexusBand: pubgTierBand(
+      account.nexusTier,
+      account.nexusScore,
+      account.nexusTierBand,
+    ),
     provisional: isProvisionalTier(account),
     nexusScore: canSeePubgScore(requesterRole) ? account.nexusScore : null,
   };

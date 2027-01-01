@@ -1,4 +1,4 @@
-import { PUBG_TIERS } from "@nexus/types";
+import { PUBG_TIER_BANDS, PUBG_TIERS } from "@nexus/types";
 import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
 
 /**
@@ -11,6 +11,11 @@ export class SetPubgTierDto {
   /** 1티어가 가장 높고 "10"이 배린이다. 자동 산정과 같은 눈금을 쓴다. */
   @IsIn([...PUBG_TIERS])
   tier: string;
+
+  /** 등급 안 구간(상·중·하). 안 보내면 편성 점수로 정한다 */
+  @IsOptional()
+  @IsIn([...PUBG_TIER_BANDS])
+  band?: string;
 
   @IsOptional()
   @IsString()

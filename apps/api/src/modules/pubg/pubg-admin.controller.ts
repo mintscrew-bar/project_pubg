@@ -96,6 +96,7 @@ export class PubgAdminController {
       accountId,
       dto.tier,
       dto.note,
+      dto.band,
     );
   }
 

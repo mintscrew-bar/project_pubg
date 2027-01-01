@@ -19,7 +19,6 @@ import { ClansTab } from "@/components/admin/game/ClansTab";
 import { RoomsTab } from "@/components/admin/game/RoomsTab";
 import { MatchesTab } from "@/components/admin/game/MatchesTab";
 import { ScrimsTab } from "@/components/admin/game/ScrimsTab";
-import { PubgEvalTab } from "@/components/admin/game/PubgEvalTab";
 import { StatsTab } from "@/components/admin/StatsTab";
 import {
   AdminGameFilter,
@@ -196,11 +195,6 @@ const TAB_GROUPS: TabGroup[] = [
         id: "scrims",
         label: "배그 스크림 기록",
         icon: <Crosshair className="h-4 w-4" />,
-      },
-      {
-        id: "pubgeval",
-        label: "배그 등급 평가",
-        icon: <BarChart3 className="h-4 w-4" />,
       },
       {
         id: "matches",
@@ -419,9 +413,6 @@ function AdminPageInner() {
           {activeTab === "rooms" && <RoomsTab addToast={addToast} />}
           {activeTab === "scrims" && (
             <ScrimsTab addToast={addToast} isAdmin={isAdmin} />
-          )}
-          {activeTab === "pubgeval" && (
-            <PubgEvalTab addToast={addToast} isAdmin={isAdmin} />
           )}
           {activeTab === "matches" && (
             <MatchesTab addToast={addToast} isAdmin={isAdmin} />

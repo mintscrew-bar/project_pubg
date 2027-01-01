@@ -56,6 +56,13 @@ export class AdminPageQueryDto extends AdminGameQueryDto {
   @IsEnum(UserRole, { message: "유효한 권한 값을 선택해주세요." })
   role?: UserRole;
 
+  /** 배그 대표 계정의 편성 등급으로 추리기 — "1"~"10"(10=배린이), "none"=등급 산정 전 */
+  @IsOptional()
+  @IsIn(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "none"], {
+    message: "pubgTier가 유효하지 않습니다.",
+  })
+  pubgTier?: string;
+
   @IsOptional()
   @IsIn(
     [

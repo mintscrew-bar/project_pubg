@@ -247,6 +247,7 @@ export class PubgHistoryService {
             lastMatchShard: true,
             nexusTier: true,
             nexusScore: true,
+            nexusTierBand: true,
             nexusTierSource: true,
             balanceSampleSize: true,
           },
@@ -263,7 +264,11 @@ export class PubgHistoryService {
       platform: account?.lastMatchShard ?? null,
       nexusTier: account?.nexusTier ?? null,
       /** 등급 안 상·중·하 */
-      nexusBand: pubgTierBand(account?.nexusTier, account?.nexusScore),
+      nexusBand: pubgTierBand(
+        account?.nexusTier,
+        account?.nexusScore,
+        account?.nexusTierBand,
+      ),
       /** 판수가 모자라 보수적으로 잡은 등급 */
       provisional: isProvisionalTier(account),
       // 편성 점수는 운영자(관리자·부운영자)만 본다

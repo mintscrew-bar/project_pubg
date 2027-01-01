@@ -130,18 +130,26 @@ export type PubgTierBand = (typeof PUBG_TIER_BANDS)[number];
  * - 점수가 없는 등급(운영자가 등급만 정한 경우)은 가운데로 둔다
  * - 등급이 확확 바뀌지 않게 버티는 동안에는 점수가 그 등급의 폭을 벗어날 수 있다.
  *   그때는 가까운 끝(상 또는 하)으로 붙인다
+ * - 운영자가 구간을 직접 골랐으면(`chosen`) 점수와 상관없이 그 구간이다
  */
 export function pubgTierBand(
   tier: string | null | undefined,
   score: number | null | undefined,
+  chosen?: string | null,
 ): PubgTierBand | null {
   const index = PUBG_TIERS.indexOf(tier as PubgTier);
   if (index === -1 || tier === PUBG_NEWBIE_TIER) return null;
+  if (isPubgTierBand(chosen)) return chosen;
   if (score === null || score === undefined) return "중";
   const floor = PUBG_TIER_CUTOFFS[index];
   const ceil = index === 0 ? 100 : PUBG_TIER_CUTOFFS[index - 1];
   const position = (score - floor) / (ceil - floor);
   return position >= 2 / 3 ? "상" : position >= 1 / 3 ? "중" : "하";
+}
+
+/** 저장 값이 구간(상·중·하)인지 */
+export function isPubgTierBand(value: unknown): value is PubgTierBand {
+  return PUBG_TIER_BANDS.includes(value as PubgTierBand);
 }
 
 /** 화면 표기 — "7티어 상", "배린이", "등급 산정 전" */
