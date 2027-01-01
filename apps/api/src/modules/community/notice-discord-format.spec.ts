@@ -1,10 +1,11 @@
 import {
   NOTICE_EMBED_BODY_MAX,
+  NOTICE_EMBED_MAX,
   absoluteUrl,
   appendImages,
   discordTextToNotice,
-  noticeToDiscordBody,
-  richTextImageUrls,
+  noticeToDiscordSections,
+  richTextToMarkdown,
   trailingImageBlock,
 } from "./notice-discord-format";
 
@@ -74,83 +75,131 @@ describe("첨부 그림", () => {
 describe("사이트 공지 → 디스코드", () => {
   const app = "https://example.test";
   const url = `${app}/community/p1`;
+  const more = `[전체 글 보기](${url})`;
 
-  it("그림 문법은 빼고 첫 그림을 대표 그림으로 쓴다", () => {
-    const r = noticeToDiscordBody("안내\n\n![a](/uploads/a.png)", app, url);
-    expect(r.description).toBe("안내");
-    expect(r.imageUrl).toBe("https://example.test/uploads/a.png");
-  });
-
-  it("그림 4장까지는 모두 붙이고, 넘으면 전체 글 링크를 붙인다", () => {
-    const two = noticeToDiscordBody(
-      "안내\n![a](https://x.test/a.png)\n![b](https://x.test/b.png)",
+  it("그림 자리에서 글을 끊어 글 + 그 아래 그림 토막으로 나눈다", () => {
+    const r = noticeToDiscordSections(
+      "첫 설명\n\n![a](/uploads/a.png)\n\n둘째 설명\n\n![b](https://x.test/b.png)\n\n맺음말",
       app,
       url,
     );
-    expect(two.description).toBe("안내");
-    expect(two.imageUrl).toBe("https://x.test/a.png");
-    expect(two.imageUrls).toEqual([
-      "https://x.test/a.png",
-      "https://x.test/b.png",
+    expect(r).toEqual([
+      {
+        description: "첫 설명",
+        imageUrl: "https://example.test/uploads/a.png",
+      },
+      { description: "둘째 설명", imageUrl: "https://x.test/b.png" },
+      { description: "맺음말", imageUrl: null },
     ]);
-
-    const five = noticeToDiscordBody(
-      [1, 2, 3, 4, 5].map((n) => `![](https://x.test/${n}.png)`).join("\n"),
-      app,
-      url,
-    );
-    expect(five.imageUrls).toHaveLength(4);
-    expect(five.description).toContain(`[전체 글 보기](${url})`);
   });
 
-  it("편집기로 쓴 글은 JSON 문서에서 그림을 찾는다", () => {
-    // 편집기 글은 본문에 글자만 남는다 — 그림은 contentJson 에만 있다
+  it("그림이 없으면 토막 하나, 그림만 이어지면 글 없는 토막이 된다", () => {
+    expect(noticeToDiscordSections("안내", app, url)).toEqual([
+      { description: "안내", imageUrl: null },
+    ]);
+    expect(
+      noticeToDiscordSections("안내\n![a](/a.png)\n![b](/b.png)", app, url),
+    ).toEqual([
+      { description: "안내", imageUrl: "https://example.test/a.png" },
+      { description: "", imageUrl: "https://example.test/b.png" },
+    ]);
+  });
+
+  it("편집기로 쓴 글은 JSON 문서 순서대로 글과 그림을 나눈다", () => {
+    // 편집기 글은 본문에 글자만 남는다 — 머리글·목록·그림 자리는 contentJson 에만 있다
     const doc = {
       type: "doc",
       content: [
-        { type: "paragraph", content: [{ type: "text", text: "안내" }] },
-        { type: "image", attrs: { src: "/uploads/a.png", alt: "a" } },
+        {
+          type: "heading",
+          attrs: { level: 2 },
+          content: [{ type: "text", text: "1. 새 기능" }],
+        },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "굵게", marks: [{ type: "bold" }] },
+            { type: "text", text: " 와 " },
+            {
+              type: "text",
+              text: "링크",
+              marks: [{ type: "link", attrs: { href: "https://x.test" } }],
+            },
+          ],
+        },
         {
           type: "bulletList",
           content: [
             {
               type: "listItem",
               content: [
-                { type: "image", attrs: { src: "https://x.test/b.png" } },
+                {
+                  type: "paragraph",
+                  content: [{ type: "text", text: "하나" }],
+                },
+              ],
+            },
+            {
+              type: "listItem",
+              content: [
+                { type: "paragraph", content: [{ type: "text", text: "둘" }] },
               ],
             },
           ],
         },
+        { type: "image", attrs: { src: "/uploads/a.png", alt: "a" } },
         // 주소가 없는 그림은 건너뛴다
         { type: "image", attrs: { src: "" } },
+        { type: "paragraph", content: [{ type: "text", text: "맺음말" }] },
       ],
     };
-    expect(richTextImageUrls(doc)).toEqual([
-      "/uploads/a.png",
-      "https://x.test/b.png",
-    ]);
-    const r = noticeToDiscordBody("안내", app, url, doc);
-    expect(r.description).toBe("안내");
-    expect(r.imageUrls).toEqual([
-      "https://example.test/uploads/a.png",
-      "https://x.test/b.png",
-    ]);
-    // 문서가 없거나 이상해도 터지지 않는다
-    expect(richTextImageUrls(null)).toEqual([]);
-    expect(noticeToDiscordBody("안내", app, url, "x").imageUrls).toEqual([]);
-  });
-
-  it("긴 글은 잘라서 전체 글 링크를 붙인다 (임베드 상한 4096 안)", () => {
-    const r = noticeToDiscordBody("가".repeat(6000), app, url);
-    expect(r.description.length).toBeLessThan(4096);
-    expect(r.description.length).toBeGreaterThan(NOTICE_EMBED_BODY_MAX);
-    expect(r.description.endsWith(`[전체 글 보기](${url})`)).toBe(true);
-  });
-
-  it("그림만 있는 글은 링크만 남긴다", () => {
-    expect(noticeToDiscordBody("![a](/a.png)", app, url).description).toBe(
-      `[전체 글 보기](${url})`,
+    expect(richTextToMarkdown(doc)).toBe(
+      "## 1. 새 기능\n\n**굵게** 와 [링크](https://x.test)\n\n- 하나\n- 둘\n\n![](/uploads/a.png)\n\n맺음말",
     );
+    expect(noticeToDiscordSections("글자만", app, url, doc)).toEqual([
+      {
+        description:
+          "## 1. 새 기능\n\n**굵게** 와 [링크](https://x.test)\n\n- 하나\n- 둘",
+        imageUrl: "https://example.test/uploads/a.png",
+      },
+      { description: "맺음말", imageUrl: null },
+    ]);
+    // 문서가 없거나 이상하면 본문을 그대로 쓴다
+    expect(richTextToMarkdown(null)).toBe("");
+    expect(noticeToDiscordSections("안내", app, url, "x")).toEqual([
+      { description: "안내", imageUrl: null },
+    ]);
+  });
+
+  it("긴 글은 잘라서 전체 글 링크를 붙인다 (임베드 글자 합 6000 안)", () => {
+    const r = noticeToDiscordSections(
+      `${"가".repeat(3000)}\n![a](/a.png)\n${"나".repeat(3000)}\n![b](/b.png)\n끝`,
+      app,
+      url,
+    );
+    const total = r.reduce((sum, s) => sum + s.description.length, 0);
+    expect(total).toBeGreaterThan(NOTICE_EMBED_BODY_MAX);
+    expect(total).toBeLessThan(4096);
+    expect(r).toHaveLength(2);
+    // 잘린 토막에는 그림을 붙이지 않는다
+    expect(r[1].imageUrl).toBeNull();
+    expect(r[1].description.endsWith(`…\n\n${more}`)).toBe(true);
+  });
+
+  it("토막이 임베드 수 상한을 넘으면 끊고 전체 글 링크를 붙인다", () => {
+    const r = noticeToDiscordSections(
+      Array.from({ length: 12 }, (_, n) => `글${n}\n![](/${n}.png)`).join("\n"),
+      app,
+      url,
+    );
+    expect(r).toHaveLength(NOTICE_EMBED_MAX);
+    expect(r[NOTICE_EMBED_MAX - 1].description).toBe(`글9\n\n${more}`);
+  });
+
+  it("글도 그림도 없으면 링크만 남긴다", () => {
+    expect(noticeToDiscordSections("  ", app, url)).toEqual([
+      { description: more, imageUrl: null },
+    ]);
   });
 
   it("절대 주소는 그대로 둔다", () => {

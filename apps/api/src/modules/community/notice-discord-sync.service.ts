@@ -15,7 +15,7 @@ import { UploadService } from "../upload/upload.service";
 import {
   appendImages,
   discordTextToNotice,
-  noticeToDiscordBody,
+  noticeToDiscordSections,
   trailingImageBlock,
 } from "./notice-discord-format";
 
@@ -134,28 +134,27 @@ export class NoticeDiscordSyncService implements OnModuleInit {
     }
 
     const postUrl = `${this.appUrl()}/community/${post.id}`;
-    const body = noticeToDiscordBody(
+    const sections = noticeToDiscordSections(
       post.content,
       this.appUrl(),
       postUrl,
       post.contentJson,
     );
-    const embed = new EmbedBuilder()
-      .setColor(Colors.Orange)
-      .setTitle(post.title.slice(0, 256))
-      .setURL(postUrl)
-      .setDescription(body.description)
-      .setFooter({ text: `DROP.ing 공지 · ${post.author.username}` })
-      .setTimestamp(post.createdAt);
-    if (body.imageUrl) embed.setImage(body.imageUrl);
-    // 둘째 그림부터는 같은 주소(url)를 가진 임베드로 붙인다 — 디스코드가 한 글의
-    // 그림 묶음(최대 4장)으로 모아 보여준다
-    const embeds = [
-      embed,
-      ...body.imageUrls
-        .slice(1)
-        .map((url) => new EmbedBuilder().setURL(postUrl).setImage(url)),
-    ];
+    // 토막(글 + 그 아래 그림)마다 임베드 하나 — 그림이 글 사이사이 제자리에 온다.
+    // 제목·링크는 첫 임베드에만 둔다. 같은 링크를 여러 임베드에 주면 디스코드가
+    // 그림을 한 묶음으로 모아 버려서 자리가 다시 글 끝으로 몰린다.
+    const embeds = sections.map((section, index) => {
+      const embed = new EmbedBuilder().setColor(Colors.Orange);
+      if (section.description) embed.setDescription(section.description);
+      if (section.imageUrl) embed.setImage(section.imageUrl);
+      if (index === 0) embed.setTitle(post.title.slice(0, 256)).setURL(postUrl);
+      if (index === sections.length - 1) {
+        embed
+          .setFooter({ text: `DROP.ing 공지 · ${post.author.username}` })
+          .setTimestamp(post.createdAt);
+      }
+      return embed;
+    });
 
     // 이미 짝이 있으면 그 메시지를 고친다
     if (post.discordChannelId && post.discordMessageId) {
