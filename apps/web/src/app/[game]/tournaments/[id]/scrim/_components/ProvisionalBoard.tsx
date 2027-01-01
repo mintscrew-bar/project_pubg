@@ -58,7 +58,7 @@ const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
  *
  *  - 누가 한 칸을 고치면 팀원 화면에 바로 반영된다. 올리기 전에는 점수에 안 들어간다.
  *  - 사망은 숫자가 아니라 「죽음」 표시 하나 — 스쿼드에서 한 사람은 한 번만 죽는다.
- *  - 화면에는 「판 올리기」 버튼만 두고 표는 팝업으로 띄운다. 입력창이 현황 위에 나와
+ *  - 화면에는 「매치 결과 입력」 버튼만 두고 표는 팝업으로 띄운다. 입력창이 현황 위에 나와
  *    있으면 정작 봐야 할 점수가 아래로 밀린다(사용자 지적 2026-12-24).
  *  - 올린 판은 「고치기」로 같은 표를 다시 연다. PUBG 기록이 오면 그 값으로 바뀐다.
  */
@@ -315,7 +315,7 @@ export function ProvisionalBoard({
       addToast(
         editing
           ? "수기 결과를 고쳤습니다."
-          : "수기 결과를 올렸습니다. PUBG 기록이 오면 그 값으로 바뀝니다.",
+          : "매치 결과를 입력했습니다. PUBG 기록이 오면 그 값으로 바뀝니다.",
         "success",
       );
       setOpen(false);
@@ -413,7 +413,7 @@ export function ProvisionalBoard({
         onClick={() => setOpen(true)}
         className="whitespace-nowrap"
       >
-        판 올리기
+        매치 결과 입력
         {writingBy !== undefined ? (
           <span className="ml-2 rounded-sm bg-accent-primary/20 px-1.5 py-px text-[11px] font-bold text-accent-primary">
             {writingBy ?? "팀원"} 적는 중
@@ -427,7 +427,7 @@ export function ProvisionalBoard({
       <Modal
         isOpen={open}
         onClose={() => setOpen(false)}
-        title={editing ? "올린 판 고치기" : "방금 끝난 판 올리기"}
+        title={editing ? "입력한 매치 고치기" : "방금 끝난 매치 결과 입력"}
         size="md"
       >
         <div>
@@ -600,7 +600,7 @@ export function ProvisionalBoard({
               disabled={busy}
               className="h-9 whitespace-nowrap px-6"
             >
-              {editing ? "다시 올리기" : "올리기"}
+              {editing ? "다시 입력" : "입력"}
             </Button>
           </div>
 
@@ -608,7 +608,7 @@ export function ProvisionalBoard({
           {!editing && uploaded.length > 0 && (
             <ul className="mt-3 space-y-1.5 border-t border-white/5 pt-3">
               <li className="text-[11px] text-text-tertiary">
-                올린 판 · PUBG 기록 대기
+                입력한 매치 · PUBG 기록 대기
               </li>
               {uploaded.map((round) => {
                 const result = round.results[0];

@@ -359,6 +359,8 @@ export class KillMatchCollectorService {
         deaths: number;
         points: number;
         finishedAt: Date;
+        /** 팀 딜 합계 — 매치 기록 표의 딜 칸에 쓴다 */
+        damage: number;
       }[] = [];
       // 팀 합계의 재료가 된 개인 기록 — 「그 팀에서 누가 몇 킬」을 보여주는 데 쓴다
       const playerRows: Omit<
@@ -466,6 +468,7 @@ export class KillMatchCollectorService {
                   rule,
                 }).points
               : calculateScrimPoints(team.placement, kills, rule, deaths),
+            damage: ours.reduce((sum, player) => sum + player.damage, 0),
             // 이 팀이 판을 끝낸 시각 = 시작 + 가장 오래 산 팀원.
             // 목표 선착에서 「누가 먼저 닿았나」를 이 값으로 가른다.
             finishedAt: new Date(

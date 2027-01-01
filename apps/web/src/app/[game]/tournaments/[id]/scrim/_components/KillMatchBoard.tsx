@@ -36,6 +36,8 @@ export type KillMatchResult = {
   kills: number;
   deaths: number;
   points: number;
+  /** 팀 딜 합계 — 킬딜내기 방의 매치 기록 표에 보여준다 */
+  damage?: number;
   /** 그 팀이 매치를 끝낸 시각 (자동 수집만 있음, 직접 입력은 null) */
   finishedAt?: string | null;
 };
@@ -1095,7 +1097,13 @@ function MatchesSlide({
 }) {
   const startMs = scrim.startsAt ? Date.parse(scrim.startsAt) : null;
   const rows = Math.max(0, ...views.map((view) => view.matches.length));
-  // 마우스를 올린 판(팀·라운드) — 한 판이 네 칸이라 상태로 묶어 같이 밝힌다
+  // 킬딜내기 방은 판마다 팀 딜 합계 칸을 하나 더 둔다
+  const withDamage = !!scrim.pointRule.damagePerPoint;
+  const labels = withDamage
+    ? ["종료", "순위", "킬/사망", "딜", "점수"]
+    : ["종료", "순위", "킬/사망", "점수"];
+  const span = labels.length;
+  // 마우스를 올린 판(팀·라운드) — 한 판이 여러 칸이라 상태로 묶어 같이 칠한다
   const [hovered, setHovered] = useState<string | null>(null);
   // 팀 색 바탕 — 머리줄은 진하게, 칸은 옅게, 합계는 그 사이
   const tint = (view: TeamView, percent: number) => ({
@@ -1124,7 +1132,7 @@ function MatchesSlide({
   return (
     <Slide
       title="매치 기록"
-      note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치 · 수기 = PUBG 기록이 오면 바뀜${anyEditable ? " · 판에 마우스를 올리고 누르면 수정" : ""}`}
+      note={`노란 칸 = 치킨 · 줄 = 팀이 치른 N번째 매치 · 수기 = PUBG 기록이 오면 바뀜${anyEditable ? " · 판을 누르면 수정" : ""}`}
       className="h-[max(30rem,calc(100dvh-17rem))]"
     >
       {
@@ -1142,15 +1150,19 @@ function MatchesSlide({
             벌어져 읽기 불편해서 위쪽도 막는다(사용자 지적 2026-12-24).
           */}
           <table
-            className="h-full w-full min-w-[calc(1.5rem+var(--km-teams)*9.5rem)] table-fixed border-collapse text-[13px] sm:min-w-[calc(2rem+var(--km-teams)*14rem)] sm:max-w-[calc(2rem+var(--km-teams)*22rem)]"
-            style={{ "--km-teams": views.length } as CSSProperties}
+            className="h-full w-full min-w-[calc(1.5rem+var(--km-teams)*var(--km-team-w))] table-fixed border-collapse text-[13px] sm:min-w-[calc(2rem+var(--km-teams)*14rem)] sm:max-w-[calc(2rem+var(--km-teams)*22rem)]"
+            style={
+              {
+                "--km-teams": views.length,
+                // 폰에서 팀 하나 폭 — 딜 칸이 있으면 한 칸만큼 넓힌다
+                "--km-team-w": withDamage ? "11.75rem" : "9.5rem",
+              } as CSSProperties
+            }
           >
             <colgroup>
               <col className="w-6 sm:w-8" />
               {views.flatMap((view) =>
-                [0, 1, 2, 3].map((index) => (
-                  <col key={`${view.key}-${index}`} />
-                )),
+                labels.map((_, index) => <col key={`${view.key}-${index}`} />),
               )}
             </colgroup>
             <thead>
@@ -1159,7 +1171,7 @@ function MatchesSlide({
                 {views.map((view) => (
                   <th
                     key={view.key}
-                    colSpan={4}
+                    colSpan={span}
                     className="sticky top-0 z-10 h-10 px-1.5 text-left sm:px-2.5"
                     style={tint(view, 28)}
                   >
@@ -1178,7 +1190,7 @@ function MatchesSlide({
                   #
                 </th>
                 {views.map((view) =>
-                  ["종료", "순위", "킬/사망", "점수"].map((label) => (
+                  labels.map((label) => (
                     <th
                       key={`${view.key}-${label}`}
                       className="sticky top-10 z-10 h-7 whitespace-nowrap border-r border-white/5 px-1 text-right sm:px-2.5"
@@ -1210,7 +1222,7 @@ function MatchesSlide({
                       return (
                         <td
                           key={view.key}
-                          colSpan={4}
+                          colSpan={span}
                           className="h-10 border-b border-white/5"
                           style={tint(view, 9)}
                         />
@@ -1218,7 +1230,7 @@ function MatchesSlide({
                     const { result, roundNumber, provisional } = match;
                     const chicken = result.placement === 1;
                     const editing = editingRound === roundNumber;
-                    const style = chicken
+                    const restStyle = chicken
                       ? {
                           background:
                             "color-mix(in srgb, rgb(var(--color-accent-primary)) 30%, rgb(var(--color-bg-secondary)))",
@@ -1263,27 +1275,38 @@ function MatchesSlide({
                             ),
                         }
                       : {};
+                    const style = restStyle;
                     const base = `${cell} ${clickable ? "cursor-pointer" : ""} ${
                       editing
                         ? "outline outline-1 -outline-offset-1 outline-accent-primary"
-                        : hot
-                          ? "shadow-[inset_0_0_0_999px_rgba(255,255,255,0.08)]"
-                          : ""
+                        : ""
                     }`;
                     return [
                       <td
                         key={`${view.key}-t`}
-                        className={`${base} text-text-secondary`}
+                        className={`${base} relative text-text-secondary`}
                         style={style}
                         {...click}
                         {...hover}
                       >
-                        {hot ? (
-                          <span className="inline-flex items-center gap-1 rounded-sm bg-accent-primary px-1 py-px text-[10px] font-black text-accent-on">
-                            <Pencil className="h-2.5 w-2.5" aria-hidden />
+                        {/*
+                          올린 판은 그 줄 위를 강조색으로 꽉 덮고 가운데에 「수정」을 띄운다(티가 나게).
+                          한 판이 여러 칸이라 첫 칸에서 칸 수만큼 넓혀 덮는다(칸 너비는 모두 같다).
+                          눌림은 아래 칸이 받도록 포인터를 통과시킨다.
+                        */}
+                        {hot && (
+                          <span
+                            className="pointer-events-none absolute inset-y-0 left-0 z-[5] flex items-center justify-center gap-1.5 bg-accent-primary text-sm font-black text-accent-on"
+                            // 칸 사이 테두리(1px)만큼 더해야 끝 칸까지 덮인다
+                            style={{
+                              width: `calc(${span * 100}% + ${span - 1}px)`,
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden />
                             수정
                           </span>
-                        ) : provisional ? (
+                        )}
+                        {provisional ? (
                           <span
                             className="rounded-sm bg-white/10 px-1 py-px text-[10px] font-bold text-text-secondary"
                             title="팀이 직접 적은 결과 — PUBG 기록이 들어오면 바뀝니다"
@@ -1323,6 +1346,20 @@ function MatchesSlide({
                         <span className="sm:mx-1">/</span>
                         {result.deaths}
                       </td>,
+                      withDamage && (
+                        <td
+                          key={`${view.key}-g`}
+                          className={`${base} text-text-secondary`}
+                          style={style}
+                          {...click}
+                          {...hover}
+                        >
+                          {/* 수기로 딜을 안 적은 판은 0 대신 줄표 */}
+                          {result.damage
+                            ? Math.round(result.damage).toLocaleString()
+                            : "–"}
+                        </td>
+                      ),
                       <td
                         key={`${view.key}-s`}
                         className={`${base} font-extrabold ${result.points < 0 ? "text-accent-danger" : "text-text-primary"}`}
@@ -1342,7 +1379,7 @@ function MatchesSlide({
                 {views.map((view) => (
                   <td
                     key={view.key}
-                    colSpan={4}
+                    colSpan={span}
                     className="border-r border-white/5 text-center align-top text-xs text-text-tertiary"
                     style={tint(view, 9)}
                   >
@@ -1360,7 +1397,7 @@ function MatchesSlide({
                 {views.map((view) => (
                   <td
                     key={view.key}
-                    colSpan={4}
+                    colSpan={span}
                     className="sticky bottom-0 z-10 h-10 whitespace-nowrap px-1.5 text-right sm:px-2.5"
                     style={tint(view, 18)}
                   >
