@@ -32,7 +32,11 @@ import {
   releaseBodyScrollLock,
 } from "@/lib/body-scroll-lock";
 import { GameSwitcher } from "@/components/layout/GameSwitcher";
-import { gamePath, useNavigationGame } from "@/hooks/useCurrentGame";
+import {
+  DEFAULT_GAME_PREFIX,
+  gamePath,
+  useNavigationGame,
+} from "@/hooks/useCurrentGame";
 import { myProfilePath } from "@/lib/profile-routes";
 import { scopedSectionPath } from "@/lib/scoped-section-routes";
 import { streamingPath } from "@/lib/streaming-path";
@@ -119,7 +123,12 @@ export function MobileMenu({ className }: MobileMenuProps) {
   // 게임별 화면은 현재 게임 프리픽스가 붙는다(`/lol/tournaments`).
   // 옛 경로를 쓰면 리다이렉트를 한 번 더 타고 활성 표시도 어긋난다.
   const navItems = [
-    { href: "/", label: "홈", icon: Home },
+    // 로그인한 사람은 랜딩 대신 게임 홈으로
+    {
+      href: isAuthenticated ? DEFAULT_GAME_PREFIX : "/",
+      label: "홈",
+      icon: Home,
+    },
     {
       href: gamePath(currentGame, "/tournaments"),
       label: "게임",
@@ -171,6 +180,9 @@ export function MobileMenu({ className }: MobileMenuProps) {
     const path = href.split("?")[0];
     // 방송은 스트리머 개인 페이지(/streamers/…)에서도 켠다
     if (path === "/streaming" && pathname.startsWith("/streamers")) return true;
+    // 「홈」이 게임 홈(/pubg)을 가리킬 때는 딱 그 주소에서만 켠다 — 안 그러면
+    // /pubg/… 아래 모든 화면에서 홈이 켜진다
+    if (path === DEFAULT_GAME_PREFIX) return pathname === path;
     return (
       pathname === path || (path !== "/" && pathname.startsWith(`${path}/`))
     );

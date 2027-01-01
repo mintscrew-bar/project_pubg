@@ -18,7 +18,11 @@ import { BgmToggle } from "@/components/bgm/BgmToggle";
 import { DesktopLcuStatus } from "./DesktopLcuStatus";
 import { NotificationBell } from "@/components/NotificationBell";
 import { MedalChip } from "@/components/cosmetics/MedalChip";
-import { gamePath, useNavigationGame } from "@/hooks/useCurrentGame";
+import {
+  DEFAULT_GAME_PREFIX,
+  gamePath,
+  useNavigationGame,
+} from "@/hooks/useCurrentGame";
 import { scopedSectionPath } from "@/lib/scoped-section-routes";
 import { streamingPath } from "@/lib/streaming-path";
 import { useIsClient } from "@/hooks/useIsClient";
@@ -125,7 +129,12 @@ export function Header() {
       {/* Left: Logo + Mobile Menu */}
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <MobileMenu />
-        <Link href="/" className="flex items-center" aria-label="DROP.ing 홈">
+        {/* 로그인한 사람은 랜딩 대신 게임 홈으로 */}
+        <Link
+          href={clientIsAuthenticated ? DEFAULT_GAME_PREFIX : "/"}
+          className="flex items-center"
+          aria-label="DROP.ing 홈"
+        >
           <Logo className="h-8 w-auto" textClassName="hidden sm:inline" />
         </Link>
         <GameSwitcher className="hidden sm:flex" />
