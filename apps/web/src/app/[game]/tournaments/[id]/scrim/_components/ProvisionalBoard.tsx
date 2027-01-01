@@ -411,7 +411,8 @@ export function ProvisionalBoard({
         type="button"
         variant="secondary"
         onClick={() => setOpen(true)}
-        className="whitespace-nowrap"
+        // 폰(360px)에서 종료 버튼과 한 줄에 들어가게 좌우 여백만 줄인다
+        className="whitespace-nowrap max-sm:px-3"
       >
         매치 결과 입력
         {writingBy !== undefined ? (
