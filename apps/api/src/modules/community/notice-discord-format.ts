@@ -73,13 +73,54 @@ export function absoluteUrl(url: string, appUrl: string): string {
   return `${appUrl.replace(/\/$/, "")}${url.startsWith("/") ? "" : "/"}${url}`;
 }
 
-/** 사이트 공지 본문 → 디스코드 임베드 본문과 대표 그림 */
+/** 디스코드 글 하나에 붙이는 그림 수 상한 — 같은 주소의 임베드는 그림 4장까지 한 묶음으로 보인다 */
+export const NOTICE_EMBED_IMAGE_MAX = 4;
+
+/**
+ * 편집기(Tiptap)로 저장한 글의 그림 주소를 문서 순서대로 모은다.
+ *
+ * 편집기 글은 본문(content)에 글자만 남고 그림은 JSON 문서(contentJson)에만 있다.
+ * 그래서 마크다운 그림 문법만 찾으면 사이트에서 고친 공지의 그림이 통째로 빠졌다(2027-01-01).
+ */
+export function richTextImageUrls(doc: unknown): string[] {
+  const urls: string[] = [];
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    const { type, attrs, content } = node as {
+      type?: unknown;
+      attrs?: { src?: unknown };
+      content?: unknown;
+    };
+    if (type === "image" && typeof attrs?.src === "string" && attrs.src)
+      urls.push(attrs.src);
+    walk(content);
+  };
+  walk(doc);
+  return urls;
+}
+
+/**
+ * 사이트 공지 본문 → 디스코드 임베드 본문과 그림.
+ *
+ * @param contentJson 편집기로 저장한 글의 JSON 문서 — 그림은 여기서도 찾는다
+ */
 export function noticeToDiscordBody(
   content: string,
   appUrl: string,
   postUrl: string,
-): { description: string; imageUrl: string | null } {
-  const images = Array.from(content.matchAll(IMAGE_MD), (m) => m[1]);
+  contentJson?: unknown,
+): { description: string; imageUrl: string | null; imageUrls: string[] } {
+  // 마크다운 그림과 편집기 그림을 합친다(같은 주소는 한 번만)
+  const images = [
+    ...new Set([
+      ...Array.from(content.matchAll(IMAGE_MD), (m) => m[1]),
+      ...richTextImageUrls(contentJson),
+    ]),
+  ].map((url) => absoluteUrl(url, appUrl));
   let body = content
     .replace(IMAGE_MD, "")
     .replace(/\n{3,}/g, "\n\n")
@@ -87,12 +128,14 @@ export function noticeToDiscordBody(
   if (body.length > NOTICE_EMBED_BODY_MAX) {
     body = `${body.slice(0, NOTICE_EMBED_BODY_MAX).trimEnd()}…`;
   }
+  // 그림이 다 못 들어가거나 글이 잘렸을 때만 전체 글로 보낸다
   const more =
-    images.length > 1 || body.endsWith("…")
+    images.length > NOTICE_EMBED_IMAGE_MAX || body.endsWith("…")
       ? `\n\n[전체 글 보기](${postUrl})`
       : "";
   return {
     description: `${body}${more}`.trim() || `[전체 글 보기](${postUrl})`,
-    imageUrl: images[0] ? absoluteUrl(images[0], appUrl) : null,
+    imageUrl: images[0] ?? null,
+    imageUrls: images.slice(0, NOTICE_EMBED_IMAGE_MAX),
   };
 }

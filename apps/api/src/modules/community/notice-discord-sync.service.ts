@@ -134,7 +134,12 @@ export class NoticeDiscordSyncService implements OnModuleInit {
     }
 
     const postUrl = `${this.appUrl()}/community/${post.id}`;
-    const body = noticeToDiscordBody(post.content, this.appUrl(), postUrl);
+    const body = noticeToDiscordBody(
+      post.content,
+      this.appUrl(),
+      postUrl,
+      post.contentJson,
+    );
     const embed = new EmbedBuilder()
       .setColor(Colors.Orange)
       .setTitle(post.title.slice(0, 256))
@@ -143,6 +148,14 @@ export class NoticeDiscordSyncService implements OnModuleInit {
       .setFooter({ text: `DROP.ing 공지 · ${post.author.username}` })
       .setTimestamp(post.createdAt);
     if (body.imageUrl) embed.setImage(body.imageUrl);
+    // 둘째 그림부터는 같은 주소(url)를 가진 임베드로 붙인다 — 디스코드가 한 글의
+    // 그림 묶음(최대 4장)으로 모아 보여준다
+    const embeds = [
+      embed,
+      ...body.imageUrls
+        .slice(1)
+        .map((url) => new EmbedBuilder().setURL(postUrl).setImage(url)),
+    ];
 
     // 이미 짝이 있으면 그 메시지를 고친다
     if (post.discordChannelId && post.discordMessageId) {
@@ -158,7 +171,7 @@ export class NoticeDiscordSyncService implements OnModuleInit {
         );
         return;
       }
-      await message.edit({ embeds: [embed] });
+      await message.edit({ embeds });
       return;
     }
 
@@ -169,7 +182,7 @@ export class NoticeDiscordSyncService implements OnModuleInit {
       this.logger.warn(`공지 채널 ${channelId} 을 찾지 못함`);
       return;
     }
-    const message = await channel.send({ embeds: [embed] });
+    const message = await channel.send({ embeds });
     await this.prisma.post.update({
       where: { id: post.id },
       data: { discordChannelId: channel.id, discordMessageId: message.id },

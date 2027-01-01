@@ -4,6 +4,7 @@ import {
   appendImages,
   discordTextToNotice,
   noticeToDiscordBody,
+  richTextImageUrls,
   trailingImageBlock,
 } from "./notice-discord-format";
 
@@ -80,14 +81,63 @@ describe("사이트 공지 → 디스코드", () => {
     expect(r.imageUrl).toBe("https://example.test/uploads/a.png");
   });
 
-  it("그림이 여러 장이면 전체 글 링크를 붙인다", () => {
-    const r = noticeToDiscordBody(
+  it("그림 4장까지는 모두 붙이고, 넘으면 전체 글 링크를 붙인다", () => {
+    const two = noticeToDiscordBody(
       "안내\n![a](https://x.test/a.png)\n![b](https://x.test/b.png)",
       app,
       url,
     );
-    expect(r.description).toContain(`[전체 글 보기](${url})`);
-    expect(r.imageUrl).toBe("https://x.test/a.png");
+    expect(two.description).toBe("안내");
+    expect(two.imageUrl).toBe("https://x.test/a.png");
+    expect(two.imageUrls).toEqual([
+      "https://x.test/a.png",
+      "https://x.test/b.png",
+    ]);
+
+    const five = noticeToDiscordBody(
+      [1, 2, 3, 4, 5].map((n) => `![](https://x.test/${n}.png)`).join("\n"),
+      app,
+      url,
+    );
+    expect(five.imageUrls).toHaveLength(4);
+    expect(five.description).toContain(`[전체 글 보기](${url})`);
+  });
+
+  it("편집기로 쓴 글은 JSON 문서에서 그림을 찾는다", () => {
+    // 편집기 글은 본문에 글자만 남는다 — 그림은 contentJson 에만 있다
+    const doc = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "안내" }] },
+        { type: "image", attrs: { src: "/uploads/a.png", alt: "a" } },
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                { type: "image", attrs: { src: "https://x.test/b.png" } },
+              ],
+            },
+          ],
+        },
+        // 주소가 없는 그림은 건너뛴다
+        { type: "image", attrs: { src: "" } },
+      ],
+    };
+    expect(richTextImageUrls(doc)).toEqual([
+      "/uploads/a.png",
+      "https://x.test/b.png",
+    ]);
+    const r = noticeToDiscordBody("안내", app, url, doc);
+    expect(r.description).toBe("안내");
+    expect(r.imageUrls).toEqual([
+      "https://example.test/uploads/a.png",
+      "https://x.test/b.png",
+    ]);
+    // 문서가 없거나 이상해도 터지지 않는다
+    expect(richTextImageUrls(null)).toEqual([]);
+    expect(noticeToDiscordBody("안내", app, url, "x").imageUrls).toEqual([]);
   });
 
   it("긴 글은 잘라서 전체 글 링크를 붙인다 (임베드 상한 4096 안)", () => {
