@@ -158,6 +158,22 @@ describe("킬내기 같이 적는 수기 판", () => {
     ).toEqual(["t1", "t2"]);
   });
 
+  it("스쿼드에서 같이 뛰는 방장은 자기 팀만 — 관전하는 방장만 모든 팀을 만진다", async () => {
+    const { service, db } = make();
+    // 같은 방인데 방장이 1스쿼드 팀원(p1)인 경우
+    const room = await db.room.findUnique();
+    db.room.findUnique.mockResolvedValue({ ...room, hostId: "p1" });
+    expect(Object.keys((await service.getState("p1", "room")).drafts)).toEqual([
+      "t1",
+    ]);
+    await expect(
+      service.patch("p1", "room", { teamId: "t2", placement: 1 }),
+    ).rejects.toThrow("자기 팀");
+    // 자기 팀은 그대로 적을 수 있다
+    const draft = await service.patch("p1", "room", { placement: 1 });
+    expect(draft).toMatchObject({ teamId: "t1", placement: 1 });
+  });
+
   it("치킨을 누르지 않고 올리면 순위 없는 판(0)으로 남고 순위 점수가 없다", async () => {
     const { service, db } = make();
     await service.patch("p1", "room", { playerUserId: "p1", kills: 3 });

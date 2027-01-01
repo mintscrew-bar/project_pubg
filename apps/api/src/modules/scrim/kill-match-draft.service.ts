@@ -84,17 +84,20 @@ export class KillMatchDraftService {
     if (!isHost && !myTeam) {
       throw new ForbiddenException("이 방의 팀원만 입력할 수 있습니다.");
     }
-    return { room, scrim, isHost, myTeam };
+    // 모든 팀을 만질 수 있는 사람 = 스쿼드에 들어가지 않고 관전하는 방장
+    // (2027-01-01 사용자 결정). 스쿼드에서 같이 뛰는 방장은 팀원과 똑같이 자기 팀만.
+    const allTeams = isHost && !myTeam;
+    return { room, scrim, isHost, myTeam, allTeams };
   }
 
-  /** 고칠 팀 — 팀원은 자기 팀만, 방장은 어느 팀이든 */
+  /** 고칠 팀 — 스쿼드에 든 사람은 자기 팀만, 관전하는 방장은 어느 팀이든 */
   private pickTeam(
     ctx: Awaited<ReturnType<KillMatchDraftService["context"]>>,
     teamId?: string,
   ) {
     const id = teamId ?? ctx.myTeam?.id;
     if (!id) throw new BadRequestException("팀을 골라주세요.");
-    if (!ctx.isHost && id !== ctx.myTeam?.id) {
+    if (!ctx.allTeams && id !== ctx.myTeam?.id) {
       throw new ForbiddenException("자기 팀 결과만 입력할 수 있습니다.");
     }
     const team = ctx.room.teams.find((t) => t.id === id);
@@ -170,10 +173,14 @@ export class KillMatchDraftService {
     );
   }
 
-  /** 화면이 처음 받아 가는 상태 — 팀원은 자기 팀, 방장은 모든 팀 */
+  /** 화면이 처음 받아 가는 상태 — 스쿼드에 든 사람은 자기 팀, 관전하는 방장은 모든 팀 */
   async getState(userId: string, roomId: string): Promise<KillMatchDraftState> {
     const ctx = await this.context(userId, roomId);
-    const teams = ctx.isHost ? ctx.room.teams : ctx.myTeam ? [ctx.myTeam] : [];
+    const teams = ctx.allTeams
+      ? ctx.room.teams
+      : ctx.myTeam
+        ? [ctx.myTeam]
+        : [];
     const drafts: Record<string, KillMatchDraft> = {};
     for (const team of teams) {
       drafts[team.id] = await this.readDraft(ctx.scrim.id, team);

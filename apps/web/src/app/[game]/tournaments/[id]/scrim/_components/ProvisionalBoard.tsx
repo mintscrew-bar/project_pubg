@@ -90,9 +90,12 @@ export function ProvisionalBoard({
   const [busy, setBusy] = useState(false);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
+  // 모든 팀을 만질 수 있는 사람 = 스쿼드에 들어가지 않고 관전하는 방장.
+  // 스쿼드에서 같이 뛰는 방장은 팀원과 똑같이 자기 스쿼드만 본다(서버도 같은 기준).
+  const allTeams = isHost && !myTeamId;
   const visible = useCallback(
-    (id: string) => isHost || id === myTeamId,
-    [isHost, myTeamId],
+    (id: string) => allTeams || id === myTeamId,
+    [allTeams, myTeamId],
   );
 
   // 작성 중인 판은 React Query 캐시에 둔다 — 처음 한 번 받아 오고, 그 뒤로는 소켓으로
@@ -175,7 +178,10 @@ export function ProvisionalBoard({
     return () => pending.forEach((timer) => clearTimeout(timer));
   }, []);
 
-  const team = teams.find((t) => t.id === teamId) ?? teams[0];
+  // 스쿼드에 든 사람은 언제나 자기 스쿼드 — 팀 고르기는 관전하는 방장에게만 있다
+  const team = allTeams
+    ? (teams.find((t) => t.id === teamId) ?? teams[0])
+    : teams.find((t) => t.id === myTeamId);
   const draft = (team && drafts[team.id]) || emptyDraft(team?.id ?? "");
   const members = (team?.members ?? [])
     .map((member) => ({
@@ -239,7 +245,7 @@ export function ProvisionalBoard({
         pending.delete(key);
         scrimApi
           .patchProvisionalDraft(roomId, {
-            ...(isHost && team.id !== myTeamId ? { teamId: team.id } : {}),
+            ...(allTeams && team ? { teamId: team.id } : {}),
             ...data,
           })
           .catch((err) => fail(err, "저장하지 못했습니다."));
@@ -304,7 +310,7 @@ export function ProvisionalBoard({
       await flush();
       await scrimApi.submitProvisionalDraft(
         roomId,
-        isHost && team.id !== myTeamId ? team.id : undefined,
+        allTeams ? team.id : undefined,
       );
       addToast(
         editing
@@ -327,7 +333,7 @@ export function ProvisionalBoard({
     try {
       const cleared = await scrimApi.clearProvisionalDraft(
         roomId,
-        isHost && team.id !== myTeamId ? team.id : undefined,
+        allTeams ? team.id : undefined,
       );
       setDrafts((prev) => ({ ...prev, [team.id]: cleared }));
       setOpen(false);
@@ -377,7 +383,7 @@ export function ProvisionalBoard({
       await scrimApi.removeProvisional(roomId, draft.editingRound);
       const cleared = await scrimApi.clearProvisionalDraft(
         roomId,
-        isHost && team.id !== myTeamId ? team.id : undefined,
+        allTeams ? team.id : undefined,
       );
       setDrafts((prev) => ({ ...prev, [team.id]: cleared }));
       setOpen(false);
@@ -425,7 +431,7 @@ export function ProvisionalBoard({
         size="md"
       >
         <div>
-          {isHost && teams.length > 1 ? (
+          {allTeams && teams.length > 1 ? (
             <div className="mb-3 flex flex-wrap gap-1.5">
               {teams.map((option) => (
                 <button
