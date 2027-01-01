@@ -119,6 +119,11 @@ export class UpdateRoomDto {
   @IsOptional()
   @IsBoolean()
   killMatchTop10Exempt?: boolean;
+  /** 킬딜내기 — 켜면 딜 100당 1점을 점수에 더한다. 비우면 꺼짐 */
+  @KeepRaw()
+  @IsOptional()
+  @IsBoolean()
+  killMatchDamagePoints?: boolean;
 
   @KeepRaw()
   @IsOptional()

@@ -58,6 +58,7 @@ interface RoomCreationData {
   killMatchChickenPoints?: number | null;
   killMatchSanhokChickenPoints?: number | null;
   killMatchTop10Exempt?: boolean;
+  killMatchDamagePoints?: boolean;
   gameTitle?: "LOL" | "PUBG";
   /** 배그 방에서만 — 스팀(스배) / 카카오(카배) */
   pubgPlatform?: "STEAM" | "KAKAO";

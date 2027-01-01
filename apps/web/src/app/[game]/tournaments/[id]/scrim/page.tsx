@@ -494,6 +494,7 @@ export default function ScrimPage() {
                 chickenPoints: room?.killMatchChickenPoints,
                 sanhokChickenPoints: room?.killMatchSanhokChickenPoints,
                 top10Exempt: room?.killMatchTop10Exempt,
+                damagePoints: room?.killMatchDamagePoints,
               })
             : null
         }
@@ -1562,6 +1563,8 @@ function pointRuleChips(rule: PubgPointRule): string[] {
     ...(rule.top10SurvivorNoDeathPenalty
       ? ["개인 생존 10명 안 사망은 감점 없음"]
       : []),
+    // 킬딜내기 — 딜 점수가 켜진 방만
+    ...(rule.damagePerPoint ? [`딜 ${rule.damagePerPoint}당 +1`] : []),
   ];
 }
 

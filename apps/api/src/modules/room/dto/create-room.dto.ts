@@ -72,6 +72,11 @@ export class CreateRoomDto {
   @IsOptional()
   @IsBoolean()
   killMatchTop10Exempt?: boolean;
+  /** 킬딜내기 — 켜면 딜 100당 1점을 점수에 더한다. 비우면 꺼짐 */
+  @KeepRaw()
+  @IsOptional()
+  @IsBoolean()
+  killMatchDamagePoints?: boolean;
   /** 방 이름은 플레인 텍스트만 허용 (모든 HTML 태그 제거) */
   @Transform(({ value }) => stripAllHtml(value))
   @IsString()

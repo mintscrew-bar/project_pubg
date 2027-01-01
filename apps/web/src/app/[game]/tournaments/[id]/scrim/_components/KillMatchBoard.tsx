@@ -539,6 +539,10 @@ function CoopStatusSlide({
         scrim.pointRule.top10SurvivorNoDeathPenalty
           ? " · 개인 생존 10명 안 사망은 감점 없음"
           : ""
+      }${
+        scrim.pointRule.damagePerPoint
+          ? ` · 딜 ${scrim.pointRule.damagePerPoint}당 +1`
+          : ""
       }`}
     >
       <div

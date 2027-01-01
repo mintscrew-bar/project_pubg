@@ -86,6 +86,7 @@ interface RoomSettingsModalProps {
     killMatchChickenPoints?: number | null;
     killMatchSanhokChickenPoints?: number | null;
     killMatchTop10Exempt?: boolean;
+    killMatchDamagePoints?: boolean;
     battleRoyaleRounds?: number;
     /** 방이 속한 게임. 팀 인원·정원 선택지가 여기서 갈린다. */
     gameTitle?: GameTitle;

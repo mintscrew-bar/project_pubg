@@ -81,6 +81,8 @@ export interface CreateRoomDto {
   killMatchChickenPoints?: number | null;
   killMatchSanhokChickenPoints?: number | null;
   killMatchTop10Exempt?: boolean;
+  /** 킬딜내기 — 딜 100당 1점을 점수에 더한다 */
+  killMatchDamagePoints?: boolean;
   battleRoyaleRounds?: number;
   name: string;
   password?: string;
@@ -1262,6 +1264,7 @@ export class RoomService {
             killMatchSanhokChickenPoints:
               dto.killMatchSanhokChickenPoints ?? null,
             killMatchTop10Exempt: dto.killMatchTop10Exempt ?? true,
+            killMatchDamagePoints: dto.killMatchDamagePoints ?? false,
             battleRoyaleRounds: dto.battleRoyaleRounds ?? 3,
 
             // Draft settings
@@ -2729,6 +2732,12 @@ export class RoomService {
       if (typeof updates.killMatchTop10Exempt !== "boolean")
         throw new BadRequestException("탑텐 면제 설정이 올바르지 않습니다.");
       data.killMatchTop10Exempt = updates.killMatchTop10Exempt;
+    }
+    // 킬딜내기(딜 100당 1점) 켜기/끄기
+    if (updates.killMatchDamagePoints !== undefined) {
+      if (typeof updates.killMatchDamagePoints !== "boolean")
+        throw new BadRequestException("딜 점수 설정이 올바르지 않습니다.");
+      data.killMatchDamagePoints = updates.killMatchDamagePoints;
     }
     if (updates.killMatchWinRule !== undefined) {
       if (!KILL_MATCH_WIN_RULES.includes(updates.killMatchWinRule))

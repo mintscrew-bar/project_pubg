@@ -24,6 +24,7 @@ import {
   findCoopTargetReach,
   killMatchIsCoop,
   needsDetailedPoints,
+  damagePointsOf,
   killMatchUsesTarget,
   KILL_MATCH_TARGET_ONLY_CAP_MINUTES,
   type PubgPointRule,
@@ -68,7 +69,7 @@ export interface ScrimPlayerTotal {
   damage: number;
   deaths: number;
   /**
-   * 개인 점수 — 킬 점수 + 사망 점수.
+   * 개인 점수 — 킬 점수 + 사망 점수(+ 킬딜내기면 딜 점수).
    * 순위 점수(치킨 보너스)는 팀이 받는 것이라 개인에게 나누지 않는다.
    */
   points: number;
@@ -99,13 +100,19 @@ export function buildTeamPlayers(
   const userById = new Map(users.map((user) => [user.id, user]));
   const byTeam = new Map<
     string,
-    Map<string, ScrimPlayerTotal & { deathPenalty: number }>
+    Map<
+      string,
+      ScrimPlayerTotal & { deathPenalty: number; damagePoints: number }
+    >
   >();
   for (const result of results) {
     if (!result.teamId) continue;
     const team =
       byTeam.get(result.teamId) ??
-      new Map<string, ScrimPlayerTotal & { deathPenalty: number }>();
+      new Map<
+        string,
+        ScrimPlayerTotal & { deathPenalty: number; damagePoints: number }
+      >();
     byTeam.set(result.teamId, team);
     const user = result.userId ? userById.get(result.userId) : undefined;
     const total = team.get(result.playerId) ?? {
@@ -122,12 +129,15 @@ export function buildTeamPlayers(
       deaths: 0,
       points: 0,
       deathPenalty: 0,
+      damagePoints: 0,
     };
     total.rounds += 1;
     total.kills += result.kills;
     total.assists += result.assists;
     total.knocks += result.knocks;
     total.damage += result.damage;
+    // 킬딜내기 — 판마다 나머지를 버린 딜 점수를 쌓는다(누적 딜을 나누면 팀 점수와 어긋난다)
+    total.damagePoints += damagePointsOf(result.damage, rule);
     if (result.died) total.deaths += 1;
     // 감점은 사람별 값(벽킬내기 −3/−2/−1)이 있으면 그걸로, 탑텐 면제 사망은 0
     if (result.died && !result.deathExempt)
@@ -140,10 +150,10 @@ export function buildTeamPlayers(
   return [...byTeam.entries()].map(([teamId, players]) => ({
     teamId,
     players: [...players.values()]
-      .map(({ deathPenalty, ...player }) => ({
+      .map(({ deathPenalty, damagePoints, ...player }) => ({
         ...player,
         damage: Math.round(player.damage),
-        points: player.kills * rule.killPoints + deathPenalty,
+        points: player.kills * rule.killPoints + deathPenalty + damagePoints,
       }))
       .sort(
         (a, b) =>
@@ -243,6 +253,7 @@ export class ScrimService {
               chickenPoints: room.killMatchChickenPoints,
               sanhokChickenPoints: room.killMatchSanhokChickenPoints,
               top10Exempt: room.killMatchTop10Exempt,
+              damagePoints: room.killMatchDamagePoints,
             }),
             ...(coop && dto.pointRule?.deathPointsByUser
               ? { deathPointsByUser: dto.pointRule.deathPointsByUser }

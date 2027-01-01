@@ -823,6 +823,7 @@ export function KillMatchBoardScene({
     isCoop && rule?.top10SurvivorNoDeathPenalty
       ? "생존 10명 안 사망은 감점 없음"
       : null,
+    rule?.damagePerPoint ? `딜 ${rule.damagePerPoint}당 +1` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -1627,6 +1628,9 @@ export function PubgLobbyScene({
       : null,
     km.scrim?.pointRule ? `K +${km.scrim.pointRule.killPoints}` : null,
     deathRuleText(km.scrim?.pointRule),
+    km.scrim?.pointRule?.damagePerPoint
+      ? `딜 ${km.scrim.pointRule.damagePerPoint}당 +1`
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");

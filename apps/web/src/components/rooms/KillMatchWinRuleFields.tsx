@@ -17,6 +17,7 @@ import {
   KILL_MATCH_WIN_RULE_LABELS,
   KILL_MATCH_SCORE_MAX,
   killMatchScoreDefaults,
+  KILL_MATCH_DAMAGE_PER_POINT,
   killMatchUsesTarget,
   type KillMatchWinRule,
 } from "@nexus/types";
@@ -43,6 +44,8 @@ export type KillMatchScoreInputs = {
   sanhok: string;
   /** 벽킬내기 탑텐 면제 — 개인 생존 10명 안에서 죽으면 사망 감점 없음 */
   top10Exempt: boolean;
+  /** 킬딜내기 — 딜 100당 1점(선수별·판별 버림)을 점수에 더한다 */
+  damagePoints: boolean;
 };
 
 /** 승부 방식 기본 점수를 칸에 넣을 글자로 */
@@ -55,6 +58,7 @@ export function killMatchDefaultScoreInputs(
     chicken: String(d.chickenPoints),
     sanhok: String(d.sanhokChickenPoints),
     top10Exempt: true,
+    damagePoints: false,
   };
 }
 
@@ -95,6 +99,7 @@ export function killMatchScoreInputsOf(room: {
   killMatchChickenPoints?: number | null;
   killMatchSanhokChickenPoints?: number | null;
   killMatchTop10Exempt?: boolean;
+  killMatchDamagePoints?: boolean;
 }): KillMatchScoreInputs {
   const d = killMatchDefaultScoreInputs(
     room.killMatchWinRule ?? "TARGET_OR_TIME",
@@ -106,6 +111,7 @@ export function killMatchScoreInputsOf(room: {
     chicken: text(room.killMatchChickenPoints, d.chicken),
     sanhok: text(room.killMatchSanhokChickenPoints, d.sanhok),
     top10Exempt: room.killMatchTop10Exempt ?? true,
+    damagePoints: room.killMatchDamagePoints ?? false,
   };
 }
 
@@ -131,6 +137,7 @@ export function killMatchScorePayload(scores: KillMatchScoreInputs) {
     killMatchChickenPoints: Number(scores.chicken),
     killMatchSanhokChickenPoints: Number(scores.sanhok),
     killMatchTop10Exempt: scores.top10Exempt,
+    killMatchDamagePoints: scores.damagePoints,
   };
 }
 
@@ -241,6 +248,43 @@ export function KillMatchWinRuleFields({
             점수는 0~{KILL_MATCH_SCORE_MAX} 사이의 정수로 입력해주세요.
           </p>
         )}
+      </div>
+      {/* 킬딜내기 — 킬내기·벽킬내기 모두에서 켤 수 있다. 환산은 100딜당 1점 고정 */}
+      <div>
+        <span className="mb-2 block text-sm font-semibold text-text-primary">
+          킬딜내기
+        </span>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { value: true, label: "켜기" },
+            { value: false, label: "끄기" },
+          ].map((option) => {
+            const selected = scores.damagePoints === option.value;
+            return (
+              <button
+                key={option.label}
+                type="button"
+                onClick={() =>
+                  onScoresChange({ ...scores, damagePoints: option.value })
+                }
+                aria-pressed={selected}
+                className={cn(
+                  "rounded-lg border-2 px-3 py-2.5 text-center text-sm font-semibold text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
+                  selected
+                    ? "border-accent-primary bg-accent-primary/10"
+                    : "border-bg-tertiary bg-bg-tertiary/50 hover:border-bg-elevated",
+                )}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
+          {scores.damagePoints
+            ? `딜 ${KILL_MATCH_DAMAGE_PER_POINT}당 1점을 더합니다. 사람마다 판마다 셈하고 나머지는 버립니다(312딜 → 3점). 수기로 적은 판은 PUBG 기록이 들어온 뒤에 딜 점수가 붙습니다.`
+            : "딜은 점수에 들어가지 않습니다."}
+        </p>
       </div>
       {/* 탑텐 면제 — 벽킬내기에만 있는 규칙이라 그 모드에서만 고른다 */}
       {rule === "COOP" && (

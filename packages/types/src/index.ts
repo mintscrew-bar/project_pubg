@@ -324,6 +324,8 @@ export {
   TOP10_SURVIVOR_COUNT,
   calculateDetailedMatchPoints,
   needsDetailedPoints,
+  damagePointsOf,
+  KILL_MATCH_DAMAGE_PER_POINT,
   killMatchIsCoop,
   findCoopTargetReach,
   killMatchScoreDefaults,

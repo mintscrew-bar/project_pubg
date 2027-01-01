@@ -42,6 +42,22 @@ export interface PubgPointRule {
    * 사람(본인 포함)이 10명 이하였으면 감점하지 않는다.
    */
   top10SurvivorNoDeathPenalty?: boolean;
+  /**
+   * 킬딜내기 — 딜 몇 당 1점인지(100이면 100딜당 1점). 없으면 딜은 점수에 안 들어간다.
+   * 선수마다·판마다 따로 나눠 나머지를 버린 뒤 더한다(312딜 → 3점).
+   * 팀 딜 합계를 나누지 않는다 — 결과 화면에서 백의 자리만 보고 검산할 수 있게.
+   */
+  damagePerPoint?: number;
+}
+
+/** 킬딜내기 환산 — 100딜당 1점 고정 (2027-01-01 사용자 결정) */
+export const KILL_MATCH_DAMAGE_PER_POINT = 100;
+
+/** 한 선수가 한 판에서 딜로 얻는 점수 — 나머지는 버린다. 딜 점수가 꺼진 규칙이면 0 */
+export function damagePointsOf(damage: number, rule: PubgPointRule): number {
+  const per = rule.damagePerPoint;
+  if (!per || per <= 0 || !Number.isFinite(damage) || damage <= 0) return 0;
+  return Math.floor(damage / per);
 }
 
 /**
@@ -107,7 +123,13 @@ export function calculateDetailedMatchPoints(input: {
   placement: number;
   kills: number;
   mapName: string;
-  players: { userId?: string | null; died: boolean; survivedSec: number }[];
+  players: {
+    userId?: string | null;
+    died: boolean;
+    survivedSec: number;
+    /** 이 판 딜량 — 킬딜내기 점수에 쓴다. 없으면 0 */
+    damage?: number;
+  }[];
   everyoneSurvivedSec: number[];
   rule: PubgPointRule;
 }): { points: number; penalizedDeaths: number } {
@@ -121,7 +143,10 @@ export function calculateDetailedMatchPoints(input: {
         : 0;
   let deathPoints = 0;
   let penalizedDeaths = 0;
+  // 킬딜내기 — 선수별로 나머지를 버린 딜 점수를 더한다
+  let damagePoints = 0;
   for (const player of input.players) {
+    damagePoints += damagePointsOf(player.damage ?? 0, rule);
     if (!player.died) continue;
     if (rule.top10SurvivorNoDeathPenalty) {
       // 죽은 순간(생존 시간 = t) 살아 있던 사람 = 생존 시간이 t 이상인 사람(본인 포함)
@@ -137,7 +162,8 @@ export function calculateDetailedMatchPoints(input: {
       0;
   }
   return {
-    points: chicken + input.kills * rule.killPoints + deathPoints,
+    points:
+      chicken + input.kills * rule.killPoints + deathPoints + damagePoints,
     penalizedDeaths,
   };
 }
@@ -215,7 +241,9 @@ export function needsDetailedPoints(rule: PubgPointRule): boolean {
   return (
     !!rule.top10SurvivorNoDeathPenalty ||
     !!rule.chickenPointsByMap ||
-    !!rule.deathPointsByUser
+    !!rule.deathPointsByUser ||
+    // 딜 점수는 선수별 딜량이 있어야 셈할 수 있다
+    !!rule.damagePerPoint
   );
 }
 
@@ -294,6 +322,8 @@ export interface KillMatchScoreSettings {
   sanhokChickenPoints?: number | null;
   /** 벽킬내기 탑텐 면제 — false 일 때만 끈다(비어 있으면 켜짐) */
   top10Exempt?: boolean | null;
+  /** 킬딜내기 — true 일 때만 딜 100당 1점을 더한다 */
+  damagePoints?: boolean | null;
 }
 
 /** 킬내기 점수 기본값 — 겨루기는 치킨 +8(사녹 +5), 벽킬내기는 +12(사녹 +10) */
@@ -333,6 +363,8 @@ export function killMatchPointRule(
     rule.chickenPointsByMap = { [PUBG_SANHOK_MAP]: sanhok };
   // 탑텐 면제는 벽킬내기 기본 규칙에 들어 있다. 방장이 껐을 때만 뺀다.
   if (settings.top10Exempt === false) delete rule.top10SurvivorNoDeathPenalty;
+  // 킬딜내기를 켠 방만 딜 점수를 붙인다
+  if (settings.damagePoints) rule.damagePerPoint = KILL_MATCH_DAMAGE_PER_POINT;
   return rule;
 }
 
@@ -394,6 +426,15 @@ export function isValidPointRule(rule: unknown): rule is PubgPointRule {
   if (
     candidate.top10SurvivorNoDeathPenalty !== undefined &&
     typeof candidate.top10SurvivorNoDeathPenalty !== "boolean"
+  )
+    return false;
+  // 딜 환산 단위 — 1 이상의 수만. 0이면 나눌 수 없다
+  if (
+    candidate.damagePerPoint !== undefined &&
+    (typeof candidate.damagePerPoint !== "number" ||
+      !Number.isFinite(candidate.damagePerPoint) ||
+      candidate.damagePerPoint < 1 ||
+      candidate.damagePerPoint > 100000)
   )
     return false;
   return true;

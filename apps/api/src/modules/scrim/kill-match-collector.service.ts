@@ -460,6 +460,7 @@ export class KillMatchCollectorService {
                     userId: userIdOf(player.playerId),
                     died: player.died,
                     survivedSec: player.survivedSec,
+                    damage: player.damage,
                   })),
                   everyoneSurvivedSec,
                   rule,
