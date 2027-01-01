@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import {
   PUBG_EVAL_ADJUST_LABELS,
@@ -38,6 +38,9 @@ import type { AddToast } from "../shared";
 /** 기록 한 줄의 칸 — 항목 · 기록 · 막대 · 점수. 폰에서는 막대가 아래 줄로 내려간다 */
 const ITEM_COLS =
   "grid items-center gap-x-3 gap-y-1 grid-cols-[minmax(0,1fr)_auto_1.75rem] sm:grid-cols-[7rem_9.5rem_minmax(0,1fr)_1.75rem]";
+
+/** 폰 캐러셀의 칸 이름 — 화면에 놓인 순서 */
+const SLIDES = ["기록", "등급", "능력치", "운영자 보정"] as const;
 
 const SOURCE_LABELS: Record<PubgEvaluationRow["nexusTierSource"], string> = {
   NONE: "없음",
@@ -317,60 +320,103 @@ export function PubgTierAdjust({
     }
   };
 
+  // 폰 캐러셀 — 지금 보이는 칸
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [slide, setSlide] = useState(0);
+  const handleScroll = () => {
+    const track = trackRef.current;
+    if (!track || track.clientWidth === 0) return;
+    // 칸 사이 간격(12px)까지 한 장의 폭으로 본다
+    setSlide(Math.round(track.scrollLeft / (track.clientWidth + 12)));
+  };
+  const goSlide = (index: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.scrollTo({
+      left: index * (track.clientWidth + 12),
+      behavior: "smooth",
+    });
+  };
+
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-4">
-      {/* 왼쪽 — 기록 */}
-      <div className="space-y-3">
-        {evaluation.score === null ? (
-          <p className="break-keep text-sm text-text-tertiary">
-            평가할 기록이 없습니다. 공식 랭크가 있거나, PUBG 에서 자동으로 받은
-            판이 6판 이상이어야 합니다.
-          </p>
-        ) : (
-          <>
-            {evaluation.newbie && (
-              <p className="break-keep rounded-lg bg-accent-danger/10 px-3 py-2 text-xs text-accent-danger">
-                배린이 판정 — 판당 킬 {PUBG_EVAL_NEWBIE_RULE.killsBelow}{" "}
-                미만이고 판당 딜량 {PUBG_EVAL_NEWBIE_RULE.damageBelow} 미만이라,
-                다른 항목과 상관없이 배린이로 봅니다.
-              </p>
-            )}
-            {/*
+    <div>
+      {/* 폰 — 칸을 옆으로 넘긴다. 위 단추로 바로 가고, 넘기면 단추가 따라온다 */}
+      <div className="mb-2 grid grid-cols-4 gap-1 lg:hidden" role="tablist">
+        {SLIDES.map((label, index) => (
+          <button
+            key={label}
+            type="button"
+            role="tab"
+            aria-selected={slide === index}
+            onClick={() => goSlide(index)}
+            className={`whitespace-nowrap py-2 text-xs font-bold transition-colors ${
+              slide === index
+                ? "bg-accent-primary text-white"
+                : "bg-bg-secondary text-text-secondary"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div
+        ref={trackRef}
+        onScroll={handleScroll}
+        className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto [scrollbar-width:none] lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-4 lg:overflow-visible [&::-webkit-scrollbar]:hidden"
+      >
+        {/* 왼쪽 — 기록 */}
+        <div className="space-y-3 w-full shrink-0 snap-start lg:w-auto">
+          {evaluation.score === null ? (
+            <p className="break-keep text-sm text-text-tertiary">
+              평가할 기록이 없습니다. 공식 랭크가 있거나, PUBG 에서 자동으로
+              받은 판이 6판 이상이어야 합니다.
+            </p>
+          ) : (
+            <>
+              {evaluation.newbie && (
+                <p className="break-keep rounded-lg bg-accent-danger/10 px-3 py-2 text-xs text-accent-danger">
+                  배린이 판정 — 판당 킬 {PUBG_EVAL_NEWBIE_RULE.killsBelow}{" "}
+                  미만이고 판당 딜량 {PUBG_EVAL_NEWBIE_RULE.damageBelow}{" "}
+                  미만이라, 다른 항목과 상관없이 배린이로 봅니다.
+                </p>
+              )}
+              {/*
               묶음마다 세부 항목 — 한 줄에 「항목 · 기록 · 막대 · 점수」.
               전에는 묶음 카드를 두 칸으로 놓고 가는 막대 위에 작은 글자를 얹어서 읽기
               어려웠다. 한 칸으로 쌓고 막대를 굵게, 점수를 막대 끝 같은 자리에 둔다.
             */}
-            <div className="bg-bg-secondary/70 p-3">
-              <div
-                className={`${ITEM_COLS} pb-1 text-[11px] text-text-tertiary`}
-              >
-                <span>항목</span>
-                <span className="text-right">기록</span>
-                <span className="hidden sm:block">점수 (0~100)</span>
-                <span />
-              </div>
-              {PUBG_EVAL_GROUPS.map((group) => (
+              <div className="bg-bg-secondary/70 p-3">
                 <div
-                  key={group}
-                  className="mt-2 border-t border-bg-tertiary/70 pt-2 first:mt-0"
+                  className={`${ITEM_COLS} pb-1 text-[11px] text-text-tertiary`}
                 >
-                  <div className="flex items-baseline justify-between pb-1.5">
-                    <p className="text-sm font-black text-text-primary">
-                      {PUBG_EVAL_GROUP_LABELS[group]}
-                    </p>
-                    <p className="whitespace-nowrap text-base font-black tabular-nums text-accent-primary">
-                      {!!evaluation.adjustments[group] && (
-                        <span className="mr-1.5 text-[11px] font-normal text-accent-info">
-                          기록 {evaluation.autoGroups[group]}{" "}
-                          {signed(evaluation.adjustments[group]!)}
-                        </span>
-                      )}
-                      {evaluation.groups[group] ?? "–"}
-                    </p>
-                  </div>
-                  <div className="space-y-1.5">
-                    {PUBG_EVAL_ITEMS.filter((item) => item.group === group).map(
-                      (item) => {
+                  <span>항목</span>
+                  <span className="text-right">기록</span>
+                  <span className="hidden sm:block">점수 (0~100)</span>
+                  <span />
+                </div>
+                {PUBG_EVAL_GROUPS.map((group) => (
+                  <div
+                    key={group}
+                    className="mt-2 border-t border-bg-tertiary/70 pt-2 first:mt-0"
+                  >
+                    <div className="flex items-baseline justify-between pb-1.5">
+                      <p className="text-sm font-black text-text-primary">
+                        {PUBG_EVAL_GROUP_LABELS[group]}
+                      </p>
+                      <p className="whitespace-nowrap text-base font-black tabular-nums text-accent-primary">
+                        {!!evaluation.adjustments[group] && (
+                          <span className="mr-1.5 text-[11px] font-normal text-accent-info">
+                            기록 {evaluation.autoGroups[group]}{" "}
+                            {signed(evaluation.adjustments[group]!)}
+                          </span>
+                        )}
+                        {evaluation.groups[group] ?? "–"}
+                      </p>
+                    </div>
+                    <div className="space-y-1.5">
+                      {PUBG_EVAL_ITEMS.filter(
+                        (item) => item.group === group,
+                      ).map((item) => {
                         const value = evaluation.items[item.key];
                         return (
                           <div
@@ -397,293 +443,297 @@ export function PubgTierAdjust({
                             </span>
                           </div>
                         );
-                      },
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-bg-secondary/70 px-3 py-2 text-xs">
-              <span className="font-bold text-text-primary">감점</span>
-              {PUBG_EVAL_PENALTIES.map((rule) => {
-                const item = evaluation.penalty.items[rule.key];
-                return (
-                  <span
-                    key={rule.key}
-                    className={`whitespace-nowrap ${
-                      item.count > 0
-                        ? "text-accent-danger"
-                        : "text-text-tertiary"
-                    }`}
-                  >
-                    {rule.label} {item.count}회
-                    {item.points > 0 && ` (−${item.points})`}
-                  </span>
-                );
-              })}
-              <span className="ml-auto whitespace-nowrap font-bold text-text-primary">
-                합계{" "}
-                {evaluation.penalty.total > 0
-                  ? `−${evaluation.penalty.total}`
-                  : "0"}
-              </span>
-            </div>
-          </>
-        )}
-
-        {/* 점수로는 다른 등급인데 변화 제한 때문에 덜 움직이는 경우를 알려 준다 */}
-        {row.scoreTier && row.scoreTier !== row.evaluatedTier && (
-          <p className="break-keep rounded-lg bg-bg-secondary/70 px-3 py-2 text-xs text-text-secondary">
-            점수로는 {pubgTierLabel(row.scoreTier)}이지만, 등급이 확확 바뀌지
-            않게 기준을 {PUBG_TIER_CHANGE_MARGIN}점 넘게 지나야 바뀌고 한 번에
-            한 단계만 움직여서 이번에는 {pubgTierLabel(row.evaluatedTier)}
-            입니다.
-          </p>
-        )}
-
-        {/* 스트리머 평가 — 점수에는 들어가지 않는다. 보정을 넣을 때 참고한다 */}
-        {row.reviewSummary && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-bg-secondary/70 px-3 py-2 text-xs">
-            <span className="whitespace-nowrap font-bold text-text-primary">
-              스트리머 평가 {row.reviewSummary.average.toFixed(1)}
-              <span className="ml-1 font-normal text-text-tertiary">
-                ({row.reviewSummary.count}개 · 점수에 반영 안 됨)
-              </span>
-            </span>
-            {REVIEW_ITEMS.map(([key, label]) => (
-              <span key={key} className="whitespace-nowrap text-text-secondary">
-                {label}{" "}
-                <span className="font-bold text-text-primary">
-                  {row.reviewSummary!.items[key].toFixed(1)}
-                </span>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* 오른쪽 — 조정: 등급 · 보정 · 능력치 */}
-      <div className="space-y-3">
-        {/* 등급 — 평가대로 적용하거나 운영자가 직접 고른다 */}
-        <div className="bg-bg-secondary/70 p-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-sm font-bold text-text-primary">등급</p>
-            <p className="whitespace-nowrap text-xs text-text-tertiary">
-              지금{" "}
-              <span className="font-bold text-text-primary">
-                {pubgTierBandLabel(row.nexusTier, row.nexusBand)}
-              </span>{" "}
-              · {SOURCE_LABELS[row.nexusTierSource]}
-            </p>
-          </div>
-          <div className="mt-2.5 grid grid-cols-5 gap-1">
-            {PUBG_TIERS.map((tier) => {
-              const picked = tierPick === tier;
-              return (
-                <button
-                  key={tier}
-                  type="button"
-                  onClick={() => setTierPick(tier)}
-                  aria-pressed={picked}
-                  className={`relative whitespace-nowrap py-2 text-xs font-bold transition-colors ${
-                    picked
-                      ? "bg-accent-primary text-white"
-                      : "bg-bg-primary text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {pubgTierLabel(tier)}
-                  {/* 기록으로 낸 평가 등급에는 작은 표시를 붙인다 */}
-                  {evaluation.score !== null && row.evaluatedTier === tier && (
-                    <span
-                      className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${picked ? "bg-white" : "bg-accent-info"}`}
-                      aria-label="평가 등급"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {/* 등급 안 상·중·하 — 배린이는 나누지 않는다 */}
-          <div className="mt-1 grid grid-cols-3 gap-1">
-            {PUBG_TIER_BANDS.map((band) => {
-              const picked = !bandless && bandPick === band;
-              return (
-                <button
-                  key={band}
-                  type="button"
-                  onClick={() => setBandPick(band)}
-                  disabled={bandless || !tierPick}
-                  aria-pressed={picked}
-                  className={`py-2 text-xs font-bold transition-colors disabled:opacity-40 ${
-                    picked
-                      ? "bg-accent-primary text-white"
-                      : "bg-bg-primary text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {band}
-                </button>
-              );
-            })}
-          </div>
-          {evaluation.score !== null && (
-            <p className="mt-1.5 flex items-center gap-1 text-[11px] text-text-tertiary">
-              <span className="h-1.5 w-1.5 rounded-full bg-accent-info" />
-              평가 {pubgTierLabel(row.evaluatedTier)} ·{" "}
-              {evaluation.score.toFixed(1)}점
-            </p>
-          )}
-          <input
-            type="text"
-            maxLength={200}
-            value={tierNote}
-            onChange={(event) => setTierNote(event.target.value)}
-            placeholder="사유 (선택)"
-            aria-label="등급 변경 사유"
-            className="mt-2.5 w-full border border-bg-tertiary bg-bg-primary px-3 py-2 text-sm text-text-primary"
-          />
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleApply}
-              disabled={busy !== null || evaluation.score === null}
-            >
-              {busy === "apply"
-                ? "적용 중…"
-                : `등급에 적용 (${pubgTierLabel(row.evaluatedTier)})`}
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSetTier}
-              disabled={busy !== null || !tierChanged}
-            >
-              {busy === "tier"
-                ? "저장 중…"
-                : tierChanged
-                  ? `${pickLabel} 저장`
-                  : "등급 저장"}
-            </Button>
-          </div>
-          <p className="mt-2 break-keep text-[11px] text-text-tertiary">
-            직접 고른 등급과 상·중·하는 「운영자 지정」이 되어 자동 산정이 덮지
-            않습니다.
-          </p>
-        </div>
-
-        {/* 6각형 능력치 — 기록으로 알 수 없는 운영·소통을 운영자가 넣는다 */}
-        <div className="rounded-lg bg-bg-secondary/70 p-3">
-          <p className="text-sm font-bold text-text-primary">능력치</p>
-          <p className="mt-0.5 break-keep text-xs text-text-tertiary">
-            프로필의 6각형 능력치에 나옵니다(0~100). 비워 두면 「평가
-            없음」입니다. 편성 점수와 등급에는 들어가지 않습니다.
-          </p>
-          {/* 프로필에 나가는 것과 같은 그림 + 항목별 숫자 */}
-          {row.abilities && (
-            <div className="mt-2 grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-2">
-              <PubgAbilityHexagon abilities={row.abilities} />
-              <dl className="space-y-1 text-xs">
-                {row.abilities.map((item) => (
-                  <div
-                    key={item.key}
-                    className="flex items-baseline justify-between gap-2"
-                  >
-                    <dt className="whitespace-nowrap text-text-secondary">
-                      {item.label}
-                    </dt>
-                    <dd className="whitespace-nowrap font-bold tabular-nums text-text-primary">
-                      {item.value ?? "–"}
-                    </dd>
+                      })}
+                    </div>
                   </div>
                 ))}
-              </dl>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-bg-secondary/70 px-3 py-2 text-xs">
+                <span className="font-bold text-text-primary">감점</span>
+                {PUBG_EVAL_PENALTIES.map((rule) => {
+                  const item = evaluation.penalty.items[rule.key];
+                  return (
+                    <span
+                      key={rule.key}
+                      className={`whitespace-nowrap ${
+                        item.count > 0
+                          ? "text-accent-danger"
+                          : "text-text-tertiary"
+                      }`}
+                    >
+                      {rule.label} {item.count}회
+                      {item.points > 0 && ` (−${item.points})`}
+                    </span>
+                  );
+                })}
+                <span className="ml-auto whitespace-nowrap font-bold text-text-primary">
+                  합계{" "}
+                  {evaluation.penalty.total > 0
+                    ? `−${evaluation.penalty.total}`
+                    : "0"}
+                </span>
+              </div>
+            </>
+          )}
+
+          {/* 점수로는 다른 등급인데 변화 제한 때문에 덜 움직이는 경우를 알려 준다 */}
+          {row.scoreTier && row.scoreTier !== row.evaluatedTier && (
+            <p className="break-keep rounded-lg bg-bg-secondary/70 px-3 py-2 text-xs text-text-secondary">
+              점수로는 {pubgTierLabel(row.scoreTier)}이지만, 등급이 확확 바뀌지
+              않게 기준을 {PUBG_TIER_CHANGE_MARGIN}점 넘게 지나야 바뀌고 한 번에
+              한 단계만 움직여서 이번에는 {pubgTierLabel(row.evaluatedTier)}
+              입니다.
+            </p>
+          )}
+
+          {/* 스트리머 평가 — 점수에는 들어가지 않는다. 보정을 넣을 때 참고한다 */}
+          {row.reviewSummary && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-bg-secondary/70 px-3 py-2 text-xs">
+              <span className="whitespace-nowrap font-bold text-text-primary">
+                스트리머 평가 {row.reviewSummary.average.toFixed(1)}
+                <span className="ml-1 font-normal text-text-tertiary">
+                  ({row.reviewSummary.count}개 · 점수에 반영 안 됨)
+                </span>
+              </span>
+              {REVIEW_ITEMS.map(([key, label]) => (
+                <span
+                  key={key}
+                  className="whitespace-nowrap text-text-secondary"
+                >
+                  {label}{" "}
+                  <span className="font-bold text-text-primary">
+                    {row.reviewSummary!.items[key].toFixed(1)}
+                  </span>
+                </span>
+              ))}
             </div>
           )}
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            {(
-              [
-                ["운영", ops, setOps],
-                ["소통", comms, setComms],
-              ] as const
-            ).map(([label, value, setValue]) => (
-              <label key={label} className="block w-24">
-                <span className="block whitespace-nowrap text-xs text-text-secondary">
-                  {label}
-                </span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={100}
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  placeholder="-"
-                  className="mt-1 w-full rounded-lg border border-bg-tertiary bg-bg-primary px-3 py-2 text-sm tabular-nums text-text-primary"
-                />
-              </label>
-            ))}
-            <Button
-              variant="secondary"
-              size="sm"
-              className="ml-auto"
-              onClick={handleSaveAbility}
-              disabled={busy !== null}
-            >
-              {busy === "ability" ? "저장 중…" : "능력치 저장"}
-            </Button>
-          </div>
         </div>
 
-        {/* 운영자 보정 — 숫자로 안 보이는 부분을 묶음마다 더하거나 뺀다 */}
-        <div className="rounded-lg bg-bg-secondary/70 p-3">
-          <p className="text-sm font-bold text-text-primary">운영자 보정</p>
-          <p className="mt-0.5 break-keep text-xs text-text-tertiary">
-            묶음 점수에 더하거나 뺍니다(±{PUBG_EVAL_ADJUST_LIMIT}). 태도는 최종
-            점수에 바로 반영됩니다. 자동 재계산이 지우지 않습니다.
-          </p>
-          <div className="mt-3 grid grid-cols-3 gap-2 lg:grid-cols-5">
-            {ADJUST_KEYS.map((key) => (
-              <label key={key} className="block">
-                <span className="block whitespace-nowrap text-xs text-text-secondary">
-                  {PUBG_EVAL_ADJUST_LABELS[key]}
-                </span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={-PUBG_EVAL_ADJUST_LIMIT}
-                  max={PUBG_EVAL_ADJUST_LIMIT}
-                  value={draft[key]}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      [key]: event.target.value,
-                    }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-bg-tertiary bg-bg-primary px-2 py-2 text-sm tabular-nums text-text-primary"
-                />
-              </label>
-            ))}
-          </div>
-          <label className="mt-2 block">
-            <span className="block text-xs text-text-secondary">사유</span>
+        {/* 오른쪽 — 조정: 등급 · 보정 · 능력치 */}
+        <div className="contents lg:block lg:space-y-3">
+          {/* 등급 — 평가대로 적용하거나 운영자가 직접 고른다 */}
+          <div className="bg-bg-secondary/70 p-3 w-full shrink-0 snap-start lg:w-auto">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-sm font-bold text-text-primary">등급</p>
+              <p className="whitespace-nowrap text-xs text-text-tertiary">
+                지금{" "}
+                <span className="font-bold text-text-primary">
+                  {pubgTierBandLabel(row.nexusTier, row.nexusBand)}
+                </span>{" "}
+                · {SOURCE_LABELS[row.nexusTierSource]}
+              </p>
+            </div>
+            <div className="mt-2.5 grid grid-cols-5 gap-1">
+              {PUBG_TIERS.map((tier) => {
+                const picked = tierPick === tier;
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setTierPick(tier)}
+                    aria-pressed={picked}
+                    className={`relative whitespace-nowrap py-2 text-xs font-bold transition-colors ${
+                      picked
+                        ? "bg-accent-primary text-white"
+                        : "bg-bg-primary text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {pubgTierLabel(tier)}
+                    {/* 기록으로 낸 평가 등급에는 작은 표시를 붙인다 */}
+                    {evaluation.score !== null &&
+                      row.evaluatedTier === tier && (
+                        <span
+                          className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full ${picked ? "bg-white" : "bg-accent-info"}`}
+                          aria-label="평가 등급"
+                        />
+                      )}
+                  </button>
+                );
+              })}
+            </div>
+            {/* 등급 안 상·중·하 — 배린이는 나누지 않는다 */}
+            <div className="mt-1 grid grid-cols-3 gap-1">
+              {PUBG_TIER_BANDS.map((band) => {
+                const picked = !bandless && bandPick === band;
+                return (
+                  <button
+                    key={band}
+                    type="button"
+                    onClick={() => setBandPick(band)}
+                    disabled={bandless || !tierPick}
+                    aria-pressed={picked}
+                    className={`py-2 text-xs font-bold transition-colors disabled:opacity-40 ${
+                      picked
+                        ? "bg-accent-primary text-white"
+                        : "bg-bg-primary text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {band}
+                  </button>
+                );
+              })}
+            </div>
+            {evaluation.score !== null && (
+              <p className="mt-1.5 flex items-center gap-1 text-[11px] text-text-tertiary">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent-info" />
+                평가 {pubgTierLabel(row.evaluatedTier)} ·{" "}
+                {evaluation.score.toFixed(1)}점
+              </p>
+            )}
             <input
               type="text"
               maxLength={200}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="예: 오더 담당, 팀킬·이탈 반복"
-              className="mt-1 w-full rounded-lg border border-bg-tertiary bg-bg-primary px-3 py-2 text-sm text-text-primary"
+              value={tierNote}
+              onChange={(event) => setTierNote(event.target.value)}
+              placeholder="사유 (선택)"
+              aria-label="등급 변경 사유"
+              className="mt-2.5 w-full border border-bg-tertiary bg-bg-primary px-3 py-2 text-sm text-text-primary"
             />
-          </label>
-          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleSave}
-              disabled={busy !== null}
-            >
-              {busy === "save" ? "저장 중…" : "보정 저장"}
-            </Button>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleApply}
+                disabled={busy !== null || evaluation.score === null}
+              >
+                {busy === "apply"
+                  ? "적용 중…"
+                  : `등급에 적용 (${pubgTierLabel(row.evaluatedTier)})`}
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSetTier}
+                disabled={busy !== null || !tierChanged}
+              >
+                {busy === "tier"
+                  ? "저장 중…"
+                  : tierChanged
+                    ? `${pickLabel} 저장`
+                    : "등급 저장"}
+              </Button>
+            </div>
+            <p className="mt-2 break-keep text-[11px] text-text-tertiary">
+              직접 고른 등급과 상·중·하는 「운영자 지정」이 되어 자동 산정이
+              덮지 않습니다.
+            </p>
+          </div>
+
+          {/* 6각형 능력치 — 기록으로 알 수 없는 운영·소통을 운영자가 넣는다 */}
+          <div className="bg-bg-secondary/70 p-3 w-full shrink-0 snap-start lg:w-auto">
+            <p className="text-sm font-bold text-text-primary">능력치</p>
+            <p className="mt-0.5 break-keep text-xs text-text-tertiary">
+              프로필의 6각형 능력치에 나옵니다(0~100). 비워 두면 「평가
+              없음」입니다. 편성 점수와 등급에는 들어가지 않습니다.
+            </p>
+            {/* 프로필에 나가는 것과 같은 그림 + 항목별 숫자 */}
+            {row.abilities && (
+              <div className="mt-2 grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-2">
+                <PubgAbilityHexagon abilities={row.abilities} />
+                <dl className="space-y-1 text-xs">
+                  {row.abilities.map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex items-baseline justify-between gap-2"
+                    >
+                      <dt className="whitespace-nowrap text-text-secondary">
+                        {item.label}
+                      </dt>
+                      <dd className="whitespace-nowrap font-bold tabular-nums text-text-primary">
+                        {item.value ?? "–"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              {(
+                [
+                  ["운영", ops, setOps],
+                  ["소통", comms, setComms],
+                ] as const
+              ).map(([label, value, setValue]) => (
+                <label key={label} className="block w-24">
+                  <span className="block whitespace-nowrap text-xs text-text-secondary">
+                    {label}
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    value={value}
+                    onChange={(event) => setValue(event.target.value)}
+                    placeholder="-"
+                    className="mt-1 w-full rounded-lg border border-bg-tertiary bg-bg-primary px-3 py-2 text-sm tabular-nums text-text-primary"
+                  />
+                </label>
+              ))}
+              <Button
+                variant="secondary"
+                size="sm"
+                className="ml-auto"
+                onClick={handleSaveAbility}
+                disabled={busy !== null}
+              >
+                {busy === "ability" ? "저장 중…" : "능력치 저장"}
+              </Button>
+            </div>
+          </div>
+
+          {/* 운영자 보정 — 숫자로 안 보이는 부분을 묶음마다 더하거나 뺀다 */}
+          <div className="bg-bg-secondary/70 p-3 w-full shrink-0 snap-start lg:w-auto">
+            <p className="text-sm font-bold text-text-primary">운영자 보정</p>
+            <p className="mt-0.5 break-keep text-xs text-text-tertiary">
+              묶음 점수에 더하거나 뺍니다(±{PUBG_EVAL_ADJUST_LIMIT}). 태도는
+              최종 점수에 바로 반영됩니다. 자동 재계산이 지우지 않습니다.
+            </p>
+            <div className="mt-3 grid grid-cols-3 gap-2 lg:grid-cols-5">
+              {ADJUST_KEYS.map((key) => (
+                <label key={key} className="block">
+                  <span className="block whitespace-nowrap text-xs text-text-secondary">
+                    {PUBG_EVAL_ADJUST_LABELS[key]}
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={-PUBG_EVAL_ADJUST_LIMIT}
+                    max={PUBG_EVAL_ADJUST_LIMIT}
+                    value={draft[key]}
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        [key]: event.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-bg-tertiary bg-bg-primary px-2 py-2 text-sm tabular-nums text-text-primary"
+                  />
+                </label>
+              ))}
+            </div>
+            <label className="mt-2 block">
+              <span className="block text-xs text-text-secondary">사유</span>
+              <input
+                type="text"
+                maxLength={200}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="예: 오더 담당, 팀킬·이탈 반복"
+                className="mt-1 w-full rounded-lg border border-bg-tertiary bg-bg-primary px-3 py-2 text-sm text-text-primary"
+              />
+            </label>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleSave}
+                disabled={busy !== null}
+              >
+                {busy === "save" ? "저장 중…" : "보정 저장"}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
