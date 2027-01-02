@@ -12,6 +12,8 @@ import { RankingModule } from "../ranking/ranking.module";
 import { MedalModule } from "../medal/medal.module";
 import { PubgRankingService } from "../pubg/pubg-ranking.service";
 
+import { DiscordTierBoardService } from "./discord-tier-board.service";
+
 @Module({
   // 봇 명령(leaderboard·stats·attendance·medal)이 웹과 같은 값을 쓰도록 서비스를 그대로 가져온다
   imports: [AuthModule, RankingModule, MedalModule],
@@ -27,6 +29,7 @@ import { PubgRankingService } from "../pubg/pubg-ranking.service";
     DiscordEmojiService,
     DiscordScheduleService,
     DiscordAvatarRefreshService,
+    DiscordTierBoardService,
   ],
   exports: [
     DiscordService,

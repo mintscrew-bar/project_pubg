@@ -41,6 +41,8 @@ export const OFFICIAL_STREAMER_MODAL_ID = "nx_official:streamer:modal";
 export const OFFICIAL_STREAMER_URL_INPUT_ID = "nx_official:streamer:url";
 /** 공식 서버의 스트리머 역할 이름 — officialRoles 의 이름과 같아야 한다 */
 export const OFFICIAL_STREAMER_ROLE_NAME = "스트리머";
+/** 봇이 사이트 티어표를 옮겨 적는 채널 이름 (discord-tier-board.service.ts) */
+export const OFFICIAL_TIER_CHANNEL_NAME = "티어표";
 /** 규칙 글·입장 인사가 올라가는 채널 이름 */
 export const OFFICIAL_RULES_CHANNEL_NAME = "규칙";
 
@@ -121,6 +123,13 @@ export const OFFICIAL_CATEGORIES: OfficialCategorySpec[] = [
         kind: "text",
         access: "member-read",
         topic: "사이트에 바뀐 점을 알려요.",
+      },
+      {
+        name: OFFICIAL_TIER_CHANNEL_NAME,
+        kind: "text",
+        access: "member-read",
+        topic:
+          "사이트 티어표를 그대로 보여 줘요. 등급이 바뀌면 봇이 글을 고쳐요.",
       },
     ],
   },
