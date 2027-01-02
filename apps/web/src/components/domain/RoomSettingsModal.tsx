@@ -389,7 +389,7 @@ function RoomSettingsModalInner({
       return;
     }
     if (!targetValid) {
-      setError("목표 점수는 1~300 사이의 정수로 입력해주세요.");
+      setError("목표 점수는 1 이상의 정수로 입력해주세요.");
       return;
     }
     if (!scoresValid) {

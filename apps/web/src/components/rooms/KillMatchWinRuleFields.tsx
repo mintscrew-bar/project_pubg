@@ -282,7 +282,6 @@ export function KillMatchWinRuleFields({
                 inputMode="numeric"
                 className="input w-full text-center tabular-nums"
                 min={KILL_MATCH_TARGET_MIN}
-                max={KILL_MATCH_TARGET_MAX}
                 value={target}
                 aria-invalid={!targetValid}
                 onChange={(event) => onTargetChange(event.target.value)}
@@ -306,8 +305,7 @@ export function KillMatchWinRuleFields({
           </p>
         ) : killMatchUsesTarget(rule) && !targetValid ? (
           <p className="mt-1 text-xs leading-5 text-accent-danger">
-            목표 점수는 {KILL_MATCH_TARGET_MIN}~{KILL_MATCH_TARGET_MAX} 사이의
-            정수로 입력해주세요.
+            목표 점수는 {KILL_MATCH_TARGET_MIN} 이상의 정수로 입력해주세요.
           </p>
         ) : hideNote ? null : (
           <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">

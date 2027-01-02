@@ -477,7 +477,7 @@ export function RoomCreationForm({
 
     // 빈 칸을 그대로 둘 수 있게 했으므로 제출에서도 막는다.
     if (needsTarget && !targetValid) {
-      setErrorMessage("목표 점수는 1~300 사이의 정수로 입력해주세요");
+      setErrorMessage("목표 점수는 1 이상의 정수로 입력해주세요");
       setStep(LAST_STEP);
       return;
     }

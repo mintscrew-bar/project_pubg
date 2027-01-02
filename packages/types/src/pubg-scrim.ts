@@ -629,7 +629,11 @@ export function findCoopTargetReach(
 }
 
 export const KILL_MATCH_TARGET_MIN = 1;
-export const KILL_MATCH_TARGET_MAX = 300;
+/**
+ * 목표 점수에는 규칙상 상한이 없다(사용자 결정 2027-01-02).
+ * 이 값은 DB 정수 칸(int4)에 담을 수 있는 가장 큰 수일 뿐이다 — 넘으면 저장이 깨지므로 그것만 막는다.
+ */
+export const KILL_MATCH_TARGET_MAX = 2_147_483_647;
 /** 「목표 선착만」의 수집 상한 — 시간 제한이 없어도 기록을 끝없이 받지는 않는다 */
 export const KILL_MATCH_TARGET_ONLY_CAP_MINUTES = 360;
 

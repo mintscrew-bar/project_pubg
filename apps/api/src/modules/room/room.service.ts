@@ -2697,7 +2697,8 @@ export class RoomService {
     for (const [field, max] of [
       ["killMatchDurationMinutes", 360],
       ["battleRoyaleRounds", 20],
-      ["killMatchTargetPoints", 300],
+      // 목표 점수는 규칙상 상한이 없다 — DB 정수 칸에 담기는 값까지만
+      ["killMatchTargetPoints", 2_147_483_647],
     ] as const) {
       const value = updates[field];
       if (value !== undefined) {

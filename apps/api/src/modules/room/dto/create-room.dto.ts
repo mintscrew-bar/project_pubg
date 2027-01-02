@@ -47,7 +47,8 @@ export class CreateRoomDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(300)
+  // 규칙상 상한은 없다 — DB 정수 칸에 담기는 값까지만 받는다
+  @Max(2_147_483_647)
   killMatchTargetPoints?: number;
   /** 킬내기 킬 점수 — 비우면 승부 방식 기본값 */
   @IsOptional()
