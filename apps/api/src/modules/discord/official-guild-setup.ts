@@ -13,13 +13,16 @@ import {
   TextChannel,
   VoiceChannel,
 } from "discord.js";
+import { ALERT_ON_ID } from "./guild-setup-panel";
 
 /*
  * 공식 디스코드 서버 한 번에 꾸리기 (`/drop setupserver`).
  *
  * 빈 서버에 봇을 넣고 명령 한 번이면 역할·카테고리·채널·규칙 동의 버튼까지 만든다.
- * 여러 번 돌려도 안전하다 — 이름이 같은 역할·채널이 이미 있으면 건드리지 않고 없는 것만
- * 만든다(있던 채널의 권한·글은 고치지 않는다). 지우는 동작은 없다.
+ * 여러 번 돌려도 안전하다 — 이름이 같은 역할·채널이 이미 있으면 새로 만들지 않는다.
+ * 대신 있던 것의 안쪽(역할 색·묶어 보이기, 채널의 카테고리·설명·정원·권한, 규칙 글)을
+ * 지금 구성표에 맞게 고친다(사용자 결정 2027-01-02). 구성표에 없는 역할의 권한 덮어쓰기와
+ * 운영자가 따로 쓴 글은 그대로 둔다. 지우는 동작은 없다.
  *
  * 들어온 사람은 #공지·#규칙 만 보이고, #규칙 의 「규칙에 동의합니다」 를 누르면 서버 기본
  * 역할이 붙어 나머지 채널이 열린다(사용자 결정 2027-01-01: 인증 없이 규칙 동의만).
@@ -29,6 +32,17 @@ import {
 
 /** #규칙 의 동의 버튼 */
 export const OFFICIAL_RULES_AGREE_ID = "nx_official:agree";
+/** 입장 인사 글의 동의 버튼 — 뒤에 들어온 사람의 디스코드 ID 가 붙는다 */
+export const OFFICIAL_WELCOME_AGREE_PREFIX = "nx_official:agree:w:";
+/** 「스트리머 역할 받기」 버튼 */
+export const OFFICIAL_STREAMER_ROLE_ID = "nx_official:streamer";
+/** 방송 주소를 받는 입력 창 */
+export const OFFICIAL_STREAMER_MODAL_ID = "nx_official:streamer:modal";
+export const OFFICIAL_STREAMER_URL_INPUT_ID = "nx_official:streamer:url";
+/** 공식 서버의 스트리머 역할 이름 — officialRoles 의 이름과 같아야 한다 */
+export const OFFICIAL_STREAMER_ROLE_NAME = "스트리머";
+/** 규칙 글·입장 인사가 올라가는 채널 이름 */
+export const OFFICIAL_RULES_CHANNEL_NAME = "규칙";
 
 /** 운영 알림 종류 — discord-admin-alert.service.ts 의 채널 종류와 같다 */
 export type OfficialAlertKind =
@@ -74,7 +88,12 @@ export function officialRoles(memberRoleName: string): OfficialRoleSpec[] {
   return [
     { key: "admin", name: "운영자", color: "#E8590C", hoist: true },
     { key: "subAdmin", name: "부운영자", color: "#F59F00", hoist: true },
-    { key: "streamer", name: "스트리머", color: "#9775FA", hoist: true },
+    {
+      key: "streamer",
+      name: OFFICIAL_STREAMER_ROLE_NAME,
+      color: "#9775FA",
+      hoist: true,
+    },
     { key: "member", name: memberRoleName, color: "#7F8C8D", hoist: false },
   ];
 }
@@ -284,6 +303,40 @@ export function officialOverwrites(
   }
 }
 
+/**
+ * 이미 있는 채널·카테고리의 권한 덮어쓰기를 구성표에 맞춘다. 고친 게 있으면 true.
+ *
+ * 구성표가 다루는 대상(@everyone·기본 역할·운영진·봇)만 비교해서 고치고, 운영자가 따로 넣은
+ * 다른 역할·사람의 덮어쓰기는 그대로 둔다. 이미 같으면 디스코드에 요청하지 않는다.
+ */
+async function syncOverwrites(
+  channel: CategoryChannel | TextChannel | VoiceChannel,
+  wanted: Array<{ id: string; allow: bigint; deny: bigint }>,
+): Promise<boolean> {
+  const current = channel.permissionOverwrites.cache;
+  const same = wanted.every((w) => {
+    const have = current.get(w.id);
+    return (
+      !!have && have.allow.bitfield === w.allow && have.deny.bitfield === w.deny
+    );
+  });
+  if (same) return false;
+  const wantedIds = new Set(wanted.map((w) => w.id));
+  const others = current
+    .filter((o) => !wantedIds.has(o.id))
+    .map((o) => ({
+      id: o.id,
+      type: o.type,
+      allow: o.allow.bitfield,
+      deny: o.deny.bitfield,
+    }));
+  await channel.permissionOverwrites.set(
+    [...others, ...wanted] as OverwriteResolvable[],
+    "DROP.ing 공식 서버 구성 맞추기",
+  );
+  return true;
+}
+
 /** 카테고리에 거는 권한 — 안의 채널 중 가장 많이 막힌 쪽에 맞춘다 */
 function categoryAccess(category: OfficialCategorySpec): OfficialAccess {
   const all = category.channels.map((c) => c.access);
@@ -317,15 +370,68 @@ export function buildOfficialRulesMessage() {
         "규칙을 어기면 경고, 게임 참가 제한, 내보내기 순으로 조치해요.",
         "",
         "아래 버튼을 누르면 나머지 채널이 열려요.",
+        "방송을 하신다면 「스트리머 역할 받기」 로 방송 주소를 알려 주세요.",
       ].join("\n"),
     );
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+  return { embeds: [embed], components: [buildOfficialRoleButtons()] };
+}
+
+/** 「스트리머 역할 받기」 버튼 — 규칙 글과 입장 인사가 같이 쓴다 */
+function streamerRoleButton() {
+  return new ButtonBuilder()
+    .setCustomId(OFFICIAL_STREAMER_ROLE_ID)
+    .setLabel("스트리머 역할 받기")
+    .setStyle(ButtonStyle.Secondary);
+}
+
+/**
+ * #규칙 글 아래 버튼 줄 — 규칙 동의 · 스트리머 역할 · 게임 알림.
+ * 이미 올라간 규칙 글에도 이 줄만 갈아 끼운다(`/drop setupserver` 를 다시 돌리면).
+ */
+export function buildOfficialRoleButtons() {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(OFFICIAL_RULES_AGREE_ID)
       .setLabel("규칙에 동의합니다")
       .setStyle(ButtonStyle.Success),
+    streamerRoleButton(),
+    new ButtonBuilder()
+      .setCustomId(ALERT_ON_ID)
+      .setLabel("게임 알림 받기")
+      .setStyle(ButtonStyle.Secondary),
   );
-  return { embeds: [embed], components: [row] };
+}
+
+/** 입장 인사의 동의 버튼 ID 에서 그 글의 주인(디스코드 ID)을 꺼낸다. 인사 글이 아니면 null */
+export function welcomeOwnerOf(customId: string): string | null {
+  return customId.startsWith(OFFICIAL_WELCOME_AGREE_PREFIX)
+    ? customId.slice(OFFICIAL_WELCOME_AGREE_PREFIX.length) || null
+    : null;
+}
+
+/**
+ * 새로 들어온 사람에게 #규칙 에 올리는 인사 글.
+ * 그 사람을 불러 알림이 가게 하고, 버튼을 바로 붙여 #규칙 글을 찾아 내려갈 필요가 없게 한다.
+ * 동의하면 봇이 이 글을 지운다(채널에 인사 글이 쌓이지 않게).
+ */
+export function buildOfficialWelcomeMessage(memberId: string) {
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${OFFICIAL_WELCOME_AGREE_PREFIX}${memberId}`)
+      .setLabel("규칙에 동의합니다")
+      .setStyle(ButtonStyle.Success),
+    streamerRoleButton(),
+  );
+  return {
+    content: [
+      `<@${memberId}> 님, DROP.ing 서버에 오신 걸 환영해요.`,
+      "위 규칙을 읽고 **「규칙에 동의합니다」** 를 누르면 나머지 채널이 열려요.",
+      "방송을 하신다면 **「스트리머 역할 받기」** 로 방송 주소를 알려 주세요.",
+    ].join("\n"),
+    components: [row],
+    // 이 글로 부를 사람은 들어온 본인 한 명뿐이다
+    allowedMentions: { users: [memberId] },
+  };
 }
 
 export interface OfficialSetupReport {
@@ -333,11 +439,17 @@ export interface OfficialSetupReport {
   blocked: string | null;
   rolesCreated: string[];
   rolesKept: string[];
+  /** 이미 있었고 지금 구성에 맞게 고친 역할 */
+  rolesUpdated: string[];
   channelsCreated: string[];
   channelsKept: string[];
+  /** 이미 있었고 지금 구성에 맞게 고친 채널·카테고리 */
+  channelsUpdated: string[];
   /** 만들다 실패한 항목과 이유 */
   failed: string[];
   rulesPosted: boolean;
+  /** 이미 있던 규칙 글의 글·버튼을 지금 구성으로 고쳤는지 */
+  rulesButtonsUpdated?: boolean;
   announceChannelId: string | null;
   /** 사이트 공지와 이어지는 #공지 */
   noticeChannelId: string | null;
@@ -356,8 +468,10 @@ export async function runOfficialGuildSetup(
     blocked: null,
     rolesCreated: [],
     rolesKept: [],
+    rolesUpdated: [],
     channelsCreated: [],
     channelsKept: [],
+    channelsUpdated: [],
     failed: [],
     rulesPosted: false,
     announceChannelId: null,
@@ -382,7 +496,27 @@ export async function runOfficialGuildSetup(
     const existing = roles.find((r) => r.name === spec.name && !r.managed);
     if (existing) {
       roleByKey.set(spec.key, existing);
-      report.rolesKept.push(spec.name);
+      // 이미 있는 역할은 새로 만들지 않고, 색·묶어 보이기만 구성표에 맞춘다
+      const differs =
+        existing.hexColor.toLowerCase() !== spec.color.toLowerCase() ||
+        existing.hoist !== spec.hoist;
+      if (!differs) {
+        report.rolesKept.push(spec.name);
+        continue;
+      }
+      try {
+        await existing.edit({
+          color: spec.color,
+          hoist: spec.hoist,
+          reason: "DROP.ing 공식 서버 구성 맞추기",
+        });
+        report.rolesUpdated.push(spec.name);
+      } catch (err: any) {
+        report.rolesKept.push(spec.name);
+        report.failed.push(
+          `역할 「${spec.name}」 고치기: ${err?.message ?? "실패"}`,
+        );
+      }
       continue;
     }
     try {
@@ -443,6 +577,19 @@ export async function runOfficialGuildSetup(
         );
         continue;
       }
+    } else {
+      // 이미 있는 카테고리는 권한만 구성표에 맞춘다
+      try {
+        const fixed = await syncOverwrites(
+          category,
+          officialOverwrites(categoryAccess(categorySpec), "category", ids),
+        );
+        if (fixed) report.channelsUpdated.push(`📁 ${categorySpec.name}`);
+      } catch (err: any) {
+        report.failed.push(
+          `카테고리 「${categorySpec.name}」 고치기: ${err?.message ?? "실패"}`,
+        );
+      }
     }
 
     for (const spec of categorySpec.channels) {
@@ -455,7 +602,41 @@ export async function runOfficialGuildSetup(
       let created = false;
 
       if (channel) {
-        report.channelsKept.push(label);
+        // 이미 있는 채널은 새로 만들지 않고 카테고리·설명·정원·권한을 구성표에 맞춘다
+        try {
+          let fixed = false;
+          if (channel.parentId !== category.id) {
+            // 권한은 아래에서 따로 맞추므로 카테고리 권한을 물려받지 않게 옮긴다
+            await channel.setParent(category.id, { lockPermissions: false });
+            fixed = true;
+          }
+          if (
+            spec.kind === "text" &&
+            ((channel as TextChannel).topic ?? "") !== (spec.topic ?? "")
+          ) {
+            await (channel as TextChannel).setTopic(spec.topic ?? null);
+            fixed = true;
+          }
+          if (
+            spec.kind === "voice" &&
+            (channel as VoiceChannel).userLimit !== (spec.userLimit ?? 0)
+          ) {
+            await (channel as VoiceChannel).setUserLimit(spec.userLimit ?? 0);
+            fixed = true;
+          }
+          if (
+            await syncOverwrites(
+              channel,
+              officialOverwrites(spec.access, spec.kind, ids),
+            )
+          ) {
+            fixed = true;
+          }
+          (fixed ? report.channelsUpdated : report.channelsKept).push(label);
+        } catch (err: any) {
+          report.channelsKept.push(label);
+          report.failed.push(`${label} 고치기: ${err?.message ?? "실패"}`);
+        }
       } else {
         try {
           channel = (await guild.channels.create({
@@ -497,6 +678,34 @@ export async function runOfficialGuildSetup(
       if (!rulesIsNew) {
         const recent = await rulesChannel.messages.fetch({ limit: 30 });
         already = recent.some((m) => m.author.id === me.id);
+        // 전에 올린 규칙 글(동의 버튼이 달린 글)은 새로 올리지 않고 글·버튼을 지금 것으로 고친다.
+        // 입장 인사 글은 버튼 ID 가 달라 여기에 걸리지 않고, `/drop rules` 로 따로 쓴 글은
+        // 동의 버튼이 없어 건드리지 않는다.
+        const posted = recent.find(
+          (m) =>
+            m.author.id === me.id &&
+            m.components.some((row) =>
+              ((row as any).components ?? []).some(
+                (c: any) => c.customId === OFFICIAL_RULES_AGREE_ID,
+              ),
+            ),
+        );
+        if (posted) {
+          const count = posted.components.reduce(
+            (sum, row) => sum + ((row as any).components?.length ?? 0),
+            0,
+          );
+          const fresh = buildOfficialRulesMessage();
+          const sameText =
+            posted.embeds[0]?.description === fresh.embeds[0].data.description;
+          if (
+            !sameText ||
+            count !== buildOfficialRoleButtons().components.length
+          ) {
+            await posted.edit(fresh);
+            report.rulesButtonsUpdated = true;
+          }
+        }
       }
       if (!already) {
         await rulesChannel.send(buildOfficialRulesMessage());
@@ -525,11 +734,18 @@ export function formatOfficialSetupReport(
     if (items.length) lines.push(`**${title}** ${items.join(", ")}`);
   };
   list("새로 만든 역할:", report.rolesCreated);
-  list("이미 있던 역할:", report.rolesKept);
+  list("구성에 맞게 고친 역할:", report.rolesUpdated);
+  list("이미 있던 역할(그대로):", report.rolesKept);
   list("새로 만든 채널:", report.channelsCreated);
-  list("이미 있던 채널(건드리지 않음):", report.channelsKept);
+  list("구성에 맞게 고친 채널:", report.channelsUpdated);
+  list("이미 있던 채널(그대로):", report.channelsKept);
   if (report.rulesPosted) {
     lines.push("**규칙:** 기본 규칙 글과 동의 버튼을 #규칙 에 올렸어요.");
+  }
+  if (report.rulesButtonsUpdated) {
+    lines.push(
+      "**규칙:** #규칙 에 있던 규칙 글과 버튼을 지금 구성으로 고쳤어요.",
+    );
   }
   if (extra.announceNote) lines.push(`**게임 모집:** ${extra.announceNote}`);
   if (extra.noticeNote) lines.push(`**공지 연동:** ${extra.noticeNote}`);

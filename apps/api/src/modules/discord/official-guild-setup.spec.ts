@@ -2,11 +2,19 @@ import { PermissionFlagsBits } from "discord.js";
 import {
   ALERT_SECRET_NAME,
   OFFICIAL_CATEGORIES,
+  OFFICIAL_RULES_AGREE_ID,
+  OFFICIAL_STREAMER_ROLE_ID,
+  OFFICIAL_STREAMER_ROLE_NAME,
+  buildOfficialRulesMessage,
+  buildOfficialWelcomeMessage,
+  welcomeOwnerOf,
   formatOfficialSetupReport,
   officialOverwrites,
   officialRoles,
   type OfficialSetupReport,
 } from "./official-guild-setup";
+import { ALERT_ON_ID } from "./guild-setup-panel";
+import { detectStreamerPlatform } from "../streamer/streamer-platform-hosts";
 
 const ids = {
   everyone: "1",
@@ -107,8 +115,10 @@ describe("결과 보고", () => {
     blocked: null,
     rolesCreated: ["운영자"],
     rolesKept: [],
+    rolesUpdated: [],
     channelsCreated: ["#공지"],
     channelsKept: [],
+    channelsUpdated: [],
     failed: [],
     rulesPosted: true,
     announceChannelId: "50",
@@ -134,4 +144,77 @@ describe("결과 보고", () => {
     expect(text).toContain("ADMIN_ALERT_DISCORD_REPORT_CHANNEL_ID=77");
     expect(text.length).toBeLessThanOrEqual(1950);
   });
+
+  it("다시 돌렸을 때 고친 것과 그대로 둔 것을 나눠 알린다", () => {
+    const text = formatOfficialSetupReport(
+      {
+        ...base,
+        rolesCreated: [],
+        rolesUpdated: ["스트리머"],
+        channelsCreated: [],
+        channelsUpdated: ["#규칙"],
+        channelsKept: ["#공지"],
+        rulesPosted: false,
+        rulesButtonsUpdated: true,
+      },
+      { guildId: "g1", announceNote: null },
+    );
+    expect(text).toContain("구성에 맞게 고친 역할");
+    expect(text).toContain("구성에 맞게 고친 채널");
+    expect(text).toContain("이미 있던 채널(그대로)");
+    expect(text).not.toContain("새로 만든 채널");
+  });
+});
+
+describe("역할 받기 버튼", () => {
+  const idsOf = (message: { components: any[] }) =>
+    message.components.flatMap((row) =>
+      row.toJSON().components.map((c: any) => c.custom_id),
+    );
+
+  it("#규칙 글에 규칙 동의·스트리머 역할·게임 알림 버튼이 나란히 있다", () => {
+    expect(idsOf(buildOfficialRulesMessage())).toEqual([
+      OFFICIAL_RULES_AGREE_ID,
+      OFFICIAL_STREAMER_ROLE_ID,
+      ALERT_ON_ID,
+    ]);
+  });
+
+  it("스트리머 역할 이름이 역할 구성표와 같다", () => {
+    expect(
+      officialRoles("인증됨").find((r) => r.key === "streamer")?.name,
+    ).toBe(OFFICIAL_STREAMER_ROLE_NAME);
+  });
+
+  it("입장 인사는 들어온 사람만 부르고, 동의 버튼에 그 사람 ID 를 담는다", () => {
+    const message = buildOfficialWelcomeMessage("123");
+    expect(message.content).toContain("<@123>");
+    expect(message.allowedMentions).toEqual({ users: ["123"] });
+    const [agree, streamer] = idsOf(message);
+    expect(welcomeOwnerOf(agree)).toBe("123");
+    expect(streamer).toBe(OFFICIAL_STREAMER_ROLE_ID);
+  });
+
+  it("#규칙 글의 동의 버튼은 입장 인사로 보지 않는다", () => {
+    expect(welcomeOwnerOf(OFFICIAL_RULES_AGREE_ID)).toBeNull();
+  });
+});
+
+describe("방송 주소로 플랫폼 알아내기", () => {
+  it.each([
+    ["https://chzzk.naver.com/abc123", "CHZZK"],
+    ["chzzk.naver.com/abc123", "CHZZK"],
+    ["https://www.sooplive.co.kr/station/someone", "SOOP"],
+    ["https://ch.sooplive.co.kr/someone", "SOOP"],
+    ["https://www.youtube.com/@someone", "YOUTUBE"],
+  ])("%s → %s", (url, platform) => {
+    expect(detectStreamerPlatform(url)).toBe(platform);
+  });
+
+  it.each(["", "그냥 글자", "https://twitch.tv/someone", "https://naver.com"])(
+    "받지 않는 주소 %p 는 null",
+    (url) => {
+      expect(detectStreamerPlatform(url)).toBeNull();
+    },
+  );
 });

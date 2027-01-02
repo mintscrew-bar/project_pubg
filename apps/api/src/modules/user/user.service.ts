@@ -15,12 +15,11 @@ import { ReputationService } from "../reputation/reputation.service";
 import { UploadService } from "../upload/upload.service";
 import { NO_TEST_BOT_MATCH_WHERE } from "../common/test-bot.util";
 import { resolveWinnerSlot } from "../match/match-roster.util";
+import {
+  STREAMER_PLATFORM_HOSTS,
+  STREAMER_PLATFORM_LABELS,
+} from "../streamer/streamer-platform-hosts";
 
-const STREAMER_PLATFORM_HOSTS: Record<StreamerPlatform, string[]> = {
-  CHZZK: ["chzzk.naver.com"],
-  SOOP: ["sooplive.com", "sooplive.co.kr", "afreecatv.com"],
-  YOUTUBE: ["youtube.com", "youtu.be"],
-};
 const MAX_STREAMER_LINKS = 12;
 
 @Injectable()
@@ -790,13 +789,8 @@ export class UserService {
     );
 
     if (!isAllowed) {
-      const labels: Record<StreamerPlatform, string> = {
-        CHZZK: "치지직",
-        SOOP: "SOOP",
-        YOUTUBE: "유튜브",
-      };
       throw new BadRequestException(
-        `${labels[platform]} 채널 주소를 입력해주세요.`,
+        `${STREAMER_PLATFORM_LABELS[platform]} 채널 주소를 입력해주세요.`,
       );
     }
   }

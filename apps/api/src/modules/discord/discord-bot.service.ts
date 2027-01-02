@@ -5,6 +5,8 @@ import {
   Optional,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { ModuleRef } from "@nestjs/core";
+import type { StreamerPlatform } from "@nexus/database";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import {
   Client,
@@ -81,9 +83,20 @@ import { MedalService } from "../medal/medal.service";
 import { GuildSetupFlow } from "./guild-setup";
 import {
   OFFICIAL_RULES_AGREE_ID,
+  OFFICIAL_RULES_CHANNEL_NAME,
+  OFFICIAL_STREAMER_MODAL_ID,
+  OFFICIAL_STREAMER_ROLE_ID,
+  OFFICIAL_STREAMER_ROLE_NAME,
+  OFFICIAL_STREAMER_URL_INPUT_ID,
+  buildOfficialWelcomeMessage,
   formatOfficialSetupReport,
   runOfficialGuildSetup,
+  welcomeOwnerOf,
 } from "./official-guild-setup";
+import {
+  STREAMER_PLATFORM_LABELS,
+  detectStreamerPlatform,
+} from "../streamer/streamer-platform-hosts";
 import {
   formatAttendanceHeadline,
   formatCommendations,
@@ -216,6 +229,9 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly pubgRankingService?: PubgRankingService,
     @Optional() private readonly attendanceService?: AttendanceService,
     @Optional() private readonly medalService?: MedalService,
+    // 「스트리머 역할 받기」 가 사이트의 방송 채널 등록(UserService)을 부를 때 쓴다.
+    // UserModule 이 DiscordModule 을 가져오므로 생성자로 직접 받으면 순환이 된다.
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {
     this.client = new Client({
       intents: [
@@ -337,6 +353,9 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
 
     this.client.on("interactionCreate", this.handleInteraction.bind(this));
     this.client.on("guildMemberAdd", this.handleGuildMemberAdd.bind(this));
+    this.client.on("guildMemberRemove", (member) => {
+      void this.removeWelcomeMessages(member.guild, member.id);
+    });
 
     // ─── 멀티 길드 라이프사이클 ───
     // 봇이 외부 길드에 추가/제거될 때 DiscordGuildLink 상태를 동기화한다.
@@ -352,6 +371,69 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
   private async handleGuildMemberAdd(member: GuildMember) {
     if (member.user.bot) return;
     console.log(`[DiscordBot] 신규 멤버 입장: ${member.user.tag}`);
+    await this.sendOfficialWelcome(member);
+  }
+
+  /** 공식 서버(운영 알림을 받는 서버)의 ID. 설정이 없으면 null */
+  private officialGuildId(): string | null {
+    return (
+      this.configService.get<string>("ADMIN_ALERT_DISCORD_GUILD_ID") ||
+      this.configService.get<string>("DISCORD_GUILD_ID") ||
+      null
+    );
+  }
+
+  /** 공식 서버의 #규칙 채널. 없으면 null */
+  private async findOfficialRulesChannel(
+    guild: Guild,
+  ): Promise<TextChannel | null> {
+    const channels = await guild.channels.fetch();
+    const found = channels.find(
+      (channel) =>
+        channel?.type === ChannelType.GuildText &&
+        channel.name === OFFICIAL_RULES_CHANNEL_NAME,
+    );
+    return (found as TextChannel | undefined) ?? null;
+  }
+
+  /**
+   * 공식 서버에 새로 들어온 사람을 #규칙 에서 불러 규칙 동의·스트리머 역할 버튼을 바로 준다.
+   * 들어온 직후에는 #공지·#규칙 만 보이므로, 어디서 무엇을 눌러야 하는지 알림으로 알려 준다.
+   * 다른(연동된 외부) 서버에는 보내지 않는다.
+   */
+  private async sendOfficialWelcome(member: GuildMember) {
+    try {
+      if (member.guild.id !== this.officialGuildId()) return;
+      const channel = await this.findOfficialRulesChannel(member.guild);
+      if (!channel) return;
+      await channel.send(buildOfficialWelcomeMessage(member.id));
+    } catch (err: any) {
+      console.warn(`[DiscordBot] 입장 인사 실패: ${err?.message}`);
+    }
+  }
+
+  /**
+   * 그 사람의 입장 인사 글을 #규칙 에서 지운다 — 규칙에 동의했거나 서버를 나갔을 때.
+   * 인사 글은 동의 버튼 ID 에 주인의 디스코드 ID 가 들어 있어 그걸로 찾는다.
+   */
+  private async removeWelcomeMessages(guild: Guild, memberId: string) {
+    try {
+      if (guild.id !== this.officialGuildId()) return;
+      const channel = await this.findOfficialRulesChannel(guild);
+      if (!channel) return;
+      const recent = await channel.messages.fetch({ limit: 50 });
+      for (const message of recent.values()) {
+        if (message.author.id !== this.client.user?.id) continue;
+        const mine = message.components.some((row) =>
+          ((row as any).components ?? []).some(
+            (c: any) => welcomeOwnerOf(c.customId ?? "") === memberId,
+          ),
+        );
+        if (mine) await message.delete().catch(() => undefined);
+      }
+    } catch (err: any) {
+      console.warn(`[DiscordBot] 입장 인사 지우기 실패: ${err?.message}`);
+    }
   }
 
   private async sendAdminLifecycleAlert(message: string) {
@@ -1437,6 +1519,9 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       if (interaction.customId === RULES_MODAL_ID) {
         await this.handleRulesModalSubmit(interaction);
       }
+      if (interaction.customId === OFFICIAL_STREAMER_MODAL_ID) {
+        await this.handleStreamerRoleModalSubmit(interaction);
+      }
       if (interaction.customId === VERIFY_MODAL_ID) {
         await this.handleVerifyModalSubmit(interaction);
       }
@@ -1450,8 +1535,14 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
       if (interaction.customId === VERIFY_BUTTON_ID) {
         await this.handleVerifyButton(interaction);
       }
-      if (interaction.customId === OFFICIAL_RULES_AGREE_ID) {
+      if (
+        interaction.customId === OFFICIAL_RULES_AGREE_ID ||
+        welcomeOwnerOf(interaction.customId)
+      ) {
         await this.handleRulesAgreeButton(interaction);
+      }
+      if (interaction.customId === OFFICIAL_STREAMER_ROLE_ID) {
+        await this.handleStreamerRoleButton(interaction);
       }
       if (interaction.customId === SET_ANNOUNCE_BUTTON_ID) {
         await this.handleSetAnnounceButton(interaction);
@@ -1767,12 +1858,227 @@ export class DiscordBotService implements OnModuleInit, OnModuleDestroy {
           ? "✅ 이미 동의하셨어요. 채널이 모두 열려 있어요."
           : "✅ 동의해 주셔서 고마워요. 이제 나머지 채널이 보여요.",
       );
+      // 입장 인사 글에서 눌렀으면 할 일이 끝난 인사 글을 지운다(본인 글일 때만)
+      if (welcomeOwnerOf(interaction.customId) === interaction.user.id) {
+        await interaction.message.delete().catch(() => undefined);
+      }
     } catch (err: any) {
       console.warn(`[DiscordBot] 규칙 동의 역할 지급 실패: ${err?.message}`);
       await interaction.editReply(
         "❌ 역할을 붙이지 못했어요. 운영자에게 알려 주세요.",
       );
     }
+  }
+
+  // ────────────────────────────────────────────────────────────────
+  // 스트리머 역할 받기 (사용자 결정 2027-01-02)
+  //
+  // 버튼 → 방송 주소 입력 → 그 디스코드 계정으로 로그인한 사이트 계정에 방송 채널로 등록하고
+  // 「스트리머」 역할을 바로 붙인다. 주소만으로는 본인 채널인지 알 수 없으므로 운영진 채널에
+  // 누가 어떤 채널을 등록했는지 올려, 이상하면 운영자가 역할을 뺄 수 있게 한다.
+  // 사이트에 이미 방송 채널을 등록한 사람은 주소를 다시 묻지 않는다.
+  // ────────────────────────────────────────────────────────────────
+
+  /** 이 디스코드 계정으로 로그인한 사이트 계정. 없으면 null */
+  private async findSiteUserByDiscordId(discordId: string) {
+    const provider = await this.prisma.authProvider.findFirst({
+      where: { provider: "DISCORD", providerId: discordId },
+      select: { user: { select: { id: true, username: true } } },
+    });
+    return provider?.user ?? null;
+  }
+
+  private async handleStreamerRoleButton(interaction: ButtonInteraction) {
+    if (!interaction.guild) return;
+    try {
+      const siteUser = await this.findSiteUserByDiscordId(interaction.user.id);
+      if (!siteUser) {
+        const appUrl =
+          this.configService.get("APP_URL") || "https://labs-nexus.com";
+        await interaction.reply({
+          content: [
+            "❌ 이 디스코드 계정으로 가입한 DROP.ing 사이트 계정을 찾지 못했어요.",
+            `사이트에 디스코드로 로그인한 뒤 다시 눌러 주세요 → ${appUrl}`,
+          ].join("\n"),
+          ephemeral: true,
+        });
+        return;
+      }
+
+      // 사이트에 이미 등록한 방송 채널이 있으면 주소를 다시 묻지 않고 역할만 붙인다
+      const profiles = await this.prisma.streamerProfile.findMany({
+        where: { userId: siteUser.id, isActive: true },
+        select: { platform: true, channelUrl: true },
+        orderBy: { createdAt: "asc" },
+      });
+      if (profiles.length > 0) {
+        await interaction.deferReply({ ephemeral: true });
+        await this.grantStreamerRole(interaction, siteUser, profiles, false);
+        return;
+      }
+
+      const input = new TextInputBuilder()
+        .setCustomId(OFFICIAL_STREAMER_URL_INPUT_ID)
+        .setLabel("방송 채널 주소 (치지직·SOOP·유튜브)")
+        .setStyle(TextInputStyle.Short)
+        .setPlaceholder("https://chzzk.naver.com/...")
+        .setRequired(true)
+        .setMaxLength(300);
+      await interaction.showModal(
+        new ModalBuilder()
+          .setCustomId(OFFICIAL_STREAMER_MODAL_ID)
+          .setTitle("스트리머 역할 받기")
+          .addComponents(
+            new ActionRowBuilder<TextInputBuilder>().addComponents(input),
+          ),
+      );
+    } catch (err: any) {
+      console.warn(`[DiscordBot] 스트리머 역할 버튼 실패: ${err?.message}`);
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction
+          .reply({
+            content: "❌ 잠시 뒤 다시 눌러 주세요.",
+            ephemeral: true,
+          })
+          .catch(() => undefined);
+      }
+    }
+  }
+
+  private async handleStreamerRoleModalSubmit(
+    interaction: ModalSubmitInteraction,
+  ) {
+    await interaction.deferReply({ ephemeral: true });
+    if (!interaction.guild) return;
+    try {
+      const siteUser = await this.findSiteUserByDiscordId(interaction.user.id);
+      if (!siteUser) {
+        await interaction.editReply(
+          "❌ 이 디스코드 계정으로 가입한 DROP.ing 사이트 계정을 찾지 못했어요.",
+        );
+        return;
+      }
+
+      const rawUrl = interaction.fields
+        .getTextInputValue(OFFICIAL_STREAMER_URL_INPUT_ID)
+        .trim();
+      const platform = detectStreamerPlatform(rawUrl);
+      if (!platform) {
+        await interaction.editReply(
+          "❌ 치지직·SOOP·유튜브 방송 채널 주소만 받을 수 있어요. 주소를 확인하고 다시 눌러 주세요.",
+        );
+        return;
+      }
+
+      // 사이트의 방송 채널 등록과 같은 길로 저장한다(제재 확인·주소 검사 포함).
+      // UserService 를 파일 머리에서 가져오면 모듈이 서로를 물어 순환이 되므로 쓸 때 가져온다.
+      const { UserService } = await import("../user/user.service");
+      const userService = this.moduleRef?.get(UserService, { strict: false });
+      if (!userService) {
+        await interaction.editReply(
+          "❌ 지금은 등록할 수 없어요. 사이트의 방송 채널 등록을 이용해 주세요.",
+        );
+        return;
+      }
+      let profile: { platform: StreamerPlatform; channelUrl: string };
+      try {
+        profile = await userService.upsertStreamerProfile(siteUser.id, {
+          platform,
+          channelUrl: rawUrl,
+        });
+      } catch (err: any) {
+        // 제재 중·주소 오류 같은 사이트 쪽 거절 사유는 그대로 보여 준다
+        await interaction.editReply(
+          `❌ ${err?.message ?? "방송 채널을 등록하지 못했어요."}`,
+        );
+        return;
+      }
+
+      await this.grantStreamerRole(interaction, siteUser, [profile], true);
+    } catch (err: any) {
+      console.warn(`[DiscordBot] 스트리머 역할 등록 실패: ${err?.message}`);
+      await interaction
+        .editReply("❌ 역할을 붙이지 못했어요. 운영자에게 알려 주세요.")
+        .catch(() => undefined);
+    }
+  }
+
+  /**
+   * 「스트리머」 역할을 붙이고 운영진 채널에 알린다. 호출 전에 deferReply 가 돼 있어야 한다.
+   * @param registeredNow 방금 디스코드에서 주소를 넣어 사이트에 등록했는지
+   */
+  private async grantStreamerRole(
+    interaction: ButtonInteraction | ModalSubmitInteraction,
+    siteUser: { id: string; username: string },
+    profiles: { platform: StreamerPlatform; channelUrl: string }[],
+    registeredNow: boolean,
+  ) {
+    const guild = interaction.guild!;
+    await guild.roles.fetch();
+    const role = guild.roles.cache.find(
+      (r) => r.name === OFFICIAL_STREAMER_ROLE_NAME,
+    );
+    const channelLines = profiles.map(
+      (p) => `${STREAMER_PLATFORM_LABELS[p.platform]} ${p.channelUrl}`,
+    );
+    const savedNote = registeredNow
+      ? `사이트에는 ${channelLines[0]} 로 등록해 뒀어요.`
+      : null;
+
+    if (!role || !role.editable) {
+      await interaction.editReply(
+        [
+          "❌ 봇이 「스트리머」 역할을 붙여 줄 수 없어요. 운영자에게 알려 주세요.",
+          savedNote,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      );
+      return;
+    }
+
+    const member = await guild.members.fetch(interaction.user.id);
+    const already = member.roles.cache.has(role.id);
+    if (!already) {
+      await member.roles.add(role, "DROP.ing 스트리머 역할 받기");
+    }
+    await interaction.editReply(
+      [
+        already
+          ? "✅ 이미 「스트리머」 역할이 있어요."
+          : "✅ 「스트리머」 역할을 붙였어요.",
+        savedNote,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+
+    // 이미 역할이 있고 새로 등록한 것도 없으면 운영진에게 알릴 일이 없다
+    if (already && !registeredNow) return;
+    await this.sendStreamerRoleAlert(
+      [
+        registeredNow
+          ? "**스트리머 역할 지급 · 방송 채널 새로 등록**"
+          : "**스트리머 역할 지급 · 사이트에 등록된 채널**",
+        "본인 채널이 맞는지 확인해 주세요. 아니면 역할을 빼고 사이트에서 채널을 내려 주세요.",
+        `- 디스코드: <@${interaction.user.id}> (${interaction.user.tag})`,
+        `- 사이트 계정: ${siteUser.username}`,
+        ...channelLines.map((line) => `- 방송 채널: ${line}`),
+      ].join("\n"),
+    );
+  }
+
+  /** 스트리머 역할 지급을 운영진 채널(운영-기록)에 남긴다. 채널 설정이 없으면 건너뛴다 */
+  private async sendStreamerRoleAlert(message: string) {
+    const guildId = this.officialGuildId();
+    const channelId =
+      this.configService.get<string>(
+        "ADMIN_ALERT_DISCORD_OPERATION_CHANNEL_ID",
+      ) || this.configService.get<string>("ADMIN_ALERT_DISCORD_CHANNEL_ID");
+    if (!guildId || !channelId) return;
+    await this.sendNotification(guildId, channelId, message).catch((err: any) =>
+      console.warn(`[DiscordBot] 스트리머 역할 알림 실패: ${err?.message}`),
+    );
   }
 
   private async handleSetupVerifyPanelCommand(
