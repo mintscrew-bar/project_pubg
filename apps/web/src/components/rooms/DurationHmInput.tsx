@@ -58,7 +58,7 @@ export function DurationHmInput({
         id={id}
         type="number"
         inputMode="numeric"
-        className="input w-20 text-center tabular-nums"
+        className="input w-16 text-center tabular-nums"
         min={0}
         max={6}
         value={hours}
@@ -72,7 +72,7 @@ export function DurationHmInput({
       <input
         type="number"
         inputMode="numeric"
-        className="input w-20 text-center tabular-nums"
+        className="input w-16 text-center tabular-nums"
         min={0}
         max={59}
         value={mins}

@@ -9,22 +9,14 @@ import { useRoomStore } from "@/stores/room-store";
 import { useRouter } from "next/navigation";
 import {
   Users,
-  Lock,
-  Unlock,
   Gavel,
   ListOrdered,
   Layers,
-  GitBranch,
   AlertTriangle,
-  Server,
   Scale,
   ArrowLeftRight,
   Eye,
-  EyeOff,
-  DoorOpen,
-  Radio,
   Check,
-  FlaskConical,
 } from "lucide-react";
 import Link from "next/link";
 import { adminApi, discordApi, userApi } from "@/lib/api-client";
@@ -52,6 +44,7 @@ import { useGamePrefix } from "@/hooks/useCurrentGame";
 import { killMatchUsesTime, type KillMatchWinRule } from "@nexus/types";
 import {
   KillMatchWinRuleFields,
+  killMatchScoreNote,
   isValidKillMatchTarget,
   isValidKillMatchScores,
   killMatchScorePayload,
@@ -145,38 +138,41 @@ const pickClass = (selected: boolean) =>
 
 const fieldLabel = "mb-2 block text-sm font-semibold text-text-primary";
 
-/** 켜고 끄는 옵션 한 칸 */
+/** 세부 설정의 묶음 상자 — 옅은 바탕과 간격으로만 나눈다(테두리·색 막대 없음) */
+const sectionBox = "bg-bg-tertiary/30 p-3";
+const sectionTitle = "text-sm font-bold text-text-primary";
+/** 묶음 제목 줄 — 제목 옆에 안내 한 줄을 같이 둔다(자리가 모자라면 아래로 내려간다) */
+const sectionHead = "mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5";
+const sectionNote = "break-keep text-xs leading-5 text-text-tertiary";
+const smallLabel = "mb-1 block whitespace-nowrap text-xs text-text-secondary";
+
+/** 켜고 끄는 옵션 한 칸 — 이름·스위치 한 줄, 그 아래 한 줄 설명 */
 function OptionToggle({
   id,
-  icon,
   title,
   description,
   checked,
   onChange,
   children,
+  replaceDescription,
 }: {
   id: string;
-  icon: React.ReactNode;
   title: string;
   description: string;
+  /** 설명 줄 대신 보일 것 — 켰을 때만 필요한 입력 칸 */
+  replaceDescription?: React.ReactNode;
   checked: boolean;
   onChange: (value: boolean) => void;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg bg-bg-tertiary/50 px-4 py-3">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          {icon}
-          <div className="min-w-0">
-            <div
-              id={id}
-              className="whitespace-nowrap font-medium text-text-primary"
-            >
-              {title}
-            </div>
-            <div className="text-xs text-text-secondary">{description}</div>
-          </div>
+    <div className="bg-bg-tertiary/50 px-3 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <div
+          id={id}
+          className="whitespace-nowrap text-sm font-semibold text-text-primary"
+        >
+          {title}
         </div>
         <Switch
           checked={checked}
@@ -184,6 +180,11 @@ function OptionToggle({
           aria-labelledby={id}
         />
       </div>
+      {replaceDescription ?? (
+        <div className="mt-0.5 break-keep text-xs leading-5 text-text-secondary">
+          {description}
+        </div>
+      )}
       {children}
     </div>
   );
@@ -676,7 +677,13 @@ export function RoomCreationForm({
       </ol>
 
       {/* 단계가 바뀌어도 창 높이가 출렁이지 않게 최소 높이를 둔다 */}
-      <div className="mt-5 space-y-6 pb-5 sm:min-h-[472px]">
+      <div
+        className={cn(
+          "mt-5 space-y-6 sm:min-h-[472px]",
+          // 세부 설정은 묶음 상자가 끝까지 차므로 아래 여백을 줄인다
+          step === LAST_STEP ? "pb-2" : "pb-5",
+        )}
+      >
         {step === 0 && (
           <>
             <h3 className="text-lg font-extrabold text-text-primary">
@@ -740,7 +747,15 @@ export function RoomCreationForm({
                   경기 모드는 참가 인원과 같은 카드로 고른다. 모드마다 정원과 결과 처리가
                   통째로 달라지므로 설명을 함께 보여야 한다(드롭다운은 열기 전까지 안 보인다).
                 */}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div
+                  className={cn(
+                    "grid grid-cols-1 gap-2",
+                    // 셋이면 한 줄에 — 두 칸으로 두면 마지막 카드 옆이 비었다
+                    modeCards.length === 3
+                      ? "sm:grid-cols-3"
+                      : "sm:grid-cols-2",
+                  )}
+                >
                   {modeCards.map((mode) => (
                     <button
                       key={mode.key}
@@ -909,9 +924,6 @@ export function RoomCreationForm({
             {selectedPlayerOption?.supportsDE && (
               <OptionToggle
                 id="double-elimination-label"
-                icon={
-                  <GitBranch className="h-5 w-5 shrink-0 text-accent-primary" />
-                }
                 title="더블 일리미네이션"
                 description="진 팀도 패자조에서 한 번 더 싸웁니다 (경기 수가 늘어납니다)"
                 checked={useDoubleElim}
@@ -940,98 +952,105 @@ export function RoomCreationForm({
         )}
 
         {step === 2 && (
-          <>
-            <h3 className="text-lg font-extrabold text-text-primary">
-              세부 설정을 확인해 주세요
-            </h3>
-
-            {/* 경기 규칙(총 경기 수·킬내기 승부 방식·진행시간)은 원래 「기본」에 있었다.
-                킬내기 승부 방식이 붙으면서 「기본」이 한 화면을 넘어 여기로 옮겼다. */}
+          // 묶음 셋(경기 규칙 · 팀 구성 · 방 운영)으로 나누고 설명은 한 줄씩만 둔다.
+          // 칸마다 설명이 붙어 화면 한 장 반 길이였다(2027-01-02 정리).
+          <div className="space-y-2">
             {gameTitle === "PUBG" && pubgGameMode !== "FREE_MATCH" && (
-              <div>
-                <span className={fieldLabel}>경기 규칙</span>
-                <div className="grid gap-6 sm:grid-cols-2">
-                  {pubgGameMode === "BATTLE_ROYALE" && (
-                    <div>
-                      <label
-                        htmlFor="battleRoyaleRounds"
-                        className={fieldLabel}
-                      >
-                        총 경기 수
-                      </label>
-                      <input
-                        id="battleRoyaleRounds"
-                        type="number"
-                        min={1}
-                        max={20}
-                        className="w-full input"
-                        value={battleRoyaleRounds}
-                        onChange={(e) => setBattleRoyaleRounds(e.target.value)}
-                        aria-invalid={!roundsValid}
-                      />
-                      {roundsValid ? (
-                        <p className="mt-1 text-xs leading-5 text-text-tertiary">
-                          {maxParticipants}명 · {maxParticipants / 4}팀이 탈락
-                          없이 {parsedRounds}판 모두 참가합니다. 킬·순위 점수를
-                          합산해 최종 순위를 정합니다.
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-xs leading-5 text-accent-danger">
-                          {battleRoyaleRounds.trim() === ""
-                            ? "총 경기 수를 입력해야 방을 만들 수 있습니다."
-                            : "총 경기 수는 1~20 사이의 정수로 입력해주세요."}
-                        </p>
-                      )}
-                    </div>
-                  )}
+              <section className={sectionBox}>
+                <div className={sectionHead}>
+                  <span className={sectionTitle}>경기 규칙</span>
                   {pubgGameMode === "KILL_MATCH" && (
-                    <div className="sm:col-span-2">
-                      <KillMatchWinRuleFields
-                        rule={killMatchWinRule}
-                        onRuleChange={setKillMatchWinRule}
-                        target={killMatchTargetPoints}
-                        onTargetChange={setKillMatchTargetPoints}
-                        scores={killMatchScores}
-                        onScoresChange={setKillMatchScores}
-                      />
-                    </div>
+                    <span className={sectionNote}>
+                      {killMatchScoreNote(killMatchWinRule)}
+                    </span>
                   )}
-                  {pubgGameMode === "KILL_MATCH" &&
-                    killMatchUsesTime(killMatchWinRule) && (
-                      <div>
-                        <label
-                          htmlFor="killMatchDurationMinutes"
-                          className={fieldLabel}
-                        >
-                          {killMatchWinRule === "COOP" ? "벽킬내기" : "킬내기"}{" "}
-                          진행시간
-                        </label>
-                        <DurationHmInput
-                          id="killMatchDurationMinutes"
-                          minutes={killMatchDurationMinutes}
-                          onChange={setKillMatchDurationMinutes}
-                          invalid={!durationValid}
-                        />
-                        {!durationValid && (
-                          <p className="mt-1 text-xs leading-5 text-accent-danger">
-                            진행시간은 10분~6시간 사이로 입력해주세요.
-                          </p>
-                        )}
-                        <p className="mt-1 text-xs leading-5 text-text-tertiary">
-                          제한시간 안에 시작한 경기는 종료 후에도 자동
-                          집계합니다.
-                        </p>
-                      </div>
-                    )}
                 </div>
-              </div>
+                {pubgGameMode === "BATTLE_ROYALE" && (
+                  <div>
+                    <label htmlFor="battleRoyaleRounds" className={smallLabel}>
+                      총 경기 수
+                    </label>
+                    <input
+                      id="battleRoyaleRounds"
+                      type="number"
+                      min={1}
+                      max={20}
+                      className="input w-28 text-center tabular-nums"
+                      value={battleRoyaleRounds}
+                      onChange={(e) => setBattleRoyaleRounds(e.target.value)}
+                      aria-invalid={!roundsValid}
+                    />
+                    {roundsValid ? (
+                      <p className="mt-1 text-xs leading-5 text-text-tertiary">
+                        {maxParticipants}명 · {maxParticipants / 4}팀이 탈락
+                        없이 {parsedRounds}판 모두 참가합니다. 킬·순위 점수를
+                        합산해 최종 순위를 정합니다.
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-xs leading-5 text-accent-danger">
+                        {battleRoyaleRounds.trim() === ""
+                          ? "총 경기 수를 입력해야 방을 만들 수 있습니다."
+                          : "총 경기 수는 1~20 사이의 정수로 입력해주세요."}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {pubgGameMode === "KILL_MATCH" && (
+                  <KillMatchWinRuleFields
+                    rule={killMatchWinRule}
+                    onRuleChange={setKillMatchWinRule}
+                    target={killMatchTargetPoints}
+                    onTargetChange={setKillMatchTargetPoints}
+                    scores={killMatchScores}
+                    onScoresChange={setKillMatchScores}
+                    hideNote
+                    wide
+                    duration={
+                      killMatchUsesTime(killMatchWinRule) ? (
+                        <div>
+                          <label
+                            htmlFor="killMatchDurationMinutes"
+                            className={smallLabel}
+                          >
+                            진행시간
+                          </label>
+                          <DurationHmInput
+                            id="killMatchDurationMinutes"
+                            minutes={killMatchDurationMinutes}
+                            onChange={setKillMatchDurationMinutes}
+                            invalid={!durationValid}
+                          />
+                        </div>
+                      ) : undefined
+                    }
+                  />
+                )}
+                {pubgGameMode === "KILL_MATCH" &&
+                  killMatchUsesTime(killMatchWinRule) &&
+                  !durationValid && (
+                    <p className="mt-1 text-xs leading-5 text-accent-danger">
+                      진행시간은 10분~6시간 사이로 입력해주세요.
+                    </p>
+                  )}
+              </section>
             )}
 
             {/* 경매 드래프트 상세 설정 */}
             {teamMode === "AUCTION" && (
-              <div>
-                <span className={fieldLabel}>경매 설정</span>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-4">
+              <section className={sectionBox}>
+                <div className={sectionHead}>
+                  <span className={sectionTitle}>경매 설정</span>
+                  <span className={sectionNote}>
+                    {auctionCaptainSelection === "TIER" &&
+                      "팀장은 고도화 점수 상위 순으로 자동 선정합니다."}
+                    {auctionCaptainSelection === "MANUAL" &&
+                      "경매 시작 전 방장이 참가자 중 팀장을 직접 지명합니다."}
+                    {auctionCaptainSelection === "VOLUNTEER" &&
+                      "경매 시작 때 30초 동안 팀장 자원자를 모집하고, 모자라면 점수 순으로 채웁니다."}{" "}
+                    입찰이 들어오면 마감이 10초씩 늘어납니다.
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:grid-cols-4">
                   <div>
                     <label
                       htmlFor="startingPoints"
@@ -1116,31 +1135,31 @@ export function RoomCreationForm({
                     </select>
                   </div>
                 </div>
-                <p className="mt-2 text-xs leading-5 text-text-tertiary">
-                  시작 포인트는 팀장마다 선수 영입에 쓸 전체 예산입니다. 입찰이
-                  들어오면 마감이 10초씩 늘어나고, 지금 시점 기준 최대 30초까지
-                  늘어납니다.{" "}
-                  {auctionCaptainSelection === "TIER" &&
-                    "팀장은 고도화 점수 상위 순으로 자동 선정합니다."}
-                  {auctionCaptainSelection === "MANUAL" &&
-                    "경매 시작 전 방장이 참가자 중 팀장을 직접 지명합니다."}
-                  {auctionCaptainSelection === "VOLUNTEER" &&
-                    "경매 시작 때 30초 동안 팀장 자원자를 모집하고(방장이 일찍 마감 가능), 모자라면 점수 순으로 채웁니다."}
-                </p>
-              </div>
+              </section>
             )}
 
             {/* 스네이크 드래프트 상세 설정 */}
             {teamMode === "SNAKE_DRAFT" && (
-              <div>
-                <span className={fieldLabel}>
-                  {draftStyle === "TIER"
-                    ? "티어 드래프트 설정"
-                    : "스네이크 드래프트 설정"}
-                </span>
+              <section className={sectionBox}>
+                <div className={sectionHead}>
+                  <span className={sectionTitle}>
+                    {draftStyle === "TIER"
+                      ? "티어 드래프트 설정"
+                      : "스네이크 드래프트 설정"}
+                  </span>
+                  <span className={sectionNote}>
+                    {draftStyle === "TIER"
+                      ? "편성 점수순으로 팀 수만큼씩 묶고, 묶음마다 지명 순서가 한 칸씩 밀립니다."
+                      : "픽 제한 시간이 끝나면 그 순서는 서버가 처리합니다."}
+                    {/* 점수로 팀장을 뽑을 때만 해당하는 안내 — 그때만 보인다 */}
+                    {gameTitle === "PUBG" &&
+                      captainSelection === "TIER" &&
+                      " 점수가 없는 계정은 팀장 선정에서 빠집니다."}
+                  </span>
+                </div>
                 <div
                   className={cn(
-                    "grid gap-3",
+                    "grid gap-2",
                     draftStyle === "TIER" ? "grid-cols-1" : "grid-cols-2",
                   )}
                 >
@@ -1193,162 +1212,120 @@ export function RoomCreationForm({
                     </select>
                   </div>
                 </div>
-                <p className="mt-2 text-xs leading-5 text-text-tertiary">
-                  {draftStyle === "TIER"
-                    ? "남은 사람을 편성 점수순으로 팀 수만큼씩 묶습니다. 묶음마다 지명 순서가 한 칸씩 밀리고, 마지막 차례 팀장은 남은 한 명을 자동으로 받습니다. 제한 시간은 없습니다."
-                    : "픽 제한 시간은 팀장이 한 명을 지명할 수 있는 시간입니다. 시간이 끝나면 그 순서는 서버가 처리합니다."}
-                  {gameTitle === "PUBG" &&
-                    " 점수가 없는 계정은 자동 선정 점수에서 제외됩니다."}
-                </p>
-              </div>
+              </section>
             )}
 
-            {/* 방장 참여 방식·Discord 서버는 원래 「기본」에 있었다. 킬내기 승부 방식이
-                붙으면서 「기본」이 한 화면을 넘어 스크롤이 생겨 여기로 옮겼다. */}
-            <div className="grid gap-6 sm:grid-cols-2">
-              {/* 방장 권한과 선수 참가 여부는 별개다. 중계·대회 운영자는 선수 슬롯을 차지하지 않는다. */}
-              <div>
-                <span className={fieldLabel}>방장 참여 방식</span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setHostAsSpectator(false)}
-                    aria-pressed={!hostAsSpectator}
-                    className={cn(pickClass(!hostAsSpectator), "px-3 py-2.5")}
-                  >
-                    <span className="flex items-center gap-1.5 whitespace-nowrap font-bold text-text-primary">
-                      <Users className="h-4 w-4 text-accent-primary" />
-                      선수로 참가
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-5 text-text-secondary">
-                      정원과 팀 편성에 들어갑니다
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHostAsSpectator(true)}
-                    aria-pressed={hostAsSpectator}
-                    className={cn(pickClass(hostAsSpectator), "px-3 py-2.5")}
-                  >
-                    <span className="flex items-center gap-1.5 whitespace-nowrap font-bold text-text-primary">
-                      <Eye className="h-4 w-4 text-accent-primary" />
-                      운영자로 진행
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-5 text-text-secondary">
-                      선수 자리 없이 운영만 합니다
-                    </span>
-                  </button>
-                </div>
-                {hostAsSpectator && (
-                  <p className="mt-2 text-xs text-accent-primary">
-                    게임 계정 없이도 만들 수 있고, 시작·편성·결과 입력 권한은
-                    그대로입니다.
+            {/* 방 운영 — 방장 참여 방식 · Discord 서버 · 입장 옵션 */}
+            <section className={sectionBox}>
+              <div className={sectionHead}>
+                <span className={sectionTitle}>방 운영</span>
+              </div>
+              <div className="grid gap-x-3 gap-y-3 sm:grid-cols-2">
+                {/* 방장 권한과 선수 참가 여부는 별개다. 중계·대회 운영자는 선수 슬롯을 차지하지 않는다. */}
+                <div>
+                  <span className={smallLabel}>방장 참여 방식</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setHostAsSpectator(false)}
+                      aria-pressed={!hostAsSpectator}
+                      className={cn(pickClass(!hostAsSpectator), "px-3 py-2")}
+                    >
+                      <span className="flex items-center justify-center gap-1.5 whitespace-nowrap text-sm font-semibold text-text-primary">
+                        <Users className="h-4 w-4 text-accent-primary" />
+                        선수로 참가
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHostAsSpectator(true)}
+                      aria-pressed={hostAsSpectator}
+                      className={cn(pickClass(hostAsSpectator), "px-3 py-2")}
+                    >
+                      <span className="flex items-center justify-center gap-1.5 whitespace-nowrap text-sm font-semibold text-text-primary">
+                        <Eye className="h-4 w-4 text-accent-primary" />
+                        운영자로 진행
+                      </span>
+                    </button>
+                  </div>
+                  <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
+                    {hostAsSpectator
+                      ? "선수 자리 없이 운영만 합니다. 게임 계정 없이도 만들 수 있습니다."
+                      : "정원과 팀 편성에 들어갑니다."}
                   </p>
-                )}
+                </div>
+
+                <div>
+                  <label htmlFor="discordGuildId" className={smallLabel}>
+                    Discord 서버
+                  </label>
+                  <select
+                    id="discordGuildId"
+                    value={selectedDiscordGuildId}
+                    onChange={(e) => setSelectedDiscordGuildId(e.target.value)}
+                    className="w-full input text-sm"
+                    disabled={isLoadingGuilds}
+                  >
+                    <option value="">선택 안 함 (음성 채널 없음)</option>
+                    {discordGuilds.map((guild) => (
+                      <option key={guild.guildId} value={guild.guildId}>
+                        {guild.guildName || `Discord 서버 (${guild.guildId})`}
+                      </option>
+                    ))}
+                  </select>
+                  {isLoadingGuilds ? (
+                    <p className="mt-1 text-xs leading-5 text-text-tertiary">
+                      연동 서버 목록을 불러오는 중입니다.
+                    </p>
+                  ) : guildLoadError ? (
+                    <p className="mt-1 text-xs leading-5 text-accent-danger">
+                      {guildLoadError}
+                    </p>
+                  ) : (
+                    <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
+                      {selectedDiscordGuildId
+                        ? "방 제목으로 음성 채널이 생기고, 대기실 음성에 들어와야 시작할 수 있습니다."
+                        : "음성 채널을 만들지 않습니다. 서버는 만든 뒤 바꿀 수 없습니다."}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div>
-                <label htmlFor="discordGuildId" className={fieldLabel}>
-                  <Server className="mr-2 inline h-4 w-4" />
-                  Discord 서버
-                </label>
-                <select
-                  id="discordGuildId"
-                  value={selectedDiscordGuildId}
-                  onChange={(e) => setSelectedDiscordGuildId(e.target.value)}
-                  className="w-full input"
-                  disabled={isLoadingGuilds}
-                >
-                  <option value="">선택 안 함 (음성 채널 없음)</option>
-                  {discordGuilds.map((guild) => (
-                    <option key={guild.guildId} value={guild.guildId}>
-                      {guild.guildName || `Discord 서버 (${guild.guildId})`}
-                    </option>
-                  ))}
-                </select>
-                {isLoadingGuilds ? (
-                  <p className="mt-1 text-xs text-text-tertiary">
-                    연동 서버 목록을 불러오는 중입니다.
-                  </p>
-                ) : guildLoadError ? (
-                  <p className="mt-1 text-xs text-accent-danger">
-                    {guildLoadError}
-                  </p>
-                ) : (
-                  <p className="mt-2 text-xs leading-5 text-text-tertiary">
-                    {selectedDiscordGuildId
-                      ? "이 서버에 방 제목으로 대기실·팀 음성 채널이 생깁니다."
-                      : "서버를 고르지 않으면 음성 채널이 만들어지지 않습니다."}
-                    참가자는{" "}
-                    <strong className="text-text-secondary">
-                      대기실 음성에 들어와야 시작
-                    </strong>
-                    할 수 있고, 서버는 만든 뒤 바꿀 수 없습니다.
-                  </p>
-                )}
-              </div>
-            </div>
-            <div>
-              <span className={fieldLabel}>입장과 운영</span>
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {canSoloTest && (
                   <OptionToggle
                     id="solo-test-label"
-                    icon={
-                      <FlaskConical
-                        className={`h-5 w-5 shrink-0 ${soloTest ? "text-accent-gold" : "text-text-secondary"}`}
-                      />
-                    }
                     title="1인 테스트방 (관리자)"
-                    description={`비공개·${playerOptions[0]?.value ?? 8}명으로 만들고 나머지를 봇으로 채웁니다. 내 판만 집계되고 랭킹에는 안 올라갑니다`}
+                    description={`비공개·${playerOptions[0]?.value ?? 8}명, 나머지는 봇. 내 판만 집계되고 랭킹에는 안 올라갑니다`}
                     checked={soloTest}
                     onChange={setSoloTest}
                   />
                 )}
                 <OptionToggle
                   id="private-room-label"
-                  icon={
-                    isPrivate ? (
-                      <Lock className="h-5 w-5 shrink-0 text-accent-gold" />
-                    ) : (
-                      <Unlock className="h-5 w-5 shrink-0 text-text-secondary" />
-                    )
-                  }
                   title="비공개 방"
                   description="비밀번호를 아는 사람만 들어옵니다"
                   checked={isPrivate}
                   onChange={setIsPrivate}
-                >
-                  {isPrivate && (
-                    <div className="mt-3">
-                      <label
-                        htmlFor="password"
-                        className="mb-1 block text-xs text-text-secondary"
-                      >
-                        비밀번호 (4자 이상)
-                      </label>
+                  // 켜면 설명 줄 자리에 비밀번호 칸이 들어간다 — 아래로 늘리면 스크롤이 생겼다
+                  replaceDescription={
+                    isPrivate ? (
                       <input
                         type="password"
                         id="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="비밀번호를 입력하세요"
-                        className="w-full input"
+                        placeholder="비밀번호 (4자 이상)"
+                        aria-label="비밀번호 (4자 이상)"
+                        className="input mt-1 h-8 w-full px-2 py-1 text-sm"
                         required={isPrivate}
                         minLength={4}
                       />
-                    </div>
-                  )}
-                </OptionToggle>
+                    ) : undefined
+                  }
+                />
                 <OptionToggle
                   id="allow-spectators-label"
-                  icon={
-                    allowSpectators ? (
-                      <Eye className="h-5 w-5 shrink-0 text-accent-success" />
-                    ) : (
-                      <EyeOff className="h-5 w-5 shrink-0 text-text-secondary" />
-                    )
-                  }
                   title="관전 허용"
                   description="정원과 별도로 관전자가 들어옵니다"
                   checked={allowSpectators}
@@ -1356,16 +1333,6 @@ export function RoomCreationForm({
                 />
                 <OptionToggle
                   id="close-on-host-leave-label"
-                  icon={
-                    <DoorOpen
-                      className={cn(
-                        "h-5 w-5 shrink-0",
-                        closeOnHostLeave
-                          ? "text-accent-warning"
-                          : "text-text-secondary",
-                      )}
-                    />
-                  }
                   title="방장 퇴장 시 해산"
                   description="대기실에서 방장이 나가면 방이 사라집니다"
                   checked={closeOnHostLeave}
@@ -1375,16 +1342,6 @@ export function RoomCreationForm({
                 {canUseStreamerMode && (
                   <OptionToggle
                     id="streamer-mode-label"
-                    icon={
-                      <Radio
-                        className={cn(
-                          "h-5 w-5 shrink-0",
-                          streamerMode
-                            ? "text-accent-primary"
-                            : "text-text-secondary",
-                        )}
-                      />
-                    }
                     title="스트리머 모드"
                     description="경기 승패는 방장만 입력할 수 있습니다"
                     checked={streamerMode}
@@ -1392,42 +1349,8 @@ export function RoomCreationForm({
                   />
                 )}
               </div>
-            </div>
-
-            {/* 요약 — 만들기 전에 한 번 더 본다 */}
-            <div className="rounded-lg bg-accent-primary/[0.07] px-4 py-3 text-sm leading-6 text-text-secondary">
-              <span className="font-semibold text-text-primary">
-                {name.trim() || "방 제목 없음"}
-              </span>
-              {", "}
-              <span className="font-semibold text-text-primary">
-                {selectedPlayerOption?.label}
-              </span>{" "}
-              {selectedPlayerOption?.description}
-              {", "}
-              <span className="font-semibold text-text-primary">
-                {modeLabel}
-              </span>
-              {selectedPlayerOption?.supportsDE &&
-                (useDoubleElim ? ", 더블 일리미네이션" : ", 싱글 일리미네이션")}
-              {", "}
-              <span
-                className={
-                  isPrivate ? "text-accent-gold" : "text-accent-success"
-                }
-              >
-                {isPrivate ? "비공개" : "공개"}
-              </span>
-              {allowSpectators ? ", 관전 허용" : ", 관전 비허용"}
-              {closeOnHostLeave && ", 방장 퇴장 시 해산"}
-              {canUseStreamerMode && streamerMode && ", 스트리머 모드"}
-              {hostAsSpectator ? ", 운영자 방장" : ", 선수 방장"}
-              {", "}
-              <span className="font-semibold text-text-primary">
-                {selectedDiscordServerLabel}
-              </span>
-            </div>
-          </>
+            </section>
+          </div>
         )}
 
         {/* 에러 메시지 (계정 연동 에러 시 안내 링크 포함) */}
@@ -1495,7 +1418,7 @@ export function RoomCreationForm({
         </button>
         {/* 지금까지 고른 것 — 폰에서는 자리가 없어 뺀다 */}
         <p className="hidden min-w-0 flex-1 truncate text-sm text-text-secondary sm:block">
-          {step === LAST_STEP ? null : nameReady ? (
+          {nameReady ? (
             <>
               <span className="font-semibold text-text-primary">
                 {name.trim()}
@@ -1503,6 +1426,8 @@ export function RoomCreationForm({
               {", "}
               {selectedPlayerOption?.label} {selectedPlayerOption?.description}
               {step > 0 && `, ${modeLabel}`}
+              {step === LAST_STEP &&
+                `, ${isPrivate ? "비공개" : "공개"}, ${selectedDiscordServerLabel}`}
             </>
           ) : (
             "방 제목을 적으면 다음으로 넘어갈 수 있습니다"

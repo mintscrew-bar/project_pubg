@@ -1,7 +1,7 @@
 "use client";
 
 // 개발용 프리뷰 — 방 만들기 창과 로비 "방 설정" 창 비교
-// 접속: http://localhost:3010/dev/room-settings?view=create|settings
+// 접속: http://localhost:3010/dev/room-settings?view=create|settings|settings-kill|settings-coop
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -27,6 +27,35 @@ function Preview() {
       >
         <RoomCreationForm gameTitle="PUBG" onCancel={() => {}} />
       </Modal>
+    );
+  }
+  if (view === "settings-kill" || view === "settings-coop") {
+    // 배그 킬내기·벽킬내기 방 — 점수·목표 점수·진행시간 줄을 본다
+    return (
+      <RoomSettingsModal
+        isOpen
+        onClose={() => {}}
+        room={{
+          id: "preview",
+          name: "금요일 밤 게임",
+          maxParticipants: 8,
+          isPrivate: false,
+          teamMode: "AUCTION",
+          allowSpectators: true,
+          closeOnHostLeave: false,
+          startingPoints: 1000,
+          minBidIncrement: 50,
+          bidTimeLimit: 30,
+          pickTimeLimit: 60,
+          bracketFormat: "SINGLE_ELIMINATION",
+          seriesPreset: null,
+          gameTitle: "PUBG",
+          pubgGameMode: "KILL_MATCH",
+          killMatchWinRule:
+            view === "settings-coop" ? "COOP" : "TARGET_OR_TIME",
+          killMatchDurationMinutes: 90,
+        }}
+      />
     );
   }
   return (

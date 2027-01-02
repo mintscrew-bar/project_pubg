@@ -21,6 +21,8 @@ import {
   killMatchUsesTarget,
   type KillMatchWinRule,
 } from "@nexus/types";
+import type { ReactNode } from "react";
+import { Switch } from "@/components/ui/Switch";
 import { cn } from "@/lib/utils";
 
 /** 목표 점수 입력이 저장 가능한 값인지 */
@@ -141,6 +143,13 @@ export function killMatchScorePayload(scores: KillMatchScoreInputs) {
   };
 }
 
+/** 점수 칸 안내 한 줄 — 치킨 칸이 어느 맵인지, 사망 감점이 얼마인지 */
+export function killMatchScoreNote(rule: KillMatchWinRule): string {
+  return `치킨은 사녹 말고 나머지 맵 점수입니다. 사망은 ${
+    rule === "COOP" ? "시작 화면에서 사람마다 정합니다." : "−3점입니다."
+  }`;
+}
+
 export function KillMatchWinRuleFields({
   rule,
   onRuleChange,
@@ -148,6 +157,9 @@ export function KillMatchWinRuleFields({
   onTargetChange,
   scores,
   onScoresChange,
+  duration,
+  hideNote = false,
+  wide = false,
 }: {
   rule: KillMatchWinRule;
   onRuleChange: (rule: KillMatchWinRule) => void;
@@ -156,9 +168,14 @@ export function KillMatchWinRuleFields({
   /** 킬·치킨 점수 — 킬내기·벽킬내기 모두 방에서 정한다 */
   scores: KillMatchScoreInputs;
   onScoresChange: (scores: KillMatchScoreInputs) => void;
+  /** 진행시간 칸 — 넘기면 점수·목표 점수와 같은 줄 끝에 놓는다(방 만들기) */
+  duration?: ReactNode;
+  /** 점수 안내 줄을 숨긴다 — 부르는 쪽이 묶음 제목 옆에 `killMatchScoreNote` 로 적을 때 */
+  hideNote?: boolean;
+  /** 넓은 창(방 만들기) — 숫자 칸을 모두 한 줄에 놓는다. 좁은 창(방 설정)은 두 줄 */
+  wide?: boolean;
 }) {
   const targetValid = isValidKillMatchTarget(target);
-  const shown = scores;
   const scoresValid = isValidKillMatchScores(scores);
   const scoreFields = [
     { key: "kill", label: "킬" },
@@ -173,15 +190,38 @@ export function KillMatchWinRuleFields({
     onTargetChange(swapped.target);
     onRuleChange(next);
   };
+  /** 켜고 끄는 규칙 한 칸 — 이름·한 줄 설명·스위치 */
+  const ruleSwitch = (
+    id: string,
+    title: string,
+    description: string,
+    checked: boolean,
+    onChange: (value: boolean) => void,
+  ) => (
+    <div className="flex items-center justify-between gap-3 bg-bg-tertiary/50 px-3 py-2">
+      <div className="min-w-0">
+        <div id={id} className="text-sm font-semibold text-text-primary">
+          {title}
+        </div>
+        <div className="break-keep text-xs leading-5 text-text-secondary">
+          {description}
+        </div>
+      </div>
+      <Switch
+        checked={checked}
+        onCheckedChange={onChange}
+        aria-labelledby={id}
+      />
+    </div>
+  );
+  const smallLabel = "mb-1 block whitespace-nowrap text-xs text-text-secondary";
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* 벽킬내기는 경기 모드로 따로 고른다 — 여기서는 겨루는 방식만 고른다 */}
       {rule !== "COOP" && (
         <div>
-          <span className="mb-2 block text-sm font-semibold text-text-primary">
-            승부 방식
-          </span>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2" aria-label="승부 방식">
             {KILL_MATCH_WIN_RULES.filter((value) => value !== "COOP").map(
               (value) => {
                 const selected = rule === value;
@@ -192,7 +232,7 @@ export function KillMatchWinRuleFields({
                     onClick={() => changeRule(value)}
                     aria-pressed={selected}
                     className={cn(
-                      "rounded-lg border-2 px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
+                      "rounded-lg border-2 px-3 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
                       selected
                         ? "border-accent-primary bg-accent-primary/10"
                         : "border-bg-tertiary bg-bg-tertiary/50 hover:border-bg-elevated",
@@ -206,21 +246,20 @@ export function KillMatchWinRuleFields({
               },
             )}
           </div>
-          <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
-            {KILL_MATCH_WIN_RULE_LABELS[rule].description}
-          </p>
         </div>
       )}
+      {/* 숫자 칸은 한 줄에 모은다 — 킬·치킨·사녹 치킨 · 목표 점수 · 진행시간.
+          칸마다 설명을 달았더니 세부 설정이 화면 한 장 반으로 길어졌다(2027-01-02). */}
       <div>
-        <span className="mb-2 block text-sm font-semibold text-text-primary">
-          점수
-        </span>
-        <div className="grid grid-cols-3 gap-2">
+        <div
+          className={cn("grid grid-cols-3 items-end gap-2", wide && "sm:flex")}
+        >
           {scoreFields.map((field) => (
-            <label key={field.key} className="block min-w-0">
-              <span className="mb-1 block whitespace-nowrap text-xs text-text-secondary">
-                {field.label}
-              </span>
+            <label
+              key={field.key}
+              className={cn("block min-w-0", wide && "sm:w-24")}
+            >
+              <span className={smallLabel}>{field.label}</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -235,125 +274,71 @@ export function KillMatchWinRuleFields({
               />
             </label>
           ))}
+          {killMatchUsesTarget(rule) && (
+            <label className={cn("block min-w-0", wide && "sm:flex-1")}>
+              <span className={smallLabel}>목표 점수</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                className="input w-full text-center tabular-nums"
+                min={KILL_MATCH_TARGET_MIN}
+                max={KILL_MATCH_TARGET_MAX}
+                value={target}
+                aria-invalid={!targetValid}
+                onChange={(event) => onTargetChange(event.target.value)}
+              />
+            </label>
+          )}
+          {duration && (
+            <div
+              className={cn(
+                "min-w-0",
+                killMatchUsesTarget(rule) ? "col-span-2" : "col-span-3",
+              )}
+            >
+              {duration}
+            </div>
+          )}
         </div>
-        {scoresValid ? (
-          <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
-            치킨은 사녹 말고 나머지 맵 점수입니다. 사망은{" "}
-            {rule === "COOP"
-              ? "시작 화면에서 사람마다 정합니다."
-              : "−3점입니다."}
-          </p>
-        ) : (
+        {!scoresValid ? (
           <p className="mt-1 text-xs leading-5 text-accent-danger">
             점수는 0~{KILL_MATCH_SCORE_MAX} 사이의 정수로 입력해주세요.
           </p>
+        ) : killMatchUsesTarget(rule) && !targetValid ? (
+          <p className="mt-1 text-xs leading-5 text-accent-danger">
+            목표 점수는 {KILL_MATCH_TARGET_MIN}~{KILL_MATCH_TARGET_MAX} 사이의
+            정수로 입력해주세요.
+          </p>
+        ) : hideNote ? null : (
+          <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
+            {killMatchScoreNote(rule)}
+          </p>
         )}
       </div>
-      {/* 킬딜내기 — 킬내기·벽킬내기 모두에서 켤 수 있다. 환산은 100딜당 1점 고정 */}
-      <div>
-        <span className="mb-2 block text-sm font-semibold text-text-primary">
-          킬딜내기
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { value: true, label: "켜기" },
-            { value: false, label: "끄기" },
-          ].map((option) => {
-            const selected = scores.damagePoints === option.value;
-            return (
-              <button
-                key={option.label}
-                type="button"
-                onClick={() =>
-                  onScoresChange({ ...scores, damagePoints: option.value })
-                }
-                aria-pressed={selected}
-                className={cn(
-                  "rounded-lg border-2 px-3 py-2.5 text-center text-sm font-semibold text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
-                  selected
-                    ? "border-accent-primary bg-accent-primary/10"
-                    : "border-bg-tertiary bg-bg-tertiary/50 hover:border-bg-elevated",
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
-          {scores.damagePoints
-            ? `딜 ${KILL_MATCH_DAMAGE_PER_POINT}당 1점을 더합니다. 사람마다 판마다 셈하고 나머지는 버립니다(312딜 → 3점).`
-            : "딜은 점수에 들어가지 않습니다."}
-        </p>
-      </div>
-      {/* 탑텐 면제 — 벽킬내기에만 있는 규칙이라 그 모드에서만 고른다 */}
-      {rule === "COOP" && (
-        <div>
-          <span className="mb-2 block text-sm font-semibold text-text-primary">
-            탑텐 면제
-          </span>
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { value: true, label: "켜기" },
-              { value: false, label: "끄기" },
-            ].map((option) => {
-              const selected = scores.top10Exempt === option.value;
-              return (
-                <button
-                  key={option.label}
-                  type="button"
-                  onClick={() =>
-                    onScoresChange({ ...scores, top10Exempt: option.value })
-                  }
-                  aria-pressed={selected}
-                  className={cn(
-                    "rounded-lg border-2 px-3 py-2.5 text-center text-sm font-semibold text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary",
-                    selected
-                      ? "border-accent-primary bg-accent-primary/10"
-                      : "border-bg-tertiary bg-bg-tertiary/50 hover:border-bg-elevated",
-                  )}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1 break-keep text-xs leading-5 text-text-tertiary">
-            {scores.top10Exempt
-              ? "살아 있는 사람이 10명 이하일 때 죽으면 사망 감점이 없습니다."
-              : "언제 죽어도 사망 감점을 받습니다."}
-          </p>
-        </div>
-      )}
-      {killMatchUsesTarget(rule) && (
-        <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-text-primary">
-            목표 점수
-          </span>
-          <input
-            type="number"
-            inputMode="numeric"
-            className="input w-full"
-            min={KILL_MATCH_TARGET_MIN}
-            max={KILL_MATCH_TARGET_MAX}
-            value={target}
-            aria-invalid={!targetValid}
-            onChange={(event) => onTargetChange(event.target.value)}
-          />
-          {targetValid ? (
-            <span className="mt-1 block break-keep text-xs leading-5 text-text-tertiary">
-              {rule === "COOP"
-                ? `판이 끝날 때마다 모든 스쿼드 점수(킬 +${shown.kill} · 치킨 +${shown.chicken}, 사녹 +${shown.sanhok} · 사망 감점)를 합쳐, 제한시간 안에 이 점수를 넘기면 성공입니다.`
-                : `판이 끝날 때마다 누적 점수(킬 +${shown.kill} · 사망 −3 · 치킨 +${shown.chicken}, 사녹 +${shown.sanhok})를 보고, 먼저 이 점수를 넘긴 팀이 이깁니다.`}
-            </span>
-          ) : (
-            <span className="mt-1 block text-xs leading-5 text-accent-danger">
-              목표 점수는 {KILL_MATCH_TARGET_MIN}~{KILL_MATCH_TARGET_MAX} 사이의
-              정수로 입력해주세요.
-            </span>
+      {/* 켜고 끄는 규칙 — 킬딜내기는 두 모드 모두, 탑텐 면제는 벽킬내기에만 있다 */}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {ruleSwitch(
+          "kill-match-damage-label",
+          "킬딜내기",
+          `딜 ${KILL_MATCH_DAMAGE_PER_POINT}당 1점을 더합니다 (312딜 → 3점)`,
+          scores.damagePoints,
+          (value) => onScoresChange({ ...scores, damagePoints: value }),
+        )}
+        {rule === "COOP" &&
+          ruleSwitch(
+            "kill-match-top10-label",
+            "탑텐 면제",
+            "10명 이하일 때 죽으면 사망 감점이 없습니다",
+            scores.top10Exempt,
+            (value) => onScoresChange({ ...scores, top10Exempt: value }),
           )}
-        </label>
-      )}
+        {/* 겨루는 방식은 스위치가 하나뿐이라 옆 칸이 빈다 — 고른 승부 방식 설명을 둔다 */}
+        {rule !== "COOP" && (
+          <p className="self-center break-keep px-1 text-xs leading-5 text-text-tertiary">
+            {KILL_MATCH_WIN_RULE_LABELS[rule].description}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

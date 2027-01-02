@@ -558,60 +558,65 @@ function RoomSettingsModalInner({
               />
             )}
 
+          {/* 킬내기 방 — 진행시간은 점수·목표 점수와 같은 줄 끝에 놓는다(방 만들기와 같은 모양) */}
           {gameTitle === "PUBG" && isKillMatchRoom && (
-            <KillMatchWinRuleFields
-              rule={killMatchWinRule}
-              onRuleChange={setKillMatchWinRule}
-              target={killMatchTargetPoints}
-              onTargetChange={setKillMatchTargetPoints}
-              scores={killMatchScores}
-              onScoresChange={setKillMatchScores}
-            />
+            <div>
+              <KillMatchWinRuleFields
+                rule={killMatchWinRule}
+                onRuleChange={setKillMatchWinRule}
+                target={killMatchTargetPoints}
+                onTargetChange={setKillMatchTargetPoints}
+                scores={killMatchScores}
+                onScoresChange={setKillMatchScores}
+                duration={
+                  killMatchWinRule === "TARGET" ? undefined : (
+                    <div>
+                      <label
+                        htmlFor="settingsKillMatchDuration"
+                        className="mb-1 block whitespace-nowrap text-xs text-text-secondary"
+                      >
+                        진행시간
+                      </label>
+                      <DurationHmInput
+                        id="settingsKillMatchDuration"
+                        minutes={Number(killMatchDurationMinutes)}
+                        onChange={(minutes) =>
+                          setKillMatchDurationMinutes(String(minutes))
+                        }
+                        invalid={!pubgNumberValid}
+                      />
+                    </div>
+                  )
+                }
+              />
+              {killMatchWinRule !== "TARGET" && !pubgNumberValid && (
+                <span className="mt-1 block text-xs leading-5 text-accent-danger">
+                  진행시간은 10분~6시간 사이로 입력해주세요.
+                </span>
+              )}
+            </div>
           )}
-          {gameTitle === "PUBG" &&
-            !(isKillMatchRoom && killMatchWinRule === "TARGET") &&
-            (isKillMatchRoom ? (
-              <div className="text-sm text-text-primary">
-                <label htmlFor="settingsKillMatchDuration">진행시간</label>
-                <div className="mt-2">
-                  <DurationHmInput
-                    id="settingsKillMatchDuration"
-                    minutes={Number(killMatchDurationMinutes)}
-                    onChange={(minutes) =>
-                      setKillMatchDurationMinutes(String(minutes))
-                    }
-                    invalid={!pubgNumberValid}
-                  />
-                </div>
-                {!pubgNumberValid && (
-                  <span className="mt-2 block text-sm text-accent-danger">
-                    진행시간은 10분~6시간 사이로 입력해주세요.
-                  </span>
-                )}
-              </div>
-            ) : (
-              <label className="block text-sm text-text-primary">
-                총 경기 수
-                <input
-                  type="number"
-                  className="input mt-2"
-                  min={pubgNumberRange.min}
-                  max={pubgNumberRange.max}
-                  value={pubgNumberInput}
-                  aria-invalid={!pubgNumberValid}
-                  onChange={(event) =>
-                    setBattleRoyaleRounds(event.target.value)
-                  }
-                />
-                {!pubgNumberValid && (
-                  <span className="mt-2 block text-sm text-accent-danger">
-                    {pubgNumberInput.trim() === ""
-                      ? "값을 입력해야 저장할 수 있습니다."
-                      : `${pubgNumberRange.label} 사이의 정수로 입력해주세요.`}
-                  </span>
-                )}
-              </label>
-            ))}
+          {gameTitle === "PUBG" && !isKillMatchRoom && (
+            <label className="block text-sm text-text-primary">
+              총 경기 수
+              <input
+                type="number"
+                className="input mt-2"
+                min={pubgNumberRange.min}
+                max={pubgNumberRange.max}
+                value={pubgNumberInput}
+                aria-invalid={!pubgNumberValid}
+                onChange={(event) => setBattleRoyaleRounds(event.target.value)}
+              />
+              {!pubgNumberValid && (
+                <span className="mt-2 block text-sm text-accent-danger">
+                  {pubgNumberInput.trim() === ""
+                    ? "값을 입력해야 저장할 수 있습니다."
+                    : `${pubgNumberRange.label} 사이의 정수로 입력해주세요.`}
+                </span>
+              )}
+            </label>
+          )}
 
           {/* 팀 구성 방식 */}
           <div className="space-y-3">
