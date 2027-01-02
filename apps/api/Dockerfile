@@ -61,6 +61,8 @@ ENV NODE_ENV=production
 COPY --from=builder /app/apps/api/dist ./dist
 COPY --from=builder /app/apps/api/package.json ./
 COPY --from=builder /app/apps/api/ecosystem.config.js ./
+# 자동 공지 항목(글·캡처) — 쌓이면 서버가 묶어 공지로 올린다 (notice-auto-publish.service.ts)
+COPY --from=builder /app/apps/api/notice-entries ./notice-entries
 
 # node_modules 복사 — 운영 의존성만 뽑은 /out 의 것
 # api 전용 버전도 여기 평평하게 들어간다. 예전처럼 루트 node_modules 만 복사하면

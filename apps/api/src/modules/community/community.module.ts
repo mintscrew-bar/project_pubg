@@ -8,6 +8,8 @@ import { BoardModule } from "../board/board.module";
 import { DiscordModule } from "../discord/discord.module";
 import { NoticeDiscordSyncService } from "./notice-discord-sync.service";
 
+import { NoticeAutoPublishService } from "./notice-auto-publish.service";
+
 @Module({
   imports: [
     NotificationModule,
@@ -17,7 +19,11 @@ import { NoticeDiscordSyncService } from "./notice-discord-sync.service";
     DiscordModule,
   ],
   controllers: [CommunityController],
-  providers: [CommunityService, NoticeDiscordSyncService],
+  providers: [
+    CommunityService,
+    NoticeDiscordSyncService,
+    NoticeAutoPublishService,
+  ],
   exports: [CommunityService],
 })
 export class CommunityModule {}

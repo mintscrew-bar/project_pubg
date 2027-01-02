@@ -2691,3 +2691,14 @@ model DesktopDevice {
   @@index([userId])
   @@map("desktop_devices")
 }
+
+/// 자동 공지로 이미 내보낸 공지 항목 (apps/api/notice-entries 의 파일 이름).
+/// 같은 항목이 두 번 공지되지 않게 하는 장부다 — entryId 가 겹치면 저장이 거절된다.
+model NoticeEntryPublication {
+  entryId     String   @id
+  /// 이 항목이 실린 공지 글. 글이 지워져도 장부는 남는다(다시 공지하지 않으려고)
+  postId      String?
+  publishedAt DateTime @default(now())
+
+  @@map("notice_entry_publications")
+}
